@@ -1,0 +1,31 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="22.5" height="41.4" viewBox="0 0 22.5 41.4" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Group">
+<path id="Vector" d="M18.15 19.2C18.15 15.3892 15.0608 12.3 11.25 12.3C7.43924 12.3 4.35 15.3892 4.35 19.2V34.5C4.35 38.3108 7.43924 41.4 11.25 41.4C15.0608 41.4 18.15 38.3108 18.15 34.5V19.2Z" fill="url(#paint0_radial_0_319)"/>
+<path id="Vector_2" d="M11.25 23.7C17.4632 23.7 22.5 18.8647 22.5 12.9C22.5 6.93532 17.4632 2.1 11.25 2.1C5.0368 2.1 0 6.93532 0 12.9C0 18.8647 5.0368 23.7 11.25 23.7Z" fill="url(#paint1_radial_0_319)"/>
+<g id="Group_2">
+<path id="Vector_3" d="M4.65 11.1C6.9696 11.1 8.85 9.2196 8.85 6.9C8.85 4.5804 6.9696 2.7 4.65 2.7C2.3304 2.7 0.45 4.5804 0.45 6.9C0.45 9.2196 2.3304 11.1 4.65 11.1Z" fill="#F9F5EF"/>
+<path id="Vector_4" d="M4.65 9C5.8098 9 6.75 8.0598 6.75 6.9C6.75 5.7402 5.8098 4.8 4.65 4.8C3.4902 4.8 2.55 5.7402 2.55 6.9C2.55 8.0598 3.4902 9 4.65 9Z" fill="#FF94AD"/>
+</g>
+<g id="Group_3">
+<path id="Vector_5" d="M11.25 8.4C13.5696 8.4 15.45 6.5196 15.45 4.2C15.45 1.8804 13.5696 0 11.25 0C8.9304 0 7.05 1.8804 7.05 4.2C7.05 6.5196 8.9304 8.4 11.25 8.4Z" fill="#F9F5EF"/>
+<path id="Vector_6" d="M11.25 6.3C12.4098 6.3 13.35 5.3598 13.35 4.2C13.35 3.0402 12.4098 2.1 11.25 2.1C10.0902 2.1 9.15 3.0402 9.15 4.2C9.15 5.3598 10.0902 6.3 11.25 6.3Z" fill="#FF94AD"/>
+</g>
+<g id="Group_4">
+<path id="Vector_7" d="M17.85 11.1C20.1696 11.1 22.05 9.2196 22.05 6.9C22.05 4.5804 20.1696 2.7 17.85 2.7C15.5304 2.7 13.65 4.5804 13.65 6.9C13.65 9.2196 15.5304 11.1 17.85 11.1Z" fill="#F9F5EF"/>
+<path id="Vector_8" d="M17.85 9C19.0098 9 19.95 8.0598 19.95 6.9C19.95 5.7402 19.0098 4.8 17.85 4.8C16.6902 4.8 15.75 5.7402 15.75 6.9C15.75 8.0598 16.6902 9 17.85 9Z" fill="#FF94AD"/>
+</g>
+<path id="Vector_9" d="M11.25 18.15C14.0667 18.15 16.35 16.3368 16.35 14.1C16.35 11.8632 14.0667 10.05 11.25 10.05C8.43335 10.05 6.15 11.8632 6.15 14.1C6.15 16.3368 8.43335 18.15 11.25 18.15Z" fill="#FF94AD"/>
+</g>
+<defs>
+<radialGradient id="paint0_radial_0_319" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(8.766 18.702) scale(11.73 24.735)">
+<stop stop-color="white"/>
+<stop offset="0.5" stop-color="#FAF6EE"/>
+<stop offset="1" stop-color="#BFB6CC"/>
+</radialGradient>
+<radialGradient id="paint1_radial_0_319" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(7.2 6.852) scale(19.125 18.36)">
+<stop stop-color="white"/>
+<stop offset="0.5" stop-color="#FAF6EE"/>
+<stop offset="1" stop-color="#BFB6CC"/>
+</radialGradient>
+</defs>
+</svg>
