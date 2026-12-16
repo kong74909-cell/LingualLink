@@ -1,0 +1,36 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="14" viewBox="0 0 24 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Malaysia">
+<rect width="24" height="14" rx="1" fill="white"/>
+<g id="Stripe">
+<rect width="24" height="1" fill="#DF2432"/>
+</g>
+<g id="Stripe_2">
+<rect width="24" height="1" transform="translate(0 2)" fill="#DF2432"/>
+</g>
+<g id="Stripe_3">
+<rect width="24" height="1" transform="translate(0 4)" fill="#DF2432"/>
+</g>
+<g id="Stripe_4">
+<rect width="24" height="1" transform="translate(0 6)" fill="#DF2432"/>
+</g>
+<g id="Stripe_5">
+<rect width="24" height="1" transform="translate(0 8)" fill="#DF2432"/>
+</g>
+<g id="Stripe_6">
+<rect width="24" height="1" transform="translate(0 10)" fill="#DF2432"/>
+</g>
+<g id="Stripe_7">
+<rect width="24" height="1" transform="translate(0 12)" fill="#DF2432"/>
+</g>
+<g id="Stripe_8">
+<rect width="12" height="8" fill="#172F70"/>
+</g>
+<g id="Stripe_9">
+<rect x="2" y="1" width="6" height="6" rx="3" fill="#F9D400"/>
+</g>
+<g id="Stripe_10">
+<rect x="3.5" y="1" width="6" height="6" rx="3" fill="#172F70"/>
+</g>
+<path id="Star" d="M8 2L8.16999 3.25522L8.86777 2.19806L8.4763 3.40273L9.56366 2.75302L8.68828 3.66854L9.94986 3.55496L8.76393 4L9.94986 4.44504L8.68828 4.33146L9.56366 5.24698L8.4763 4.59727L8.86777 5.80194L8.16999 4.74478L8 6L7.83001 4.74478L7.13223 5.80194L7.5237 4.59727L6.43634 5.24698L7.31172 4.33146L6.05014 4.44504L7.23607 4L6.05014 3.55496L7.31172 3.66854L6.43634 2.75302L7.5237 3.40273L7.13223 2.19806L7.83001 3.25522L8 2Z" fill="#F9D400"/>
+</g>
+</svg>
