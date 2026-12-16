@@ -1,0 +1,39 @@
+import cors from 'cors';
+import express from 'express';
+import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
+
+import { requireAuth } from './auth.js';
+import { errorHandler, notFound } from './errors.js';
+import { referenceRoutes } from './routes/reference.js';
+import { userRoutes } from './routes/users.js';
+
+/**
+ * Builds the Express app. `store` talks to the database and `verifyToken`
+ * checks access tokens; tests pass in fakes for both.
+ */
+export function createApp({ store, verifyToken, corsOrigins = [] }) {
+  const app = express();
+  app.set('trust proxy', 1); // Render and Azure put a proxy in front of the app.
+  app.use(helmet());
+  app.use(cors({ origin: corsOrigins.length ? corsOrigins : false }));
+  app.use(express.json({ limit: '100kb' }));
+  app.use(
+    '/api/',
+    rateLimit({ windowMs: 15 * 60 * 1000, limit: 600, standardHeaders: 'draft-8', legacyHeaders: false }),
+  );
+
+  const api = express.Router();
+  // ?deep=1 also touches the database, which keeps a free Supabase project active.
+  api.get('/health', async (req, res) => {
+    if (req.query.deep !== undefined) await store.ping();
+    res.json({ status: 'ok' });
+  });
+  api.use('/reference', referenceRoutes(store));
+  api.use('/users', requireAuth(verifyToken), userRoutes(store));
+
+  app.use('/api/v1', api);
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}

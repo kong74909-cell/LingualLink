@@ -1,29 +1,150 @@
 # LinguaLink
 
-在 Android Studio 打开 lingual_link 根目录，运行 lib/main.dart。依赖使用 Flutter 3.50.1 和 Dart 3.14。首次打开运行 flutter pub get。
+LinguaLink is a language-exchange app built with Flutter for our Mobile
+Application Development group assignment. Learners build a language profile,
+get matched with fluent speakers or fellow learners, and practise speaking
+face to face.
 
-## 查看设计
+## What works today
 
-- Android 手机或窄窗口从学习端 Welcome 开始。宽度达到 900 逻辑像素时，首次加载默认进入 Admin sign in。选择 Chrome 运行可查看网页版。
-- 右下角九宫格可打开 Learner、Admin Web、Components 三组目录。放大查看长组件板时可用双指缩放或鼠标滚轮。
-- 浏览器地址加 ?screen=21:273 可直达学习端，加 ?screen=76:2077 可打开管理员登录页，加 ?screen=73:895 可打开 KPI 总览。
-- 管理端点击 Fill demo credentials，再点击 Sign In。Manage Users 支持切换筛选、打开编辑及封禁原型。学习端可从 Create account 进入匹配、模拟通话和总结。
-- Learner 目录中的 Interactive practice demo 保留之前版本的本地练习流程。此附加演示的旧管理入口仍为手机布局。
+The first module, **accounts and profiles**, is complete and runs against a
+real Supabase backend:
 
-## 源码结构
+- **Sign up and log in** with email and password, with clear error messages
+  (wrong password, email already used, weak password, no connection, etc.).
+  Email confirmation is supported when it is switched on in Supabase.
+- **7-step onboarding**: account, about you (name, date of birth, country,
+  short bio), languages you speak, languages you want to learn with your level,
+  goals and weekly practice time, interests, and an optional profile photo
+  (camera or gallery).
+- **Home** greets you in the language you are learning and shows your weekly
+  goal, languages and interests.
+- **Profile** shows your details and links to *Language preferences* (edit
+  everything from onboarding), *Account settings* (light, dark or system
+  theme, email, community guidelines, log out) and *Privacy & safety*.
+- Suspended accounts are blocked, and a friendly screen explains missing
+  settings or an unreachable server.
 
-- lib/main.dart 加载设计数据，生成 Flutter 文字、输入框、图标、布局、点击区域和页面历史。lib/widgets/figma_pip.dart 控制眼神与挥爪。
-- assets/design/screens.json 保存三个 Figma 分区的 129 个顶层项目和组件变体索引。第一项按节点 ID 保存名称、宽、高、分区及图层。各图层依次记录 x、y、宽、高、填色、描边色、圆角、文字或名称、字号、字重、交互、对齐、透明度、SVG 文件列表。第二项把组件状态映射到所属画板和矩形范围。
-- assets/design 中的 Noto Sans JP、KR 是设计文字子集，授权见 OFL.txt。Inter 许可见 web/Inter-LICENSE.txt。
-- test/frames_test.dart 检查所有画板加载和跳转目标，并验证两个主要流程。test/widget_test.dart 测试保留的练习演示。
+**Still to build:** matching (Quick Match and preference match), video calls,
+chat, learning missions and saved words, progress tracking, notifications and
+the admin web panel. Their tabs (Match, Learn, Progress) are in the app and
+say "Coming soon"; nothing in them is faked.
 
-## 范围
+## Tech stack
 
-这是按设计尺寸缩放的交互式前端原型。数据和操作结果用于本地展示，部分按钮仅呈现设计状态。没有连接真实登录、数据库、视频服务、消息服务或管理权限系统。不要输入真实账号密码。设计板和组件状态可从目录直接预览。组件板上的各变体用于对照，有些会复用同一动画。
+| Part | Technology |
+| --- | --- |
+| Mobile app | Flutter 3.50.1 / Dart 3.14, BLoC (`flutter_bloc`), `go_router`, `supabase_flutter`, `dio` |
+| API | Node.js 20+ with Express ([backend/](backend/README.md)) |
+| Database, auth, files | Supabase: PostgreSQL with Row Level Security, Supabase Auth, Storage |
+| Planned | Socket.IO (live matching and chat), Agora (video calls), Firebase Cloud Messaging, React admin panel, SQLite offline cache, `flutter_map` with OpenStreetMap |
 
-## 命令
+All services above have free tiers; the project is designed to run at no cost.
 
-    flutter pub get
-    flutter run -d chrome
-    flutter test
-    flutter build web --no-tree-shake-icons
+## Project structure
+
+```
+lib/
+  main.dart            App entry point
+  app/                 Router, app widget and start-up
+  core/                Config, theme, networking, secure storage,
+                       validation and shared widgets (logo, buttons, chips...)
+  features/
+    auth/              Welcome, log in, sign up, session handling
+    onboarding/        The profile steps, also used to edit the profile
+    profile/           Profile data, API calls and the Profile tab
+    home/              Home screen and bottom tabs
+    settings/          Account settings
+  main_design.dart     The clickable Figma prototype (design reference)
+backend/               Express API (see backend/README.md)
+supabase/              Database migrations and seed data
+test/app/              Tests for the real app
+test/frames_test.dart, test/widget_test.dart
+                       Tests for the design prototype
+assets/design/         Figma export used by the prototype
+assets/icons/          Icons from the design
+```
+
+## Setting up
+
+You need Flutter 3.50.1, Node.js 20 or later, Android Studio with an Android
+emulator, and a free [Supabase](https://supabase.com) project.
+
+1. **Database.** In the Supabase dashboard, open **SQL Editor** and run, in
+   order: `supabase/migrations/0001_accounts.sql`, `supabase/seed.sql`,
+   `supabase/migrations/0002_grants.sql`.
+2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
+   turn on **Enable Email provider**. For local testing you can turn off
+   **Confirm email**; the app also handles confirmation when it is on.
+3. **API.** Copy `backend/.env.example` to `backend/.env` and fill in
+   `SUPABASE_URL` and the secret (service role) key, then:
+
+   ```
+   cd backend
+   npm install
+   npm run dev
+   ```
+
+   The API listens on `http://localhost:8080/api/v1`.
+4. **App settings.** Copy `config/dev.example.json` to `config/dev.json` and
+   fill in your Supabase URL and publishable (anon) key. Keep `API_BASE_URL`
+   as `http://10.0.2.2:8080/api/v1`, which is how the Android emulator reaches
+   your computer.
+5. **Run the app:**
+
+   ```
+   flutter pub get
+   flutter run --dart-define-from-file=config/dev.json
+   ```
+
+   In Android Studio, open **Run → Edit Configurations → main.dart** and put
+   `--dart-define-from-file=config/dev.json` in **Additional run args**.
+   Without it, the app opens a screen saying its settings are missing.
+
+## Tests
+
+```
+flutter analyze
+flutter test          # app and prototype tests
+cd backend
+npm test              # API tests; no Supabase project needed
+```
+
+## Security and privacy
+
+- The Supabase secret (service role) key lives only in `backend/.env` and the
+  server's environment. The app only holds the project URL and the
+  publishable key, which are safe to ship.
+- `backend/.env` and `config/*.json` (except the example) are ignored by Git.
+  Never commit keys or passwords.
+- Every table has Row Level Security. The app cannot write profile data
+  directly; all changes go through the API, which validates them.
+- Dates of birth are never shown to other users, photos are re-encoded to
+  strip location metadata, and precise user locations are never made public.
+
+## Design prototype
+
+The original clickable prototype of the Figma design is kept as a reference.
+It runs on local sample data only, so do not enter real account details in
+it.
+
+```
+flutter run -d chrome -t lib/main_design.dart
+```
+
+- The grid button in the bottom-right corner opens the catalogue of Learner,
+  Admin Web and Components boards. Pinch or use the mouse wheel to zoom long
+  boards.
+- Add `?screen=<frame id>` to the browser address to open a frame directly,
+  for example `?screen=21:273` (learner welcome), `?screen=76:2077` (admin
+  sign-in) or `?screen=73:895` (admin KPI overview).
+- In the admin screens, press **Fill demo credentials** and then **Sign In**.
+
+`assets/design/screens.json` stores the exported frames and component
+variants that the prototype draws.
+
+## Licences
+
+The Noto Sans JP and KR font subsets in `assets/design` are under the SIL Open
+Font License (`assets/design/OFL.txt`). The Inter font licence is in
+`web/Inter-LICENSE.txt`.
