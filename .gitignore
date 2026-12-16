@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# App settings for each developer (copy config/dev.example.json)
+/config/*.json
+!/config/dev.example.json
+
+# Secrets
+.env
+*.env
+google-services.json

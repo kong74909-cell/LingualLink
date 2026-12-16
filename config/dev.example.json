@@ -1,0 +1,5 @@
+{
+  "SUPABASE_URL": "https://YOUR-PROJECT-REF.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "paste the publishable (anon) key here",
+  "API_BASE_URL": "http://10.0.2.2:8080/api/v1"
+}

@@ -1,0 +1,85 @@
+import { createApp } from '../src/app.js';
+
+export const reference = {
+  languages: [
+    { id: 1, code: 'en', name: 'English', nativeName: 'English' },
+    { id: 2, code: 'ms', name: 'Malay', nativeName: 'Bahasa Melayu' },
+    { id: 5, code: 'ja', name: 'Japanese', nativeName: '日本語' },
+  ],
+  levels: [
+    { code: 'beginner', label: 'Beginner', rank: 1, kind: 'learning' },
+    { code: 'native', label: 'Native', rank: 5, kind: 'speaking' },
+  ],
+  interests: [
+    { id: 1, slug: 'travel', label: 'Travel' },
+    { id: 2, slug: 'food', label: 'Food' },
+    { id: 3, slug: 'music', label: 'Music' },
+  ],
+  goals: [{ slug: 'travel', label: 'Travel' }],
+};
+
+export function validOnboarding(overrides = {}) {
+  return {
+    displayName: 'Aina',
+    dateOfBirth: '2000-05-17',
+    country: 'Malaysia',
+    bio: '',
+    speaks: [{ languageId: 1, level: 'native' }],
+    learning: [{ languageId: 5, level: 'beginner' }],
+    goals: ['travel'],
+    weeklyGoalMinutes: 60,
+    exchangeType: 'mutual',
+    interestIds: [1, 2, 3],
+    ...overrides,
+  };
+}
+
+/** An in-memory stand-in for the Supabase store, recording what was saved. */
+export function fakeStore({ status = 'active' } = {}) {
+  const saved = { onboarding: null, avatar: null, removed: false };
+  return {
+    saved,
+    async ping() {},
+    async getReference() {
+      return reference;
+    },
+    async getAccountStatus() {
+      return status;
+    },
+    async getProfile(userId, email) {
+      return {
+        id: userId,
+        email,
+        displayName: saved.onboarding?.displayName ?? '',
+        status,
+        onboardingCompleted: saved.onboarding !== null,
+      };
+    },
+    async saveOnboarding(userId, input) {
+      saved.onboarding = input;
+    },
+    async setAvatar(userId, buffer, type) {
+      saved.avatar = { buffer, type };
+      return `https://cdn.test/${userId}.${type}`;
+    },
+    async removeAvatar() {
+      saved.removed = true;
+    },
+  };
+}
+
+export const USER = { id: '6b1d6f9e-0000-4000-8000-000000000001', email: 'aina@example.com' };
+
+export async function fakeVerify(token) {
+  if (token === 'good-token') return USER;
+  throw new Error('bad token');
+}
+
+export function testApp(options = {}) {
+  const store = options.store ?? fakeStore();
+  return { store, app: createApp({ store, verifyToken: fakeVerify }) };
+}
+
+export const PNG_BYTES = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+]);

@@ -12,21 +12,15 @@ import 'theme/appearance.dart';
 
 import 'widgets/figma_pip.dart';
 import 'demo.dart' show LinguaLink;
+import 'app/bootstrap.dart';
 
 part 'navigation.dart';
 
 const ink = Color(0xff09090b), lime = Color(0xffa3e635);
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  final book = await Book.load();
-  runApp(
-    LinkApp(
-      book,
-      appearance: await Appearance.load(),
-      initial: Uri.base.queryParameters['screen'],
-    ),
-  );
-}
+
+/// Starts the real app. The Figma prototype below (LinkApp) is kept as a
+/// design reference: run it with `flutter run -t lib/main_design.dart`.
+Future<void> main() => runLinguaLink();
 
 class LinkApp extends StatefulWidget {
   final Book book;
