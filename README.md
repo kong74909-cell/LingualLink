@@ -40,7 +40,7 @@ and deployment are tracked separately. Prototype screens do not count.
 
 - [x] Admin web sign-in, dashboard and moderation tools (reports, timed suspensions, audit log)
 - [x] Admin mission editing and publication
-- [ ] Push notifications
+- [x] Push notifications: partner found, account suspended or restored, report reviewed, new missions
 - [ ] Shared matchmaking queue for multiple API processes
 
 ## What works today
@@ -123,6 +123,23 @@ real Supabase backend:
   undo blocks in **Profile → Privacy & safety**. Reports wait in the
   database with a priority and an *open* status for the admin panel.
 
+- **Notifications** through Firebase Cloud Messaging, also when the app is
+  closed:
+  - **Partner found** goes to the member who was waiting when a partner joins
+    their search, and expires with the chance to accept (24 seconds).
+  - **Account suspended** or **lifted** goes to the member when an admin
+    changes their account; the app then reloads it.
+  - **Report reviewed** goes to the reporter when their report is resolved
+    or dismissed, without saying what happened.
+  - **New mission** or **new vocabulary deck** goes to everyone the first
+    time it is published.
+
+  While the app is open they appear as a short message inside it instead,
+  with a button to the Match or Learn tab where that helps. Android 13 and
+  later asks for permission first, *Account settings* has a switch to turn
+  them off, and logging out stops them on that phone. Notifications never
+  include partner names or chat text, because they can show on a locked
+  screen.
 - **Admin panel** ([admin/](admin/)), a React website for the LinguaLink
   team, styled on the Figma *Admin Web* board. Admins sign in with their
   LinguaLink account; only accounts with the admin role get in.
@@ -150,7 +167,7 @@ real Supabase backend:
   - Every admin action is written to an audit log in the same database
     transaction. The API can add to the log but cannot change or delete it.
 
-**Still to build:** notifications and appeals. The
+**Still to build:** appeals. The
 design's *Chat Flag Queue* is left out on purpose: chat is never stored, so
 there is nothing for admins to read.
 
@@ -161,8 +178,9 @@ there is nothing for admins to read.
 | Mobile app | Flutter 3.50.1 / Dart 3.14, BLoC (`flutter_bloc`), `go_router`, `supabase_flutter`, `dio` |
 | API | Node.js 20+ with Express ([backend/](backend/README.md)) |
 | Database, auth, files | Supabase: PostgreSQL with Row Level Security, Supabase Auth, Storage |
+| Notifications | Firebase Cloud Messaging (`firebase_messaging` in the app; the API calls FCM's HTTP v1 API directly) |
 | Admin panel | React 19 with Vite, `@supabase/supabase-js` for sign-in only, `lucide-react` icons ([admin/](admin/)) |
-| Planned | Firebase Cloud Messaging, SQLite offline cache, `flutter_map` with OpenStreetMap |
+| Planned | SQLite offline cache, `flutter_map` with OpenStreetMap |
 
 All services above have free tiers; the project is designed to run at no cost.
 
@@ -199,7 +217,8 @@ emulator, and a free [Supabase](https://supabase.com) project.
 1. **Database.** In the Supabase dashboard, open **SQL Editor** and run, in
    order: `supabase/migrations/0001_accounts.sql`, `supabase/seed.sql`,
    `supabase/migrations/0002_grants.sql`, `supabase/migrations/0003_safety.sql`,
-   `supabase/migrations/0004_admin.sql`, `supabase/migrations/0005_missions.sql`.
+   `supabase/migrations/0004_admin.sql`, `supabase/migrations/0005_missions.sql`,
+   `supabase/migrations/0006_push_tokens.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -219,7 +238,19 @@ emulator, and a free [Supabase](https://supabase.com) project.
    fill in your Supabase URL and publishable (anon) key. Keep `API_BASE_URL`
    as `http://10.0.2.2:8080/api/v1`, which is how the Android emulator reaches
    your computer.
-5. **Run the app:**
+5. **Notifications (optional).** In the [Firebase console](https://console.firebase.google.com),
+   create a project (Analytics can stay off) and add an Android app with the
+   package name `com.example.lingual_link`.
+   - Download `google-services.json` into `android/app/`. Git ignores it, and
+     without it the app still builds, with notifications off.
+   - Under **Project settings → Service accounts**, choose **Generate new
+     private key** and save the file outside the project folder. Put its path
+     in `backend/.env` as `FIREBASE_SERVICE_ACCOUNT_FILE`. It is a secret,
+     like the Supabase secret key.
+   - To check the setup, sign in on the app, then run
+     `npm run push:test -- <member id>` in `backend/`. The member id is in
+     the admin panel's address bar on that member's page.
+6. **Run the app:**
 
    ```
    flutter pub get
@@ -260,12 +291,14 @@ the project:
 
 | What you see | Cause | Fix |
 | --- | --- | --- |
-| The app opens on "Can't reach LinguaLink. Check your internet connection." | The API is not running, so nothing answers at `10.0.2.2:8080` | Start it with `npm run dev` (step 1), then press **Try again** |
+| The app opens on "Can't reach LinguaLink. Check your internet connection." | The API is not running, so nothing answers at `10.0.2.2:8080` | Start it with `npm run dev` (step 3), then press **Try again** |
 | The build fails with `Error when reading '.../Pub/Cache/...': The system cannot find the path specified`, followed by many errors such as `BlocProvider`, `GoRoute` or `Dio` not found | Packages are missing from your local Pub cache | Run `flutter pub get`, then run the app again |
-| "LinguaLink needs its settings" | The app was started without `config/dev.json` | Add `--dart-define-from-file=config/dev.json` (see step 5 above) |
+| "LinguaLink needs its settings" | The app was started without `config/dev.json` | Add `--dart-define-from-file=config/dev.json` (see step 6 above) |
 | Quick Match shows "Something went wrong on our side." and the API log says `Could not find the table 'public.user_blocks'` | The safety migration has not been run | Run `supabase/migrations/0003_safety.sql` in the Supabase SQL Editor |
 | The app shows "Something went wrong on our side." everywhere and the API log says `column profiles.suspended_until does not exist` | The admin migration has not been run | Run `supabase/migrations/0004_admin.sql` in the Supabase SQL Editor |
 | Learn shows "LinguaLink had a problem. Try again in a moment." above the missions, and the admin Missions page says "The LinguaLink database needs an update." | The missions migration has not been run | Run `supabase/migrations/0005_missions.sql` in the Supabase SQL Editor |
+| No notifications arrive, and the API log says `Push notifications are off` | `FIREBASE_SERVICE_ACCOUNT_FILE` is not set in `backend/.env` | Set it (step 5 above); the API restarts by itself |
+| No notifications arrive, and `npm run push:test` says the member has no phone registered | The notifications migration has not been run, notifications are off in *Account settings*, or Android blocked them | Run `supabase/migrations/0006_push_tokens.sql`, then check the switch in *Account settings* and the app's notification permission |
 | The admin panel says "No admin access" | The account does not have the admin role | Run the `update public.profiles set role = 'admin' ...` statement in [Admin panel](#admin-panel) |
 | The API stops with `Missing or invalid settings: ...` | `backend/.env` is missing or not filled in | Copy `backend/.env.example` to `backend/.env` and fill it in (step 3 above) |
 
@@ -325,6 +358,10 @@ npm test              # admin panel tests; no API or Supabase needed
   database keeps only who practised with whom and when
   (`practice_sessions`), so admins can review a report without access to the
   private conversation.
+- The Firebase service-account key stays outside the project, and only its
+  path is in `backend/.env`. `android/app/google-services.json` holds only
+  public app identifiers and is ignored by Git too. Phone tokens for
+  notifications are kept in `push_tokens`, which only the API can read.
 - The admin panel holds only the publishable key and uses Supabase just to
   sign in. Every admin request goes to the API, which checks the signed-in
   account has the admin role on every call. The admin database functions

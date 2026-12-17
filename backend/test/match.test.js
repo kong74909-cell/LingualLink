@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import {createApp} from '../src/app.js';
-import {memorySafety} from './helpers.js';
+import {memorySafety, recordingNotifier} from './helpers.js';
 
 const quick = {mode:'quick'};
 const pref = {mode:'preference',languageId:2,level:'any',exchange:'mutual',topics:[1]};
@@ -23,7 +23,8 @@ function fixture() {
     },
     async getAccountStatus(){return 'active';},
   };
-  const api=request(createApp({store,verifyToken:async id=>({id})}));
+  const notify=recordingNotifier();
+  const api=request(createApp({store,notify,verifyToken:async id=>({id})}));
   const path='/api/v1/match';
   const user=id=>{
     const auth=r=>r.set('Authorization','Bearer '+id);
@@ -40,8 +41,19 @@ function fixture() {
       unblock:id=>auth(api.delete('/api/v1/safety/blocks/'+id)),
     };
   };
-  return {api,path,store,user,a:user('a'),b:user('b'),c:user('c')};
+  return {api,path,store,sent:notify.sent,user,a:user('a'),b:user('b'),c:user('c')};
 }
+
+test('The member who was waiting is told their partner was found', async()=>{
+  const {a,b,sent}=fixture();
+  await a.join().expect(200);
+  assert.deepEqual(sent,[]);
+  await b.join().expect(200);
+  assert.equal(sent.length,1);
+  const [name,userId,language,ms]=sent[0];
+  assert.deepEqual([name,userId,language],['partnerFound','a','Malay']);
+  assert.ok(ms>20000 && ms<=24000, 'the notification expires with the chance to accept');
+});
 
 test('Quick Match wakes a pending search and needs two distinct approvals', async()=>{
   const {a,b,c}=fixture();

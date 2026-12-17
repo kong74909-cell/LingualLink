@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The LinguaLink "LL" monogram for the status bar. Android draws status-bar
+     icons in one colour, so the shape is plain white (see brand.dart). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0,2H9.5V21.5H20.5V30H0Z M32,30H22.5V10.5H11.5V2H32Z" />
+</vector>

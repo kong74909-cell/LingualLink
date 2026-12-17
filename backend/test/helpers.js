@@ -89,9 +89,24 @@ export function memorySafety() {
   };
 }
 
+/** Records every notification the API asks for. */
+export function recordingNotifier() {
+  const sent = [];
+  const record = (name) => (...args) => sent.push([name, ...args]);
+  return {
+    sent,
+    partnerFound: record('partnerFound'),
+    accountSuspended: record('accountSuspended'),
+    accountRestored: record('accountRestored'),
+    reportReviewed: record('reportReviewed'),
+    missionPublished: record('missionPublished'),
+    settled: async () => [],
+  };
+}
+
 /** An in-memory stand-in for the Supabase store, recording what was saved. */
 export function fakeStore({ status = 'active' } = {}) {
-  const saved = { onboarding: null, avatar: null, removed: false };
+  const saved = { onboarding: null, avatar: null, removed: false, pushTokens: new Map() };
   return {
     ...memorySafety(),
     saved,
@@ -120,6 +135,12 @@ export function fakeStore({ status = 'active' } = {}) {
     },
     async removeAvatar() {
       saved.removed = true;
+    },
+    async registerPushToken(userId, token, platform) {
+      saved.pushTokens.set(token, { userId, platform });
+    },
+    async removePushToken(userId, token) {
+      if (saved.pushTokens.get(token)?.userId === userId) saved.pushTokens.delete(token);
     },
   };
 }

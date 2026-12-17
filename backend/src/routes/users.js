@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import multer from 'multer';
 
+import { z } from 'zod';
+
 import { HttpError } from '../errors.js';
 import { onboardingSchema, parseBody } from '../validation.js';
 
@@ -33,6 +35,18 @@ export function imageType(buffer) {
   }
   return null;
 }
+
+// A Firebase Cloud Messaging registration token.
+const pushToken = z
+  .string()
+  .min(32)
+  .max(4096)
+  .regex(/^[A-Za-z0-9_:.-]+$/, 'This is not a notification token.');
+
+const pushTokenBody = z.strictObject({
+  token: pushToken,
+  platform: z.enum(['android', 'ios']).default('android'),
+});
 
 export function userRoutes(store) {
   const router = Router();
@@ -68,6 +82,20 @@ export function userRoutes(store) {
     }
     const avatarUrl = await store.setAvatar(req.user.id, req.file.buffer, type);
     res.status(201).json({ avatarUrl });
+  });
+
+  // The phone the app runs on, for push notifications. Suspended accounts may
+  // register too: they are told when the suspension is lifted.
+  router.put('/me/push-token', async (req, res) => {
+    const { token, platform } = parseBody(pushTokenBody, req.body);
+    await store.registerPushToken(req.user.id, token, platform);
+    res.status(204).end();
+  });
+
+  router.delete('/me/push-token', async (req, res) => {
+    const { token } = parseBody(z.strictObject({ token: pushToken }), req.body);
+    await store.removePushToken(req.user.id, token);
+    res.status(204).end();
   });
 
   router.delete('/me/avatar', requireActive, async (req, res) => {

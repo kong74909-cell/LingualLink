@@ -10,6 +10,10 @@ const schema = z.object({
   // Comma-separated web origins allowed to call the API (the admin panel).
   CORS_ORIGINS: z.string().default(''),
   AVATAR_BUCKET: z.string().default('avatars'),
+  // Firebase service-account key for push notifications: the JSON itself, or
+  // a path to the file. Leave both empty to run without notifications.
+  FIREBASE_SERVICE_ACCOUNT: z.string().optional(),
+  FIREBASE_SERVICE_ACCOUNT_FILE: z.string().optional(),
 });
 
 export function loadConfig(env = process.env) {
@@ -35,5 +39,6 @@ export function loadConfig(env = process.env) {
       .map((s) => s.trim())
       .filter(Boolean),
     avatarBucket: c.AVATAR_BUCKET,
+    firebase: { json: c.FIREBASE_SERVICE_ACCOUNT, file: c.FIREBASE_SERVICE_ACCOUNT_FILE },
   };
 }

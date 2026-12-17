@@ -10,6 +10,7 @@ import '../core/theme/theme_cubit.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/learn/learn_cubit.dart';
 import '../features/match/match_controller.dart';
+import '../features/notifications/push_notifications.dart';
 import '../features/safety/safety_repository.dart';
 import '../features/profile/data/profile_repository.dart';
 import 'app.dart';
@@ -33,6 +34,10 @@ Future<void> runLinguaLink() async {
   );
   final auth = SupabaseAuthRepository(Supabase.instance.client.auth);
   final api = ApiClient(baseUrl: config.apiBaseUrl, tokens: auth);
+  final channel = await FirebasePushChannel.start();
+  final push = channel == null
+      ? null
+      : await PushNotifications.load(channel, ApiPushRepository(api));
 
   runApp(
     MultiRepositoryProvider(
@@ -45,6 +50,7 @@ Future<void> runLinguaLink() async {
         auth: auth,
         profiles: ApiProfileRepository(api),
         theme: theme,
+        push: push,
       ),
     ),
   );

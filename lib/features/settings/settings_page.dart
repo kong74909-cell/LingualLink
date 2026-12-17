@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,8 +7,10 @@ import '../../core/theme/theme_cubit.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../auth/session/session_cubit.dart';
+import '../notifications/push_notifications.dart';
 
-/// "Account settings" from the Profile tab: appearance, account and log out.
+/// "Account settings" from the Profile tab: appearance, notifications,
+/// account and log out.
 /// The light/dark choice lives here, not in a top bar.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -100,6 +103,11 @@ class SettingsPage extends StatelessWidget {
                           context.read<ThemeCubit>().select(s.first),
                     ),
                   ),
+                  if (context.read<PushNotifications?>() != null) ...[
+                    const SizedBox(height: 26),
+                    const SectionTitle('Notifications'),
+                    const _NotificationsSwitch(),
+                  ],
                   const SizedBox(height: 26),
                   const SectionTitle('Account'),
                   Panel(
@@ -160,6 +168,59 @@ class SettingsPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Push notifications on this phone: partner found, new missions and
+/// changes to the account.
+class _NotificationsSwitch extends StatelessWidget {
+  const _NotificationsSwitch();
+
+  Future<void> _toggle(BuildContext context, bool on) async {
+    final push = context.read<PushNotifications>();
+    final messenger = ScaffoldMessenger.of(context);
+    await push.setEnabled(on);
+    if (!on || !push.state.blocked) return;
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: const Text(
+          'Notifications are blocked for LinguaLink in your phone settings.',
+        ),
+        action: SnackBarAction(
+          label: 'Open settings',
+          onPressed: () =>
+              const MethodChannel('lingual_link/app_settings')
+                  .invokeMethod<void>('open')
+                  .catchError((Object _) {}),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<PushNotifications>().state;
+    final scheme = Theme.of(context).colorScheme;
+    return Panel(
+      padding: EdgeInsets.zero,
+      child: SwitchListTile(
+        key: const ValueKey('push-switch'),
+        secondary: Icon(
+          Icons.notifications_none_rounded,
+          color: scheme.tertiary,
+          size: 20,
+        ),
+        title: const Text('Push notifications'),
+        subtitle: Text(
+          state.enabled && state.blocked
+              ? 'Blocked in your phone settings'
+              : 'Partner found, new missions and account updates',
+        ),
+        value: state.on,
+        onChanged: state.busy ? null : (on) => _toggle(context, on),
       ),
     );
   }

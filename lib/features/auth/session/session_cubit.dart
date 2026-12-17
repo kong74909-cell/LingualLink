@@ -34,11 +34,15 @@ class SessionState extends Equatable {
 
 /// Who is signed in and how far they are: drives the app's routing.
 class SessionCubit extends Cubit<SessionState> {
-  SessionCubit(this._auth, this._profiles)
+  SessionCubit(this._auth, this._profiles, {this.beforeSignOut})
     : super(const SessionState(SessionStatus.initializing));
 
   final AuthRepository _auth;
   final ProfileRepository _profiles;
+
+  /// Runs while the session can still reach the API, such as removing this
+  /// phone from push notifications.
+  final Future<void> Function()? beforeSignOut;
   StreamSubscription<String?>? _subscription;
   String? _userId;
 
@@ -82,7 +86,10 @@ class SessionCubit extends Cubit<SessionState> {
     emit(SessionState(status, profile: profile));
   }
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await beforeSignOut?.call();
+    await _auth.signOut();
+  }
 
   @override
   Future<void> close() {
