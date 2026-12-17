@@ -7,6 +7,7 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 
 import { requireAuth } from './auth.js';
+import { adminRoutes } from './routes/admin.js';
 import { errorHandler, notFound } from './errors.js';
 import { referenceRoutes } from './routes/reference.js';
 import { safetyRoutes } from './routes/safety.js';
@@ -39,6 +40,7 @@ export function createApp({ store, verifyToken, corsOrigins = [] }) {
   api.use('/match', requireAuth(verifyToken), matchRoutes(store,progress));
   api.use('/safety', requireAuth(verifyToken), safetyRoutes(store));
   api.use('/users', requireAuth(verifyToken), userRoutes(store));
+  api.use('/admin', requireAuth(verifyToken), adminRoutes(store));
 
   app.use('/api/v1', api);
   app.use(notFound);
