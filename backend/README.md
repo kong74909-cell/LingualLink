@@ -7,7 +7,8 @@ its access token to this API as `Authorization: Bearer <token>`.
 ## Set up
 
 1. In Supabase, open **SQL Editor** and run `../supabase/migrations/0001_accounts.sql`,
-   then `../supabase/seed.sql`, then `../supabase/migrations/0002_grants.sql`.
+   then `../supabase/seed.sql`, then the other files in `../supabase/migrations`
+   in number order (0002 to 0006).
 2. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`.
 3. Install and run (Node 20 or later):
@@ -19,6 +20,28 @@ its access token to this API as `Authorization: Bearer <token>`.
 
    The API listens on `http://localhost:8080/api/v1`. From the Android
    emulator that address is `http://10.0.2.2:8080/api/v1`.
+4. Push notifications (optional): set `FIREBASE_SERVICE_ACCOUNT_FILE` to the
+   path of a Firebase service-account key, kept outside the project. On a
+   host, put the key's JSON in `FIREBASE_SERVICE_ACCOUNT` instead. Without
+   either, the API runs and sends no notifications. To check the setup,
+   `npm run push:test -- <member id>` sends a test notification to every
+   phone that member is signed in on.
+
+## Notifications
+
+The API sends them through Firebase Cloud Messaging's HTTP v1 API, signing
+in with the service-account key (`src/push.js`). What is sent, and when
+(`src/notifications.js`):
+
+| When | To | Message |
+| --- | --- | --- |
+| A partner joins someone's search | The member who was waiting | "Partner found", expires after the 24 seconds there are to accept |
+| An admin suspends an account, or lifts a suspension | That member | "Account suspended" / "Welcome back" |
+| An admin resolves or dismisses a report, or suspends from it | The reporter | "Report reviewed", without the outcome |
+| A mission or deck is published for the first time | Topic `missions` (every signed-in phone) | "New mission" / "New vocabulary deck" and its title |
+
+Sending never delays or fails the request that caused it: an error is logged,
+and phone tokens Firebase no longer knows are deleted.
 
 ## Test
 
@@ -38,6 +61,8 @@ Tests use an in-memory store and fake tokens, so they need no Supabase project.
 | PUT | /users/me/onboarding | user | Save the onboarding form (validated) |
 | POST | /users/me/avatar | user | Upload a JPEG or PNG photo, 2 MB max (`avatar` field) |
 | DELETE | /users/me/avatar | user | Remove the photo |
+| PUT | /users/me/push-token | user | Register this phone for notifications: `token`, `platform?` (android, ios) |
+| DELETE | /users/me/push-token | user | Stop notifications to this phone: `token` |
 | GET, PUT | /learn | user | Learning records: missions, notes, words, progress |
 | GET | /learn/missions | user | Published missions and vocabulary decks |
 | PUT | /match | user | Join Quick Match or Preference Match; returns a ticket |

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { HttpError } from '../errors.js';
 import { MISSION_ID } from '../missions.js';
 import { parseBody } from '../validation.js';
+import { silentNotifier } from '../notifications.js';
 
 const request = z.discriminatedUnion('mode', [
   z.strictObject({ mode: z.literal('quick'), lesson:z.string().regex(MISSION_ID).optional(), languageId: z.int().positive().optional() }),
@@ -67,7 +68,7 @@ function plan(a, b) {
 }
 
 // One queue per API process. All mutations between awaits are synchronous.
-export function matchRoutes(store,progress) {
+export function matchRoutes(store,progress,notify=silentNotifier) {
   const router = Router();
   const live = new Map();
   router.use((_req,res,next) => { res.set('Cache-Control','no-store'); next(); });
@@ -141,6 +142,9 @@ export function matchRoutes(store,progress) {
       x.state = y.state = 'found';
       x.deadline = y.deadline = Date.now()+24000;
       y.wake?.();
+      // The newcomer sees the partner in this response; the one who was
+      // waiting may have put the app aside, so their phone is told too.
+      notify.partnerFound(y.id, y.target.name, y.deadline-Date.now());
       break;
     }
     live.set(id,x);

@@ -424,6 +424,56 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       });
     },
 
+    // Push notification tokens (0006_push_tokens.sql).
+    async registerPushToken(userId, token, platform) {
+      const { error } = await supabase.rpc('register_push_token', {
+        p_user: userId,
+        p_token: token,
+        p_platform: platform,
+      });
+      if (error) fail(error);
+    },
+
+    /** Removes a member's own phone (sign out, notifications off). */
+    async removePushToken(userId, token) {
+      const { error } = await supabase.from('push_tokens').delete().eq('token', token).eq('user_id', userId);
+      if (error) fail(error);
+    },
+
+    /** Removes a token Firebase no longer recognises. */
+    async forgetPushToken(token) {
+      const { error } = await supabase.from('push_tokens').delete().eq('token', token);
+      if (error) fail(error);
+    },
+
+    async listPushTokens(userId) {
+      const { data, error } = await supabase.from('push_tokens').select('token').eq('user_id', userId);
+      if (error) fail(error);
+      return data.map((row) => row.token);
+    },
+
+    /** Who made a report and whether it is still open, for notifications. */
+    async getReportParties(reportId) {
+      const { data, error } = await supabase
+        .from('reports')
+        .select('reporter_id, status')
+        .eq('id', reportId)
+        .maybeSingle();
+      if (error) fail(error);
+      return data && { reporterId: data.reporter_id, status: data.status };
+    },
+
+    /** Whether a mission was ever published, for the "new mission" notification. */
+    async getMissionPublication(id) {
+      const { data, error } = await supabase
+        .from('missions')
+        .select('kind, title, first_published_at')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) fail(error);
+      return data && { kind: data.kind, title: data.title, firstPublishedAt: data.first_published_at };
+    },
+
     async removeAvatar(userId) {
       const { data, error } = await supabase
         .from('profiles')

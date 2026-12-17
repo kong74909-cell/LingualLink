@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app.dart' show pushSnackBar;
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
@@ -8,6 +11,7 @@ import '../auth/session/session_cubit.dart';
 import '../learn/learn_cubit.dart';
 import '../learn/learn_page.dart';
 import '../match/match_page.dart';
+import '../notifications/push_notifications.dart';
 import '../profile/data/models.dart';
 import '../profile/view/profile_tab.dart';
 import '../progress/progress_tab.dart';
@@ -38,8 +42,61 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = AppTab.home;
+  LearnCubit? _learn;
+  final _subscriptions = <StreamSubscription<PushMessage>>[];
 
   void _select(int index) => setState(() => _index = index);
+
+  @override
+  void initState() {
+    super.initState();
+    final push = context.read<PushNotifications?>();
+    if (push == null) return;
+    _subscriptions
+      ..add(push.received.listen(_onReceived))
+      ..add(push.opened.listen(_onOpened));
+    // A notification tapped while the app was closed.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final message = push.takeLaunchMessage();
+      if (message != null && mounted) _onOpened(message);
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subscriptions) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  void _onOpened(PushMessage message) {
+    switch (message.type) {
+      case PushType.matchFound:
+        _select(AppTab.match);
+      case PushType.mission:
+        _learn?.sync();
+        _select(AppTab.learn);
+    }
+  }
+
+  void _onReceived(PushMessage message) {
+    SnackBarAction open(String label, int tab) =>
+        SnackBarAction(label: label, onPressed: () => _select(tab));
+    final action = switch (message.type) {
+      // On the Match tab the search itself shows the partner.
+      PushType.matchFound when _index != AppTab.match => open(
+        'Open',
+        AppTab.match,
+      ),
+      PushType.mission => open('View', AppTab.learn),
+      _ => null,
+    };
+    if (action == null) return;
+    if (message.type == PushType.mission) _learn?.sync();
+    ScaffoldMessenger.of(context)
+        .showSnackBar(pushSnackBar(message, action: action));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +105,8 @@ class _HomeShellState extends State<HomeShell> {
     return BlocProvider(
       key: ValueKey(profile),
       create: (context) =>
-          LearnCubit(context.read<LearnRepository?>(), profile)..sync(),
+          _learn = LearnCubit(context.read<LearnRepository?>(), profile)
+            ..sync(),
       child: PopScope(
         // Android back returns to Home before it leaves the app.
         canPop: _index == AppTab.home,

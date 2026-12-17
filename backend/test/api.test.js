@@ -168,6 +168,38 @@ describe('profile photo', () => {
   });
 });
 
+describe('push notification tokens', () => {
+  const token = 'fcm-token_' + 'a1:B2-c3'.repeat(20);
+
+  it('saves the phone, for suspended accounts too', async () => {
+    const { app, store } = testApp({ store: fakeStore({ status: 'suspended' }) });
+    const res = await request(app).put('/api/v1/users/me/push-token').set(auth).send({ token });
+    assert.equal(res.status, 204);
+    assert.deepEqual(store.saved.pushTokens.get(token), { userId: USER.id, platform: 'android' });
+  });
+
+  it('refuses anything that is not a token', async () => {
+    const { app, store } = testApp();
+    for (const body of [{}, { token: 'short' }, { token: `${token} <script>` }, { token, platform: 'web' }, { token, userId: 'x' }]) {
+      const res = await request(app).put('/api/v1/users/me/push-token').set(auth).send(body);
+      assert.equal(res.status, 422, JSON.stringify(body));
+    }
+    assert.equal(store.saved.pushTokens.size, 0);
+    const anonymous = await request(app).put('/api/v1/users/me/push-token').send({ token });
+    assert.equal(anonymous.status, 401);
+  });
+
+  it('removes only the signed-in member\'s phone', async () => {
+    const { app, store } = testApp();
+    store.saved.pushTokens.set(token, { userId: 'someone-else', platform: 'android' });
+    await request(app).delete('/api/v1/users/me/push-token').set(auth).send({ token }).expect(204);
+    assert.equal(store.saved.pushTokens.size, 1);
+    await request(app).put('/api/v1/users/me/push-token').set(auth).send({ token }).expect(204);
+    await request(app).delete('/api/v1/users/me/push-token').set(auth).send({ token }).expect(204);
+    assert.equal(store.saved.pushTokens.size, 0);
+  });
+});
+
 describe('ageOn', () => {
   it('counts a birthday that has not happened yet this year', () => {
     const today = new Date(Date.UTC(2026, 11, 16));

@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { HttpError } from '../errors.js';
 import { MISSION_ID, missionSchema, missionStatusSchema } from '../missions.js';
+import { silentNotifier } from '../notifications.js';
 import { parseBody } from '../validation.js';
 import { REPORT_REASONS } from './safety.js';
 
@@ -53,6 +54,8 @@ function missionIdOf(req) {
   return req.params.id;
 }
 
+const CLOSED = ['resolved', 'dismissed'];
+
 function idOf(req) {
   const result = z.uuid().safeParse(req.params.id);
   if (!result.success) throw new HttpError(404, 'not_found', 'Nothing was found here.');
@@ -64,10 +67,17 @@ function idOf(req) {
  * role is 'admin'. Admins see accounts, reports and call metadata only:
  * chat, audio and video are never stored, so there is nothing more to see.
  * Every change is written to the audit log by the database function that
- * makes it.
+ * makes it. Members are notified of decisions about them, and reporters
+ * when their report is closed, without the outcome.
  */
-export function adminRoutes(store) {
+export function adminRoutes(store, notify = silentNotifier) {
   const router = Router();
+
+  /** The reporter, if this report is still open; read before it is closed. */
+  async function openReporter(reportId) {
+    const report = reportId ? await store.getReportParties(reportId) : null;
+    return report && !CLOSED.includes(report.status) ? report.reporterId : null;
+  }
 
   router.use(async (req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
@@ -102,7 +112,11 @@ export function adminRoutes(store) {
   router.post('/users/:id/suspension', async (req, res) => {
     const userId = idOf(req);
     const input = parseBody(suspendBody, req.body);
+    const reporter = await openReporter(input.reportId);
     const result = await store.adminSuspend({ adminId: req.admin.id, userId, ...input });
+    notify.accountSuspended(userId);
+    // Suspending from a report closes that report.
+    if (reporter) notify.reportReviewed(reporter);
     res.status(201).json(result);
   });
 
@@ -110,6 +124,7 @@ export function adminRoutes(store) {
     const userId = idOf(req);
     const { note: text } = parseBody(liftBody, req.body);
     await store.adminLiftSuspension({ adminId: req.admin.id, userId, note: text });
+    notify.accountRestored(userId);
     res.status(204).end();
   });
 
@@ -128,7 +143,9 @@ export function adminRoutes(store) {
   router.patch('/reports/:id', async (req, res) => {
     const reportId = idOf(req);
     const { status, note: text } = parseBody(reportBody, req.body);
+    const reporter = CLOSED.includes(status) ? await openReporter(reportId) : null;
     await store.adminSetReportStatus({ adminId: req.admin.id, reportId, status, note: text });
+    if (reporter) notify.reportReviewed(reporter);
     res.status(204).end();
   });
 
@@ -165,7 +182,12 @@ export function adminRoutes(store) {
   router.patch('/missions/:id', async (req, res) => {
     const id = missionIdOf(req);
     const { status } = parseBody(missionStatusSchema, req.body);
+    const before = status === 'published' ? await store.getMissionPublication(id) : null;
     await store.adminSetMissionStatus({ adminId: req.admin.id, id, status });
+    // Announced once: unpublishing and publishing again stays quiet.
+    if (before && !before.firstPublishedAt) {
+      notify.missionPublished({ id, kind: before.kind, title: before.title });
+    }
     res.status(204).end();
   });
 

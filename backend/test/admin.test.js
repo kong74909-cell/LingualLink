@@ -5,14 +5,19 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { HttpError } from '../src/errors.js';
 import { databaseError, effectiveStatus } from '../src/store/supabase-store.js';
+import { recordingNotifier } from './helpers.js';
 
 const ADMIN = '6b1d6f9e-0000-4000-8000-0000000000a1';
 const MEMBER = '6b1d6f9e-0000-4000-8000-000000000002';
 const REPORT = '6b1d6f9e-0000-4000-8000-0000000000f1';
+const REPORTER = '6b1d6f9e-0000-4000-8000-000000000003';
+
 
 /** A store with one admin and one member that records every admin call. */
 function fixture() {
   const calls = [];
+  const report = { status: 'open' };
+  const firstPublished = { food: '2026-12-01T00:00:00Z', 'getting-around': null };
   const record =
     (name, result) =>
     async (args) => {
@@ -29,19 +34,33 @@ function fixture() {
     adminListReports: record('listReports', { total: 0, reports: [] }),
     adminGetReport: record('getReport', (id) => (id === REPORT ? { id } : null)),
     adminListSanctions: record('listSanctions', { total: 0, sanctions: [] }),
-    adminSuspend: record('suspend', ({ userId }) => {
+    adminSuspend: record('suspend', ({ userId, reportId }) => {
       if (userId === ADMIN) throw new HttpError(409, 'cannot_suspend_self', 'No.');
+      if (reportId && ['open', 'reviewing'].includes(report.status)) report.status = 'resolved';
       return { id: 'sanction', endsAt: null };
     }),
     adminLiftSuspension: record('lift'),
-    adminSetReportStatus: record('setReport'),
+    adminSetReportStatus: record('setReport', ({ status }) => {
+      report.status = status;
+    }),
+    async getReportParties(id) {
+      return id === REPORT ? { reporterId: REPORTER, status: report.status } : null;
+    },
+    async getMissionPublication(id) {
+      if (!(id in firstPublished)) return null;
+      const kind = id === 'food' ? 'mission' : 'deck';
+      return { kind, title: id === 'food' ? 'Ordering food' : 'Getting around', firstPublishedAt: firstPublished[id] };
+    },
     adminListMissions: record('listMissions', { items: [], languages: [] }),
     adminGetMission: record('getMission', (id) => (id === 'food' ? { id } : null)),
     adminSaveMission: record('saveMission', ({ id }) => id ?? 'new-mission'),
-    adminSetMissionStatus: record('setMission'),
+    adminSetMissionStatus: record('setMission', ({ id, status }) => {
+      if (status === 'published') firstPublished[id] ??= new Date().toISOString();
+    }),
     adminDeleteMission: record('deleteMission'),
   };
-  const api = request(createApp({ store, verifyToken: async (id) => ({ id, email: `${id}@test` }) }));
+  const notify = recordingNotifier();
+  const api = request(createApp({ store, notify, verifyToken: async (id) => ({ id, email: `${id}@test` }) }));
   const as = (id) => ({
     get: (path) => api.get(`/api/v1/admin${path}`).set('Authorization', `Bearer ${id}`),
     post: (path, body) => api.post(`/api/v1/admin${path}`).set('Authorization', `Bearer ${id}`).send(body),
@@ -49,7 +68,7 @@ function fixture() {
     patch: (path, body) => api.patch(`/api/v1/admin${path}`).set('Authorization', `Bearer ${id}`).send(body),
     delete: (path, body) => api.delete(`/api/v1/admin${path}`).set('Authorization', `Bearer ${id}`).send(body),
   });
-  return { api, calls, admin: as(ADMIN), member: as(MEMBER) };
+  return { api, calls, sent: notify.sent, admin: as(ADMIN), member: as(MEMBER) };
 }
 
 test('Only admins can use the admin API', async () => {
@@ -220,6 +239,37 @@ test('Missions are edited, published and deleted by id', async () => {
 
   assert.equal((await admin.delete('/missions/new-mission')).status, 204);
   assert.deepEqual(calls.at(-1), { name: 'deleteMission', args: { adminId: ADMIN, id: 'new-mission' } });
+});
+
+test('Members hear about decisions on their account, and reporters when their report is closed', async () => {
+  const { admin, sent } = fixture();
+
+  await admin.post(`/users/${ADMIN}/suspension`, { reason: 'other', duration: '24h' }).expect(409);
+  assert.deepEqual(sent, [], 'nothing is sent when the change is refused');
+
+  await admin.post(`/users/${MEMBER}/suspension`, { reason: 'spam', duration: '7d', reportId: REPORT }).expect(201);
+  assert.deepEqual(sent.splice(0), [['accountSuspended', MEMBER], ['reportReviewed', REPORTER]]);
+  await admin.post(`/users/${MEMBER}/suspension`, { reason: 'spam', duration: '7d', reportId: REPORT }).expect(201);
+  assert.deepEqual(sent.splice(0), [['accountSuspended', MEMBER]], 'a closed report is not announced twice');
+  await admin.delete(`/users/${MEMBER}/suspension`).expect(204);
+  assert.deepEqual(sent.splice(0), [['accountRestored', MEMBER]]);
+
+  await admin.patch(`/reports/${REPORT}`, { status: 'open' }).expect(204);
+  await admin.patch(`/reports/${REPORT}`, { status: 'reviewing' }).expect(204);
+  assert.deepEqual(sent, [], 'only closing a report is announced');
+  await admin.patch(`/reports/${REPORT}`, { status: 'dismissed' }).expect(204);
+  await admin.patch(`/reports/${REPORT}`, { status: 'resolved' }).expect(204);
+  assert.deepEqual(sent.splice(0), [['reportReviewed', REPORTER]]);
+
+  await admin.patch('/missions/food', { status: 'published' }).expect(204);
+  assert.deepEqual(sent, [], 'a mission published before is not announced again');
+  await admin.patch('/missions/getting-around', { status: 'draft' }).expect(204);
+  await admin.patch('/missions/getting-around', { status: 'published' }).expect(204);
+  await admin.patch('/missions/getting-around', { status: 'draft' }).expect(204);
+  await admin.patch('/missions/getting-around', { status: 'published' }).expect(204);
+  assert.deepEqual(sent, [
+    ['missionPublished', { id: 'getting-around', kind: 'deck', title: 'Getting around' }],
+  ]);
 });
 
 test('Timed suspensions end by themselves', () => {
