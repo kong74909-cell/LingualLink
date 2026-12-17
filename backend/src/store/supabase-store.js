@@ -1,3 +1,4 @@
+import { libraryStore } from './library.js';
 import { randomUUID } from 'node:crypto';
 
 import { HttpError } from '../errors.js';
@@ -60,6 +61,7 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
   }
 
   return {
+    ...libraryStore(supabase),
     async ping() {
       const { error } = await supabase.from('languages').select('id').limit(1);
       if (error) fail(error);
@@ -146,6 +148,114 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       const old = previous.data?.avatar_path;
       if (old) await bucket.remove([old]); // best effort: a leftover file is harmless
       return avatarUrl(path);
+    },
+
+    // Safety: practice sessions, blocks and reports (0003_safety.sql) ------
+
+    async recordSession({ id, userA, userB, exchange, languages, lesson }) {
+      const { error } = await supabase.from('practice_sessions').insert({
+        id,
+        user_a: userA,
+        user_b: userB,
+        exchange_type: exchange,
+        languages,
+        lesson: lesson ?? null,
+      });
+      if (error) fail(error);
+    },
+
+    async endSession(id) {
+      const { error } = await supabase
+        .from('practice_sessions')
+        .update({ ended_at: new Date().toISOString() })
+        .eq('id', id)
+        .is('ended_at', null);
+      if (error) fail(error);
+    },
+
+    async getSession(id) {
+      const { data, error } = await supabase
+        .from('practice_sessions')
+        .select('id, user_a, user_b')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) fail(error);
+      return data && { id: data.id, users: [data.user_a, data.user_b] };
+    },
+
+    /** Everyone this user blocked or was blocked by. */
+    async blockedWith(userId) {
+      const { data, error } = await supabase
+        .from('user_blocks')
+        .select('blocker_id, blocked_id')
+        .or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`);
+      if (error) fail(error);
+      return new Set(data.map((r) => (r.blocker_id === userId ? r.blocked_id : r.blocker_id)));
+    },
+
+    async addBlock(blockerId, blockedId, sessionId) {
+      const { data, error } = await supabase
+        .from('user_blocks')
+        .upsert(
+          { blocker_id: blockerId, blocked_id: blockedId, session_id: sessionId },
+          { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true },
+        )
+        .select('id');
+      if (error) fail(error);
+      if (data?.length) return data[0].id;
+      // Already blocked: return the existing block.
+      const existing = await supabase
+        .from('user_blocks')
+        .select('id')
+        .eq('blocker_id', blockerId)
+        .eq('blocked_id', blockedId)
+        .single();
+      if (existing.error) fail(existing.error);
+      return existing.data.id;
+    },
+
+    async listBlocks(userId) {
+      const { data, error } = await supabase
+        .from('user_blocks')
+        .select('id, created_at, profile:profiles!user_blocks_blocked_id_fkey ( display_name, avatar_path )')
+        .eq('blocker_id', userId)
+        .order('created_at', { ascending: false });
+      if (error) fail(error);
+      return data.map((r) => ({
+        id: r.id,
+        displayName: r.profile?.display_name || 'LinguaLink member',
+        avatarUrl: r.profile?.avatar_path ? avatarUrl(r.profile.avatar_path) : null,
+        blockedAt: r.created_at,
+      }));
+    },
+
+    async removeBlock(userId, id) {
+      const { error } = await supabase
+        .from('user_blocks')
+        .delete()
+        .eq('blocker_id', userId)
+        .eq('id', id);
+      if (error) fail(error);
+    },
+
+    async addReport({ reporterId, reportedId, sessionId, reason, details, priority }) {
+      const { data, error } = await supabase
+        .from('reports')
+        .insert({
+          reporter_id: reporterId,
+          reported_id: reportedId,
+          session_id: sessionId,
+          reason,
+          details,
+          priority,
+        })
+        .select('id')
+        .single();
+      if (error?.code === '23505') {
+        throw new HttpError(409, 'already_reported', 'You have already reported this call.');
+      }
+      if (error) fail(error);
+      return data.id;
     },
 
     async removeAvatar(userId) {

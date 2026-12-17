@@ -1,0 +1,150 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../core/network/api_client.dart';
+
+typedef Json = Map<String, dynamic>;
+
+class MatchRepository {
+  MatchRepository(this.api);
+  final ApiClient api;
+  Future<Json> join(Json input) async => await api.put('match', input) as Json;
+  Future<Json> poll(String ticket, String state, int after) async =>
+      await api.get('match/$ticket?since=$state&after=$after') as Json;
+  Future<Json> accept(String ticket) async =>
+      await api.put('match/$ticket/accept', {}) as Json;
+  Future<void> send(String ticket, Json event) async {
+    await api.put('match/$ticket/events', event);
+  }
+
+  Future<void> leave(String ticket) async {
+    await api.delete('match/$ticket');
+  }
+}
+
+class MatchController extends Cubit<Json> {
+  MatchController(this.repo) : super({'state': 'searching'});
+  final MatchRepository repo;
+  String? _ticket;
+  int _revision = 0;
+  Timer? _poll;
+  Timer? _clock;
+  bool _stopped = false;
+  // A peer can join video before the first frame of the call page.
+  final _inbox = StreamController<Json>();
+  Stream<Json> get events => _inbox.stream;
+
+  Future<void> send(Json event) async {
+    if (_stopped || state['state'] != 'confirmed') {
+      throw StateError('Conversation ended');
+    }
+    await repo.send(_ticket!, event);
+  }
+
+  Future<void> start(Json input) async {
+    try {
+      final result = await repo.join(input);
+      _ticket = result['ticket'] as String;
+      if (_stopped) {
+        await _leave();
+        return;
+      }
+      _update(result);
+    } on ApiException catch (e) {
+      _fail(e);
+    }
+  }
+
+  void _update(Json result) {
+    if (_stopped) return;
+    _clock?.cancel();
+    final ms = result['remainingMs'] as int?;
+    if (ms != null) {
+      final end = DateTime.now().add(Duration(milliseconds: ms));
+      result = {...result, 'seconds': (ms / 1000).ceil()};
+      _clock = Timer.periodic(const Duration(milliseconds: 250), (timer) {
+        final seconds = (end.difference(DateTime.now()).inMilliseconds / 1000)
+            .ceil()
+            .clamp(0, 24);
+        if (seconds != state['seconds']) emit({...state, 'seconds': seconds});
+        if (seconds == 0) timer.cancel();
+      });
+    }
+    for (final event in (result['events'] as List? ?? const []).cast<Json>()) {
+      _inbox.add(event);
+    }
+    emit(result);
+    if ({
+      'searching',
+      'waiting',
+      'confirmed',
+      'found',
+    }.contains(result['state'])) {
+      // An unanswered offer cannot become confirmed. Listen for withdrawal too.
+      _poll = Timer(Duration.zero, _listen);
+    } else {
+      _ticket = null;
+      _clock?.cancel();
+    }
+  }
+
+  Future<void> _listen() async {
+    final revision = _revision;
+    try {
+      final next = await repo.poll(
+        _ticket!,
+        state['state'] as String,
+        state['version'] as int? ?? 0,
+      );
+      if (revision == _revision) _update(next);
+    } on ApiException catch (e) {
+      if (revision == _revision) _fail(e);
+    }
+  }
+
+  Future<void> accept() async {
+    if (_stopped || state['state'] != 'found') return;
+    _revision++;
+    _poll?.cancel();
+    emit({...state, 'state': 'accepting'});
+    try {
+      _update(await repo.accept(_ticket!));
+    } on ApiException catch (e) {
+      _fail(e);
+    }
+  }
+
+  void _fail(ApiException e) {
+    if (_stopped) return;
+    emit({'state': 'error', 'message': e.message});
+    unawaited(stop());
+  }
+
+  Future<void> _leave() async {
+    final ticket = _ticket;
+    _ticket = null;
+    if (ticket == null) return;
+    try {
+      await repo.leave(ticket);
+    } on ApiException catch (_) {
+      // The server also expires disconnected clients.
+    }
+  }
+
+  /// Leaves the search or call. The future completes once the API knows,
+  /// which is when it saves a finished call to Progress.
+  Future<void> stop() {
+    _stopped = true;
+    _clock?.cancel();
+    _poll?.cancel();
+    return _leave();
+  }
+
+  @override
+  Future<void> close() {
+    unawaited(stop());
+    unawaited(_inbox.close());
+    return super.close();
+  }
+}

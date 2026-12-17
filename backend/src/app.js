@@ -1,3 +1,6 @@
+import { progressStore } from './store/progress.js';
+import { learnRoutes } from './routes/learn.js';
+import { matchRoutes } from './routes/match.js';
 import cors from 'cors';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
@@ -6,6 +9,7 @@ import helmet from 'helmet';
 import { requireAuth } from './auth.js';
 import { errorHandler, notFound } from './errors.js';
 import { referenceRoutes } from './routes/reference.js';
+import { safetyRoutes } from './routes/safety.js';
 import { userRoutes } from './routes/users.js';
 
 /**
@@ -24,12 +28,16 @@ export function createApp({ store, verifyToken, corsOrigins = [] }) {
   );
 
   const api = express.Router();
+  const progress = progressStore(store);
   // ?deep=1 also touches the database, which keeps a free Supabase project active.
   api.get('/health', async (req, res) => {
     if (req.query.deep !== undefined) await store.ping();
     res.json({ status: 'ok' });
   });
   api.use('/reference', referenceRoutes(store));
+  api.use('/learn', requireAuth(verifyToken), learnRoutes(store,progress));
+  api.use('/match', requireAuth(verifyToken), matchRoutes(store,progress));
+  api.use('/safety', requireAuth(verifyToken), safetyRoutes(store));
   api.use('/users', requireAuth(verifyToken), userRoutes(store));
 
   app.use('/api/v1', api);

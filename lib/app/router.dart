@@ -10,6 +10,7 @@ import '../features/auth/view/status_pages.dart';
 import '../features/auth/view/welcome_page.dart';
 import '../features/home/home_shell.dart';
 import '../features/onboarding/view/onboarding_page.dart';
+import '../features/safety/privacy_page.dart';
 import '../features/settings/settings_page.dart';
 
 abstract final class Routes {
@@ -24,6 +25,7 @@ abstract final class Routes {
   static const home = '/home';
   static const settings = '/home/settings';
   static const editProfile = '/home/edit-profile';
+  static const privacy = '/home/privacy';
 
   static const signedOutPages = {welcome, login, register, verifyEmail};
 }
@@ -71,6 +73,7 @@ GoRouter buildRouter(SessionCubit session) => GoRouter(
       builder: (_, _) => const HomeShell(),
       routes: [
         GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
+        GoRoute(path: 'privacy', builder: (_, _) => const PrivacySafetyPage()),
         GoRoute(
           path: 'edit-profile',
           builder: (_, _) => const OnboardingPage(editing: true),
