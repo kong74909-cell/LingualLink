@@ -14,6 +14,18 @@ const schema = z.object({
   // a path to the file. Leave both empty to run without notifications.
   FIREBASE_SERVICE_ACCOUNT: z.string().optional(),
   FIREBASE_SERVICE_ACCOUNT_FILE: z.string().optional(),
+  // Call relay for networks that block direct connections (optional).
+  // Cloudflare Realtime TURN: dashboard → Realtime → TURN Server → Create.
+  CLOUDFLARE_TURN_KEY_ID: z.string().trim().regex(/^[A-Za-z0-9_-]{8,128}$/).optional(),
+  CLOUDFLARE_TURN_KEY_API_TOKEN: z.string().trim().regex(/^[A-Za-z0-9_-]{16,512}$/).optional(),
+  // Or a self-hosted coturn server with a REST shared secret.
+  STUN_URL: z.string().trim().regex(/^stun:\S+$/).optional(),
+  TURN_URLS: z.string().optional(),
+  TURN_SECRET: z.string().min(16).optional(),
+}).superRefine((c, ctx) => {
+  for (const [a, b] of [['CLOUDFLARE_TURN_KEY_ID', 'CLOUDFLARE_TURN_KEY_API_TOKEN'], ['TURN_URLS', 'TURN_SECRET']]) {
+    if (!c[a] !== !c[b]) ctx.addIssue({ code: 'custom', path: [c[a] ? b : a], message: `Set together with ${c[a] ? a : b}.` });
+  }
 });
 
 export function loadConfig(env = process.env) {
@@ -40,5 +52,14 @@ export function loadConfig(env = process.env) {
       .filter(Boolean),
     avatarBucket: c.AVATAR_BUCKET,
     firebase: { json: c.FIREBASE_SERVICE_ACCOUNT, file: c.FIREBASE_SERVICE_ACCOUNT_FILE },
+    relay: {
+      stunUrl: c.STUN_URL,
+      cloudflare: c.CLOUDFLARE_TURN_KEY_ID
+        ? { keyId: c.CLOUDFLARE_TURN_KEY_ID, apiToken: c.CLOUDFLARE_TURN_KEY_API_TOKEN }
+        : undefined,
+      coturn: c.TURN_URLS
+        ? { urls: c.TURN_URLS.split(',').map((s) => s.trim()).filter(Boolean), secret: c.TURN_SECRET }
+        : undefined,
+    },
   };
 }

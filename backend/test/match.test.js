@@ -6,7 +6,7 @@ import {memorySafety, recordingNotifier} from './helpers.js';
 
 const quick = {mode:'quick'};
 const pref = {mode:'preference',languageId:2,level:'any',exchange:'mutual',topics:[1]};
-function fixture() {
+function fixture({relay}={}) {
   const libraries = new Map();
   const store = {
     ...memorySafety(),
@@ -24,7 +24,7 @@ function fixture() {
     async getAccountStatus(){return 'active';},
   };
   const notify=recordingNotifier();
-  const api=request(createApp({store,notify,verifyToken:async id=>({id})}));
+  const api=request(createApp({store,notify,relay,verifyToken:async id=>({id})}));
   const path='/api/v1/match';
   const user=id=>{
     const auth=r=>r.set('Authorization','Bearer '+id);
@@ -290,4 +290,61 @@ test('safety routes need a signed-in user',async()=>{
   const {api}=fixture();
   await api.get('/api/v1/safety/blocks').expect(401);
   await api.post('/api/v1/safety/reports').send({}).expect(401);
+});
+
+function fakeRelay() {
+  const asked=[];
+  const released=[];
+  let hold;
+  return {
+    asked, released,
+    // Holds the next answer until the test lets it go.
+    hold() { let go; hold=new Promise(r=>{go=r;}); return go; },
+    async forCall(sessionId) {
+      asked.push(sessionId);
+      await hold;
+      const n=asked.length;
+      return {
+        servers:[[{urls:'turn:first-'+n}],[{urls:'turn:second-'+n}]],
+        release: async()=>{ released.push(sessionId); },
+      };
+    },
+  };
+}
+
+test('Each person gets their own relay servers once a call starts, cancelled when it ends',async()=>{
+  const relay=fakeRelay();
+  const {a,b}=fixture({relay});
+
+  // A declined match never asks for relay passwords.
+  const one=(await a.join().expect(200)).body;
+  const two=(await b.join().expect(200)).body;
+  await b.leave(two.ticket).expect(204);
+  await a.leave(one.ticket);
+  assert.deepEqual(relay.asked,[]);
+
+  const {first,second,sessionId}=await confirmedCall(a,b);
+  assert.deepEqual(relay.asked,[sessionId]);
+  // The person who accepted last hosts the call and gets the first set.
+  assert.deepEqual((await b.poll(second.ticket)).body.iceServers,[{urls:'turn:first-1'}]);
+  assert.deepEqual((await a.poll(first.ticket)).body.iceServers,[{urls:'turn:second-1'}]);
+  await a.leave(first.ticket).expect(204);
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(relay.released,[sessionId]);
+});
+
+test('If someone leaves while relay passwords are fetched, no call starts and they are cancelled',async()=>{
+  const relay=fakeRelay();
+  const {a,b}=fixture({relay});
+  const one=(await a.join().expect(200)).body;
+  const two=(await b.join().expect(200)).body;
+  await a.accept(one.ticket).expect(200);
+  const go=relay.hold();
+  const accepting=b.accept(two.ticket).then(r=>r.body);
+  while (!relay.asked.length) await new Promise(r=>setTimeout(r,5));
+  await a.leave(one.ticket).expect(204);
+  go();
+  assert.equal((await accepting).state,'ended');
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(relay.released,relay.asked);
 });

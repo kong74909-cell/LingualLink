@@ -13,13 +13,14 @@ import { referenceRoutes } from './routes/reference.js';
 import { safetyRoutes } from './routes/safety.js';
 import { userRoutes } from './routes/users.js';
 import { silentNotifier } from './notifications.js';
+import { createRelay } from './relay.js';
 
 /**
  * Builds the Express app. `store` talks to the database, `verifyToken`
- * checks access tokens and `notify` sends push notifications; tests pass in
- * fakes for all three.
+ * checks access tokens, `notify` sends push notifications and `relay` hands
+ * out call relay passwords; tests pass in fakes for all of them.
  */
-export function createApp({ store, verifyToken, notify = silentNotifier, corsOrigins = [] }) {
+export function createApp({ store, verifyToken, notify = silentNotifier, relay = createRelay(), corsOrigins = [] }) {
   const app = express();
   app.set('trust proxy', 1); // Render and Azure put a proxy in front of the app.
   app.use(helmet());
@@ -39,7 +40,7 @@ export function createApp({ store, verifyToken, notify = silentNotifier, corsOri
   });
   api.use('/reference', referenceRoutes(store));
   api.use('/learn', requireAuth(verifyToken), learnRoutes(store,progress));
-  api.use('/match', requireAuth(verifyToken), matchRoutes(store,progress,notify));
+  api.use('/match', requireAuth(verifyToken), matchRoutes(store,progress,notify,relay));
   api.use('/safety', requireAuth(verifyToken), safetyRoutes(store));
   api.use('/users', requireAuth(verifyToken), userRoutes(store));
   api.use('/admin', requireAuth(verifyToken), adminRoutes(store, notify));

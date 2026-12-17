@@ -12,7 +12,8 @@
     "start": "node src/server.js",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "test": "node --test \"test/*.test.js\"",
-    "push:test": "node scripts/send-test-push.js"
+    "push:test": "node scripts/send-test-push.js",
+    "relay:check": "node --env-file-if-exists=.env scripts/check-relay.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

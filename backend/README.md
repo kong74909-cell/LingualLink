@@ -26,6 +26,10 @@ its access token to this API as `Authorization: Bearer <token>`.
    either, the API runs and sends no notifications. To check the setup,
    `npm run push:test -- <member id>` sends a test notification to every
    phone that member is signed in on.
+5. Call relay (optional): set `CLOUDFLARE_TURN_KEY_ID` and
+   `CLOUDFLARE_TURN_KEY_API_TOKEN` from Cloudflare → **Realtime → TURN
+   Server → Create**. Then run `npm run relay:check` and open
+   <http://127.0.0.1:8790> in Chrome or Edge (see [Call relay](#call-relay)).
 
 ## Notifications
 
@@ -42,6 +46,29 @@ in with the service-account key (`src/push.js`). What is sent, and when
 
 Sending never delays or fails the request that caused it: an error is logged,
 and phone tokens Firebase no longer knows are deleted.
+
+## Call relay
+
+Most calls connect phone to phone. Some networks block that, so the API can
+hand each call a TURN relay that carries the audio and video instead
+(`src/relay.js`):
+
+- Only when both people accept, the API asks Cloudflare for **one password
+  per person**. The relay key never leaves the API.
+- Passwords expire after 4 hours and are cancelled when the call ends.
+  Cloudflare stops billing a cancelled password at once, though in testing
+  it kept accepting one for 3 to over 5 minutes.
+- If Cloudflare does not answer within 4 seconds, the call starts anyway and
+  connects directly where it can.
+- Cloudflare offers the relay over UDP, TCP and TLS, including port 443, which
+  firewalls that allow web browsing also allow. Port 53 addresses are dropped,
+  because phones refuse them.
+
+`npm run relay:check` gets two passwords as a call does, then serves a page on
+this computer where two connections talk through the relay only, once per
+address, sending a test picture and a message. At the end it cancels the
+passwords, as hanging up does, and checks Cloudflare confirmed it. It takes
+about a minute.
 
 ## Test
 

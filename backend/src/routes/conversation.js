@@ -1,5 +1,4 @@
 import { connection } from '../store/progress.js';
-import { createHmac } from 'node:crypto';
 import { z } from 'zod';
 import { HttpError } from '../errors.js';
 import { parseBody } from '../validation.js';
@@ -19,26 +18,11 @@ const eventSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
-// Optional coturn REST credentials. Only the expiring password leaves the API.
-function iceServers(sessionId) {
-  const servers = [{ urls: process.env.STUN_URL || 'stun:stun.l.google.com:19302' }];
-  const { TURN_URLS, TURN_SECRET } = process.env;
-  if (TURN_URLS && TURN_SECRET) {
-    const username = Math.floor(Date.now()/1000 + 7200) + ':' + sessionId;
-    servers.push({
-      urls: TURN_URLS.split(',').map(url => url.trim()),
-      username,
-      credential: createHmac('sha1', TURN_SECRET).update(username).digest('base64'),
-    });
-  }
-  return servers;
-}
-
-export function startConversation(first, second) {
-  const servers = iceServers(first.plan.sessionId);
-  for (const x of [first, second]) {
-    x.call = { host: x === first, servers, version: 0, events: [], ready: false };
-  }
+// `servers` holds each person's STUN and relay settings, from relay.forCall().
+export function startConversation(first, second, servers) {
+  [first, second].forEach((x, i) => {
+    x.call = { host: x === first, servers: servers[i], version: 0, events: [], ready: false };
+  });
 }
 
 function send(x, event) {
