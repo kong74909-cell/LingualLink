@@ -1,0 +1,57 @@
+export class ApiError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function query(params = {}) {
+  const pairs = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '');
+  return pairs.length ? `?${new URLSearchParams(pairs)}` : '';
+}
+
+/** The admin endpoints of the LinguaLink API (backend/src/routes/admin.js). */
+export function createApi({ baseUrl, token, fetchImpl = (...args) => fetch(...args) }) {
+  async function call(method, path, body) {
+    const access = await token();
+    if (!access) throw new ApiError(401, 'unauthenticated', 'Sign in to continue.');
+    let res;
+    try {
+      res = await fetchImpl(`${baseUrl}/admin${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${access}`,
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw new ApiError(0, 'offline', "Can't reach the LinguaLink API. Check that it is running.");
+    }
+    if (res.status === 204) return null;
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new ApiError(
+        res.status,
+        data?.error?.code ?? 'error',
+        data?.error?.message ?? `The request failed (${res.status}).`,
+      );
+    }
+    return data;
+  }
+
+  return {
+    me: () => call('GET', '/me'),
+    overview: () => call('GET', '/overview'),
+    users: (params) => call('GET', `/users${query(params)}`),
+    user: (id) => call('GET', `/users/${encodeURIComponent(id)}`),
+    suspend: (id, body) => call('POST', `/users/${encodeURIComponent(id)}/suspension`, body),
+    lift: (id, note) => call('DELETE', `/users/${encodeURIComponent(id)}/suspension`, note ? { note } : {}),
+    reports: (params) => call('GET', `/reports${query(params)}`),
+    report: (id) => call('GET', `/reports/${encodeURIComponent(id)}`),
+    setReportStatus: (id, status, note) =>
+      call('PATCH', `/reports/${encodeURIComponent(id)}`, note ? { status, note } : { status }),
+    suspensions: (params) => call('GET', `/suspensions${query(params)}`),
+  };
+}

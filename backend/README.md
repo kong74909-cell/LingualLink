@@ -28,7 +28,7 @@ npm test
 
 Tests use an in-memory store and fake tokens, so they need no Supabase project.
 
-## Endpoints so far
+## Endpoints
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
@@ -38,5 +38,29 @@ Tests use an in-memory store and fake tokens, so they need no Supabase project.
 | PUT | /users/me/onboarding | user | Save the onboarding form (validated) |
 | POST | /users/me/avatar | user | Upload a JPEG or PNG photo, 2 MB max (`avatar` field) |
 | DELETE | /users/me/avatar | user | Remove the photo |
+| GET, PUT | /learn | user | Learning records: missions, notes, words, progress |
+| PUT | /match | user | Join Quick Match or Preference Match; returns a ticket |
+| GET | /match/:ticket | user | Long-poll for a partner, invitations and call events |
+| PUT | /match/:ticket/accept | user | Accept the proposed partner |
+| PUT | /match/:ticket/events | user | Send chat and WebRTC signalling to the partner |
+| DELETE | /match/:ticket | user | Leave the queue or end the call |
+| POST | /safety/reports | user | Report the other person in a call (optionally block them) |
+| GET | /safety/blocks | user | People you blocked |
+| PUT | /safety/blocks | user | Block the other person in a call |
+| DELETE | /safety/blocks/:id | user | Unblock |
+| GET | /admin/me | admin | The signed-in admin |
+| GET | /admin/overview | admin | Numbers and recent actions for the Overview page |
+| GET | /admin/users | admin | Members: `q`, `filter` (all, active, suspended, admins), `page` |
+| GET | /admin/users/:id | admin | One member with reports and suspension history |
+| POST | /admin/users/:id/suspension | admin | Suspend: `reason`, `duration` (24h, 7d, 30d, permanent), `note?`, `reportId?` |
+| DELETE | /admin/users/:id/suspension | admin | Lift a suspension early (`note?`) |
+| GET | /admin/reports | admin | Reports: `status` (open, resolved, dismissed, all), `priority`, `page` |
+| GET | /admin/reports/:id | admin | One report with the call it names and its history |
+| PATCH | /admin/reports/:id | admin | Set `status` (open, reviewing, resolved, dismissed) with a `note?` |
+| GET | /admin/suspensions | admin | Suspensions: `filter` (all, temporary, permanent, ended), `page` |
+
+"admin" means a signed-in account whose `profiles.role` is `admin`; anyone
+else gets `403 not_admin`. Admin changes run as one database transaction
+each and are written to the append-only `admin_audit_log`.
 
 Errors always look like `{ "error": { "code", "message", "details?" } }`.

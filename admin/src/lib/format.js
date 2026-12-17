@@ -1,0 +1,90 @@
+/** Report and suspension reasons, worded as in the app's report sheet. */
+export const REASONS = {
+  harassment: { label: 'Harassment or bullying', short: 'Harassment' },
+  unwanted_messages: { label: 'Unwanted messages', short: 'Unwanted messages' },
+  inappropriate: { label: 'Sexual or inappropriate content', short: 'Inappropriate content' },
+  spam: { label: 'Spam or scam', short: 'Spam / Scam' },
+  promotion: { label: 'Advertising or off-topic promotion', short: 'Off-topic promotion' },
+  underage: { label: 'Seems to be under 18', short: 'Under 18' },
+  other: { label: 'Something else', short: 'Other' },
+};
+
+export const reasonLabel = (code, short = true) => REASONS[code]?.[short ? 'short' : 'label'] ?? code;
+
+export const DURATIONS = [
+  { code: '24h', label: '24 Hours' },
+  { code: '7d', label: '7 Days' },
+  { code: '30d', label: '30 Days' },
+  { code: 'permanent', label: 'Permanent' },
+];
+
+export const durationLabel = (code) => DURATIONS.find((d) => d.code === code)?.label ?? code;
+
+export const EXCHANGES = {
+  mutual: 'Mutual exchange',
+  one_way: 'One-way practice',
+  fellow: 'Fellow learner',
+};
+
+/** How each audit-log action reads, and the pill shown next to it. */
+export const ACTIONS = {
+  suspend: { label: 'Account suspended', pill: ['Suspended', 'danger'] },
+  lift_suspension: { label: 'Suspension lifted', pill: ['Restored', 'lime'] },
+  report_reviewing: { label: 'Report marked in review', pill: ['In review', 'purple'] },
+  report_resolved: { label: 'Report resolved', pill: ['Resolved', 'lime'] },
+  report_dismissed: { label: 'Report dismissed', pill: ['Dismissed', 'grey'] },
+  report_reopened: { label: 'Report reopened', pill: ['Open', 'purple'] },
+};
+
+export const REPORT_STATUS = {
+  open: ['Open', 'purple'],
+  reviewing: ['In review', 'purple'],
+  resolved: ['Resolved', 'lime'],
+  dismissed: ['Dismissed', 'grey'],
+};
+
+export const PRIORITY = {
+  high: ['High', 'danger'],
+  medium: ['Medium', 'purple'],
+  low: ['Low', 'grey'],
+};
+
+const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function sameDay(a, b) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+/** "Today, 10:42", "Yesterday, 09:54" or "15 Dec 2026, 10:42". */
+export function when(iso, now = new Date()) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, now)) return `Today, ${time.format(d)}`;
+  if (sameDay(d, yesterday)) return `Yesterday, ${time.format(d)}`;
+  return `${day.format(d)}, ${time.format(d)}`;
+}
+
+/** "15 Dec 2026". */
+export const date = (iso) => (iso ? day.format(new Date(iso)) : '—');
+
+/** "12 min" or "1 h 5 min" between two times. */
+export function duration(start, end) {
+  if (!start || !end) return null;
+  const minutes = Math.max(0, Math.round((new Date(end) - new Date(start)) / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+/** "+3 vs last week" style change between two counts. */
+export function change(now, before) {
+  const diff = (now ?? 0) - (before ?? 0);
+  if (diff === 0) return { text: 'Same as last week', tone: 'muted' };
+  return { text: `${diff > 0 ? '↑' : '↓'} ${Math.abs(diff)} vs last week`, tone: diff > 0 ? 'up' : 'down' };
+}
+
+export const number = (n) => new Intl.NumberFormat('en-GB').format(n ?? 0);
+
+export const initial = (name) => (name?.trim()?.[0] ?? '?').toUpperCase();

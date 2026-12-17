@@ -38,7 +38,7 @@ and deployment are tracked separately. Prototype screens do not count.
 
 ### P2 — Administration and operations
 
-- [ ] Admin web sign-in, dashboard and moderation tools
+- [x] Admin web sign-in, dashboard and moderation tools (reports, timed suspensions, audit log)
 - [ ] Admin mission editing and publication
 - [ ] Push notifications
 - [ ] Shared matchmaking queue for multiple API processes
@@ -121,7 +121,30 @@ real Supabase backend:
   undo blocks in **Profile → Privacy & safety**. Reports wait in the
   database with a priority and an *open* status for the admin panel.
 
-**Still to build:** notifications and the admin web panel.
+- **Admin panel** ([admin/](admin/)), a React website for the LinguaLink
+  team, styled on the Figma *Admin Web* board. Admins sign in with their
+  LinguaLink account; only accounts with the admin role get in.
+  - **Overview:** total users and new sign-ups, members who practised in the
+    last 24 hours, open and urgent reports, suspended accounts, the top
+    language pairs and report reasons of the last 7 days, and the latest
+    admin actions.
+  - **Manage Users:** search by name or email; filter active, suspended or
+    admins; open a member to see their languages, call count, reports and
+    suspension history.
+  - **Feedback & Reports:** the queue of open reports, most urgent first.
+    Open a report to see both people and the call it names (when, how long,
+    which languages and mission), then mark it in review, resolve or dismiss
+    it with a note, reopen it, or suspend the reported member.
+  - **Suspensions:** suspend for 24 hours, 7 days, 30 days or permanently,
+    with a reason and an internal note; lift a suspension early. A timed
+    suspension ends by itself. Suspended members cannot match, call or edit
+    their profile.
+  - Every admin action is written to an audit log in the same database
+    transaction. The API can add to the log but cannot change or delete it.
+
+**Still to build:** notifications, admin mission editing, and appeals. The
+design's *Chat Flag Queue* is left out on purpose: chat is never stored, so
+there is nothing for admins to read.
 
 ## Tech stack
 
@@ -130,7 +153,8 @@ real Supabase backend:
 | Mobile app | Flutter 3.50.1 / Dart 3.14, BLoC (`flutter_bloc`), `go_router`, `supabase_flutter`, `dio` |
 | API | Node.js 20+ with Express ([backend/](backend/README.md)) |
 | Database, auth, files | Supabase: PostgreSQL with Row Level Security, Supabase Auth, Storage |
-| Planned | Firebase Cloud Messaging, React admin panel, SQLite offline cache, `flutter_map` with OpenStreetMap |
+| Admin panel | React 19 with Vite, `@supabase/supabase-js` for sign-in only, `lucide-react` icons ([admin/](admin/)) |
+| Planned | Firebase Cloud Messaging, SQLite offline cache, `flutter_map` with OpenStreetMap |
 
 All services above have free tiers; the project is designed to run at no cost.
 
@@ -150,6 +174,7 @@ lib/
     settings/          Account settings
   main_design.dart     The clickable Figma prototype (design reference)
 backend/               Express API (see backend/README.md)
+admin/                 Admin panel website (React + Vite)
 supabase/              Database migrations and seed data
 test/app/              Tests for the real app
 test/frames_test.dart, test/widget_test.dart
@@ -165,7 +190,8 @@ emulator, and a free [Supabase](https://supabase.com) project.
 
 1. **Database.** In the Supabase dashboard, open **SQL Editor** and run, in
    order: `supabase/migrations/0001_accounts.sql`, `supabase/seed.sql`,
-   `supabase/migrations/0002_grants.sql`, `supabase/migrations/0003_safety.sql`.
+   `supabase/migrations/0002_grants.sql`, `supabase/migrations/0003_safety.sql`,
+   `supabase/migrations/0004_admin.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -230,7 +256,39 @@ the project:
 | The build fails with `Error when reading '.../Pub/Cache/...': The system cannot find the path specified`, followed by many errors such as `BlocProvider`, `GoRoute` or `Dio` not found | Packages are missing from your local Pub cache | Run `flutter pub get`, then run the app again |
 | "LinguaLink needs its settings" | The app was started without `config/dev.json` | Add `--dart-define-from-file=config/dev.json` (see step 5 above) |
 | Quick Match shows "Something went wrong on our side." and the API log says `Could not find the table 'public.user_blocks'` | The safety migration has not been run | Run `supabase/migrations/0003_safety.sql` in the Supabase SQL Editor |
+| The app shows "Something went wrong on our side." everywhere and the API log says `column profiles.suspended_until does not exist` | The admin migration has not been run | Run `supabase/migrations/0004_admin.sql` in the Supabase SQL Editor |
+| The admin panel says "No admin access" | The account does not have the admin role | Run the `update public.profiles set role = 'admin' ...` statement in [Admin panel](#admin-panel) |
 | The API stops with `Missing or invalid settings: ...` | `backend/.env` is missing or not filled in | Copy `backend/.env.example` to `backend/.env` and fill it in (step 3 above) |
+
+### Admin panel
+
+1. **Make an account an admin.** In the Supabase **SQL Editor**, run this
+   with the email of an existing LinguaLink account:
+
+   ```sql
+   update public.profiles set role = 'admin'
+   where id = (select id from auth.users where email = 'you@example.com');
+   ```
+
+   Admin accounts cannot be suspended from the panel. To remove admin
+   access, run the same statement with `role = 'user'`.
+2. **Start the API** as above (`cd backend`, `npm run dev`).
+3. **Start the panel** in another terminal:
+
+   ```
+   cd admin
+   npm install
+   npm run dev
+   ```
+
+   `npm install` is only needed the first time. The panel reads the Supabase
+   URL and publishable key from `config/dev.json`, and in development it sends
+   `/api` requests to the local API, so nothing else needs setting up.
+4. Open <http://localhost:5173> and sign in with the admin account.
+
+To host the panel, run `npm run build` in `admin/` and serve `admin/dist`.
+Set `VITE_API_URL` to the API's address before building, and add the panel's
+address to `CORS_ORIGINS` in the API's environment.
 
 ## Tests
 
@@ -239,6 +297,8 @@ flutter analyze
 flutter test          # app and prototype tests
 cd backend
 npm test              # API tests; no Supabase project needed
+cd ../admin
+npm test              # admin panel tests; no API or Supabase needed
 ```
 
 ## Security and privacy
@@ -256,6 +316,11 @@ npm test              # API tests; no Supabase project needed
   database keeps only who practised with whom and when
   (`practice_sessions`), so admins can review a report without access to the
   private conversation.
+- The admin panel holds only the publishable key and uses Supabase just to
+  sign in. Every admin request goes to the API, which checks the signed-in
+  account has the admin role on every call. The admin database functions
+  can only be called with the secret key, and every admin action is recorded
+  in an append-only audit log.
 
 ## Design prototype
 

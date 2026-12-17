@@ -4,16 +4,49 @@ import { randomUUID } from 'node:crypto';
 import { HttpError } from '../errors.js';
 
 const PROFILE_COLUMNS = `
-  id, display_name, date_of_birth, country, bio, avatar_path, role, status,
+  id, display_name, date_of_birth, country, bio, avatar_path, role, status, suspended_until,
   weekly_goal_minutes, exchange_type, onboarding_completed_at, created_at,
   user_languages ( kind, level_code, languages ( id, code, name ) ),
   user_interests ( interests ( id, slug, label ) ),
   user_goals ( goal_slug )
 `;
 
-function fail(error) {
-  throw new Error(`Database error: ${error.message}`);
+// Postgres and PostgREST codes for a column, table or function that does not
+// exist: the database is missing a migration from supabase/migrations.
+const MISSING_SCHEMA = new Set(['42703', '42P01', '42883', 'PGRST202', 'PGRST204', 'PGRST205']);
+
+/** Turns a Supabase error into the error the API sends back. */
+export function databaseError(error) {
+  if (MISSING_SCHEMA.has(error.code)) {
+    console.error(`The database is missing a migration: ${error.message}`);
+    return new HttpError(
+      503,
+      'database_outdated',
+      'The LinguaLink database needs an update. Run the newest file in supabase/migrations in the Supabase SQL Editor.',
+    );
+  }
+  return new Error(`Database error: ${error.message}`);
 }
+
+function fail(error) {
+  throw databaseError(error);
+}
+
+/** A timed suspension ends by itself once suspended_until has passed. */
+export function effectiveStatus(row, now = new Date()) {
+  if (row.status !== 'suspended') return row.status;
+  if (row.suspended_until && new Date(row.suspended_until) <= now) return 'active';
+  return 'suspended';
+}
+
+// Errors raised by the admin_* functions in 0004_admin.sql.
+const ADMIN_ERRORS = {
+  user_not_found: [404, 'This account no longer exists.'],
+  report_not_found: [404, 'This report no longer exists.'],
+  cannot_suspend_admin: [409, 'Admin accounts cannot be suspended.'],
+  cannot_suspend_self: [409, 'You cannot suspend your own account.'],
+  not_suspended: [409, 'This account is not suspended.'],
+};
 
 /** Database access for the API, through Supabase with the service-role key. */
 export function createSupabaseStore(supabase, { avatarBucket }) {
@@ -38,7 +71,8 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       bio: row.bio ?? '',
       avatarUrl: row.avatar_path ? avatarUrl(row.avatar_path) : null,
       role: row.role,
-      status: row.status,
+      status: effectiveStatus(row),
+      suspendedUntil: effectiveStatus(row) === 'suspended' ? row.suspended_until : null,
       weeklyGoalMinutes: row.weekly_goal_minutes,
       exchangeType: row.exchange_type,
       onboardingCompleted: row.onboarding_completed_at !== null,
@@ -48,6 +82,28 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       interests: row.user_interests.map((i) => i.interests),
       goals: row.user_goals.map((g) => g.goal_slug),
     };
+  }
+
+  /** The admin functions return avatar paths; the panel needs URLs. */
+  function withAvatarUrls(value) {
+    if (Array.isArray(value)) return value.map(withAvatarUrls);
+    if (!value || typeof value !== 'object') return value;
+    const out = {};
+    for (const [key, v] of Object.entries(value)) {
+      if (key === 'avatarPath') out.avatarUrl = v ? avatarUrl(v) : null;
+      else out[key] = withAvatarUrls(v);
+    }
+    return out;
+  }
+
+  async function rpc(name, args) {
+    const { data, error } = await supabase.rpc(name, args);
+    if (error) {
+      const known = ADMIN_ERRORS[error.message];
+      if (known) throw new HttpError(known[0], error.message, known[1]);
+      fail(error);
+    }
+    return withAvatarUrls(data);
   }
 
   async function readProfileRow(userId) {
@@ -90,11 +146,11 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
     async getAccountStatus(userId) {
       const { data, error } = await supabase
         .from('profiles')
-        .select('status')
+        .select('status, suspended_until')
         .eq('id', userId)
         .maybeSingle();
       if (error) fail(error);
-      return data?.status ?? 'active';
+      return data ? effectiveStatus(data) : 'active';
     },
 
     async getProfile(userId, email) {
@@ -256,6 +312,77 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       }
       if (error) fail(error);
       return data.id;
+    },
+
+    // Admin panel (0004_admin.sql) -------------------------------------------
+
+    /** The signed-in admin, or null if this account may not use the panel. */
+    async getAdmin(userId) {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, display_name, avatar_path, role, status, suspended_until')
+        .eq('id', userId)
+        .maybeSingle();
+      if (error) fail(error);
+      if (!data || data.role !== 'admin' || effectiveStatus(data) !== 'active') return null;
+      return {
+        id: data.id,
+        displayName: data.display_name,
+        avatarUrl: data.avatar_path ? avatarUrl(data.avatar_path) : null,
+      };
+    },
+
+    adminOverview() {
+      return rpc('admin_overview');
+    },
+
+    adminListUsers({ query, filter, limit, offset }) {
+      return rpc('admin_list_users', { p_query: query, p_filter: filter, p_limit: limit, p_offset: offset });
+    },
+
+    adminGetUser(userId) {
+      return rpc('admin_get_user', { p_user: userId });
+    },
+
+    adminListReports({ status, priority, limit, offset }) {
+      return rpc('admin_list_reports', {
+        p_status: status,
+        p_priority: priority ?? null,
+        p_limit: limit,
+        p_offset: offset,
+      });
+    },
+
+    adminGetReport(reportId) {
+      return rpc('admin_get_report', { p_report: reportId });
+    },
+
+    adminListSanctions({ filter, limit, offset }) {
+      return rpc('admin_list_sanctions', { p_filter: filter, p_limit: limit, p_offset: offset });
+    },
+
+    adminSuspend({ adminId, userId, reason, duration, note, reportId }) {
+      return rpc('admin_suspend', {
+        p_admin: adminId,
+        p_user: userId,
+        p_reason: reason,
+        p_duration: duration,
+        p_note: note ?? null,
+        p_report: reportId ?? null,
+      });
+    },
+
+    async adminLiftSuspension({ adminId, userId, note }) {
+      await rpc('admin_lift_suspension', { p_admin: adminId, p_user: userId, p_note: note ?? null });
+    },
+
+    async adminSetReportStatus({ adminId, reportId, status, note }) {
+      await rpc('admin_set_report_status', {
+        p_admin: adminId,
+        p_report: reportId,
+        p_status: status,
+        p_note: note ?? null,
+      });
     },
 
     async removeAvatar(userId) {

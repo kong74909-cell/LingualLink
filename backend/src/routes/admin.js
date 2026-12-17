@@ -1,0 +1,136 @@
+import { Router } from 'express';
+import { z } from 'zod';
+
+import { HttpError } from '../errors.js';
+import { parseBody } from '../validation.js';
+import { REPORT_REASONS } from './safety.js';
+
+export const PAGE_SIZE = 20;
+export const SUSPENSION_DURATIONS = ['24h', '7d', '30d', 'permanent'];
+
+const page = z.coerce.number().int().min(1).max(1000).default(1);
+
+const usersQuery = z.object({
+  q: z.string().trim().max(100).default(''),
+  filter: z.enum(['all', 'active', 'suspended', 'admins']).default('all'),
+  page,
+});
+
+const reportsQuery = z.object({
+  status: z.enum(['open', 'resolved', 'dismissed', 'all']).default('open'),
+  priority: z.enum(['high', 'medium', 'low']).optional(),
+  page,
+});
+
+const suspensionsQuery = z.object({
+  filter: z.enum(['all', 'temporary', 'permanent', 'ended']).default('all'),
+  page,
+});
+
+const note = z.string().trim().max(1000, 'Keep the note to 1000 characters.').optional();
+
+const suspendBody = z.strictObject({
+  reason: z.enum(REPORT_REASONS),
+  duration: z.enum(SUSPENSION_DURATIONS),
+  note,
+  reportId: z.uuid().optional(),
+});
+
+const liftBody = z.strictObject({ note });
+
+const reportBody = z.strictObject({
+  status: z.enum(['open', 'reviewing', 'resolved', 'dismissed']),
+  note,
+});
+
+function pageOf(n) {
+  return { limit: PAGE_SIZE, offset: (n - 1) * PAGE_SIZE };
+}
+
+function idOf(req) {
+  const result = z.uuid().safeParse(req.params.id);
+  if (!result.success) throw new HttpError(404, 'not_found', 'Nothing was found here.');
+  return result.data;
+}
+
+/**
+ * The admin panel's API. Every route needs a signed-in account whose profile
+ * role is 'admin'. Admins see accounts, reports and call metadata only:
+ * chat, audio and video are never stored, so there is nothing more to see.
+ * Every change is written to the audit log by the database function that
+ * makes it.
+ */
+export function adminRoutes(store) {
+  const router = Router();
+
+  router.use(async (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    const admin = await store.getAdmin(req.user.id);
+    if (!admin) {
+      throw new HttpError(403, 'not_admin', 'This account does not have admin access.');
+    }
+    req.admin = { ...admin, email: req.user.email };
+    next();
+  });
+
+  router.get('/me', (req, res) => {
+    res.json(req.admin);
+  });
+
+  router.get('/overview', async (_req, res) => {
+    res.json(await store.adminOverview());
+  });
+
+  router.get('/users', async (req, res) => {
+    const { q, filter, page: n } = parseBody(usersQuery, req.query);
+    const result = await store.adminListUsers({ query: q, filter, ...pageOf(n) });
+    res.json({ ...result, page: n, pageSize: PAGE_SIZE });
+  });
+
+  router.get('/users/:id', async (req, res) => {
+    const user = await store.adminGetUser(idOf(req));
+    if (!user) throw new HttpError(404, 'user_not_found', 'This account no longer exists.');
+    res.json(user);
+  });
+
+  router.post('/users/:id/suspension', async (req, res) => {
+    const userId = idOf(req);
+    const input = parseBody(suspendBody, req.body);
+    const result = await store.adminSuspend({ adminId: req.admin.id, userId, ...input });
+    res.status(201).json(result);
+  });
+
+  router.delete('/users/:id/suspension', async (req, res) => {
+    const userId = idOf(req);
+    const { note: text } = parseBody(liftBody, req.body);
+    await store.adminLiftSuspension({ adminId: req.admin.id, userId, note: text });
+    res.status(204).end();
+  });
+
+  router.get('/reports', async (req, res) => {
+    const { status, priority, page: n } = parseBody(reportsQuery, req.query);
+    const result = await store.adminListReports({ status, priority, ...pageOf(n) });
+    res.json({ ...result, page: n, pageSize: PAGE_SIZE });
+  });
+
+  router.get('/reports/:id', async (req, res) => {
+    const report = await store.adminGetReport(idOf(req));
+    if (!report) throw new HttpError(404, 'report_not_found', 'This report no longer exists.');
+    res.json(report);
+  });
+
+  router.patch('/reports/:id', async (req, res) => {
+    const reportId = idOf(req);
+    const { status, note: text } = parseBody(reportBody, req.body);
+    await store.adminSetReportStatus({ adminId: req.admin.id, reportId, status, note: text });
+    res.status(204).end();
+  });
+
+  router.get('/suspensions', async (req, res) => {
+    const { filter, page: n } = parseBody(suspensionsQuery, req.query);
+    const result = await store.adminListSanctions({ filter, ...pageOf(n) });
+    res.json({ ...result, page: n, pageSize: PAGE_SIZE });
+  });
+
+  return router;
+}
