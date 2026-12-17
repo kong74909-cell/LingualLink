@@ -5,6 +5,44 @@ Application Development group assignment. Learners build a language profile,
 get matched with fluent speakers or fellow learners, and practise speaking
 face to face.
 
+## Feature checklist by priority
+
+Checked items are implemented in the main app or API. Device verification
+and deployment are tracked separately. Prototype screens do not count.
+
+### P0 — Account and live practice
+
+- [x] Email registration, login, session handling and sign out
+- [x] Seven-step onboarding and editable language preferences
+- [x] Home and Profile with account data, camera and gallery avatars
+- [x] Authenticated API, Supabase profile storage and suspended account checks
+- [x] Quick Match and Preference Match with language, exchange, level and topic filters
+- [x] Mutual acceptance, decline, cancellation and invitation expiry
+- [x] Temporary live chat with unread counts
+- [x] WebRTC audio and video, permissions, mute, camera controls and hang-up
+- [ ] Verify the full flow with two physical Android devices
+- [ ] Deploy a TURN relay and verify calls on restrictive networks
+
+### P1 — Learning, progress and safety
+
+- [x] Five conversation missions, objectives and private notes
+- [x] Partner practice from a mission and in-call mission access
+- [x] Vocabulary deck and word lists for 16 languages
+- [x] Save words from missions and chat, add cards, search, reveal, edit and remove
+- [x] Private per-account cloud storage for learning records
+- [x] Light, dark and system themes
+- [x] Saved connected call duration and recent practice history
+- [x] Progress dashboard with weekly goals, completed missions and streaks
+- [x] Dedicated post-call summary screen
+- [x] Reporting and blocking with enforcement in matching
+
+### P2 — Administration and operations
+
+- [ ] Admin web sign-in, dashboard and moderation tools
+- [ ] Admin mission editing and publication
+- [ ] Push notifications
+- [ ] Shared matchmaking queue for multiple API processes
+
 ## What works today
 
 The first module, **accounts and profiles**, is complete and runs against a
@@ -25,10 +63,65 @@ real Supabase backend:
 - Suspended accounts are blocked, and a friendly screen explains missing
   settings or an unreachable server.
 
-**Still to build:** matching (Quick Match and preference match), video calls,
-chat, learning missions and saved words, progress tracking, notifications and
-the admin web panel. Their tabs (Match, Learn, Progress) are in the app and
-say "Coming soon"; nothing in them is faked.
+- **Quick Match** searches with your first learning language and also lets you
+  help a learner of a language you speak. **Preference Match** supports mutual
+  exchange, one-way practice with an open Quick Match speaker, or a fellow
+  learner. Selected topics require at least one overlap. Both partners must
+  accept within 24 seconds. Either person can leave.
+- For local testing, point two signed-in devices at the same API process.
+  Try two learners of the same language, or two users who speak each other's
+  target language. The API reads Supabase profiles and uses long polling.
+  Searches and confirmed sessions live in memory, expire after 35 seconds
+  without a heartbeat and end when the API restarts. Use a shared queue
+  before scaling to multiple processes.
+
+- **Live chat and video** open after both partners accept. Messages are temporary
+  and travel through the authenticated API. Tap **Join video** on both devices
+  to grant camera and microphone access and connect via WebRTC. Use HTTPS for
+  deployed API traffic. STUN is enabled by default. For networks that prevent
+  direct connections, configure TURN_URLS and TURN_SECRET in backend/.env
+  with a coturn REST relay, then restart the API. Keep the shared secret on the server.
+
+- **Learn** offers five conversation missions with objectives, discussion prompts,
+  private notes and vocabulary for all 16 profile languages. Launch partner
+  practice from a mission to share its topic. During a call, open the mission
+  or long press a chat message to make a flashcard. My vocabulary supports
+  search, reveal, edit and removal. Pull down to refresh across devices.
+  The authenticated API saves each account's library in a private Supabase
+  Storage bucket named `lingualink-learn`. The server creates it on first
+  write if missing. Keep this bucket private with no client access policies.
+  Writes are serialized per account within one API process.
+
+- **Progress** shows total connected practice time, completed missions,
+  weekly charts, streaks, language objectives and the latest 100 calls.
+  Tap a bar for the exact duration and use the arrows to compare weeks.
+  The goal uses the current profile setting. Task completion reflects all
+  three checked objectives per language, independent of proficiency level.
+  Manual check-in, checking an objective, saving a word or a connected call
+  marks a day once. A missed full calendar day breaks the current streak.
+  Dates use the device offset at the time of check-in or call connection.
+  Calls count only overlapping WebRTC connectivity, including silent time.
+  The API stores the totals when a match ends. Older undated activity cannot
+  be assigned to past days. No audio, video or message content is stored
+  in progress history.
+
+- **Session summary** opens after every call, whether you press **End call**,
+  press back, or your partner hangs up first. It shows the connected video
+  time, the mission objectives you have ticked (you can tick more there) and
+  the new words you saved during the call, then reloads Progress. A call that
+  never connected video says so and adds no speaking time.
+
+- **Report and block** from the session summary. A report needs a reason
+  (harassment, unwanted messages, inappropriate content, spam, promotion,
+  seems under 18, or something else), can include details and can block the
+  person at the same time. Reports and blocks name the call, never an
+  account: the API checks you were in that call and works out who the other
+  person was, so the app never sees other users' ids. Blocked people are
+  never matched with you, in either direction, and are not told. See and
+  undo blocks in **Profile → Privacy & safety**. Reports wait in the
+  database with a priority and an *open* status for the admin panel.
+
+**Still to build:** notifications and the admin web panel.
 
 ## Tech stack
 
@@ -37,7 +130,7 @@ say "Coming soon"; nothing in them is faked.
 | Mobile app | Flutter 3.50.1 / Dart 3.14, BLoC (`flutter_bloc`), `go_router`, `supabase_flutter`, `dio` |
 | API | Node.js 20+ with Express ([backend/](backend/README.md)) |
 | Database, auth, files | Supabase: PostgreSQL with Row Level Security, Supabase Auth, Storage |
-| Planned | Socket.IO (live matching and chat), Agora (video calls), Firebase Cloud Messaging, React admin panel, SQLite offline cache, `flutter_map` with OpenStreetMap |
+| Planned | Firebase Cloud Messaging, React admin panel, SQLite offline cache, `flutter_map` with OpenStreetMap |
 
 All services above have free tiers; the project is designed to run at no cost.
 
@@ -72,7 +165,7 @@ emulator, and a free [Supabase](https://supabase.com) project.
 
 1. **Database.** In the Supabase dashboard, open **SQL Editor** and run, in
    order: `supabase/migrations/0001_accounts.sql`, `supabase/seed.sql`,
-   `supabase/migrations/0002_grants.sql`.
+   `supabase/migrations/0002_grants.sql`, `supabase/migrations/0003_safety.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -85,7 +178,9 @@ emulator, and a free [Supabase](https://supabase.com) project.
    npm run dev
    ```
 
-   The API listens on `http://localhost:8080/api/v1`.
+   The API listens on `http://localhost:8080/api/v1`. `npm install` is only
+   needed the first time; see [Running the app](#running-the-app) for every
+   time after that.
 4. **App settings.** Copy `config/dev.example.json` to `config/dev.json` and
    fill in your Supabase URL and publishable (anon) key. Keep `API_BASE_URL`
    as `http://10.0.2.2:8080/api/v1`, which is how the Android emulator reaches
@@ -100,6 +195,42 @@ emulator, and a free [Supabase](https://supabase.com) project.
    In Android Studio, open **Run → Edit Configurations → main.dart** and put
    `--dart-define-from-file=config/dev.json` in **Additional run args**.
    Without it, the app opens a screen saying its settings are missing.
+
+## Running the app
+
+The app needs the API to be running while you use it. Each time you work on
+the project:
+
+1. **Start the API** in its own terminal and leave that terminal open:
+
+   ```
+   cd backend
+   npm run dev
+   ```
+
+   Wait for `LinguaLink API listening on http://localhost:8080/api/v1`. The
+   server restarts by itself when you change files under `backend/src`.
+   Press `Ctrl+C` to stop it.
+2. **Check it** (optional): open <http://localhost:8080/api/v1/health?deep=1>
+   in a browser. It should show `{"status":"ok"}`, which means the API is up
+   and can reach the database.
+3. **Start the emulator** from Android Studio's Device Manager.
+4. **Run the app** with the `main.dart` run configuration in Android Studio,
+   or from a second terminal in the project folder:
+
+   ```
+   flutter run --dart-define-from-file=config/dev.json
+   ```
+
+### If the app does not start
+
+| What you see | Cause | Fix |
+| --- | --- | --- |
+| The app opens on "Can't reach LinguaLink. Check your internet connection." | The API is not running, so nothing answers at `10.0.2.2:8080` | Start it with `npm run dev` (step 1), then press **Try again** |
+| The build fails with `Error when reading '.../Pub/Cache/...': The system cannot find the path specified`, followed by many errors such as `BlocProvider`, `GoRoute` or `Dio` not found | Packages are missing from your local Pub cache | Run `flutter pub get`, then run the app again |
+| "LinguaLink needs its settings" | The app was started without `config/dev.json` | Add `--dart-define-from-file=config/dev.json` (see step 5 above) |
+| Quick Match shows "Something went wrong on our side." and the API log says `Could not find the table 'public.user_blocks'` | The safety migration has not been run | Run `supabase/migrations/0003_safety.sql` in the Supabase SQL Editor |
+| The API stops with `Missing or invalid settings: ...` | `backend/.env` is missing or not filled in | Copy `backend/.env.example` to `backend/.env` and fill it in (step 3 above) |
 
 ## Tests
 
@@ -121,6 +252,10 @@ npm test              # API tests; no Supabase project needed
   directly; all changes go through the API, which validates them.
 - Dates of birth are never shown to other users, photos are re-encoded to
   strip location metadata, and precise user locations are never made public.
+- Chat messages, audio and video are never stored. For safety reports the
+  database keeps only who practised with whom and when
+  (`practice_sessions`), so admins can review a report without access to the
+  private conversation.
 
 ## Design prototype
 

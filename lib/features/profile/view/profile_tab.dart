@@ -165,7 +165,7 @@ class ProfileTab extends StatelessWidget {
                     _SettingsRow(
                       icon: 'Shield2266',
                       label: 'Privacy & safety',
-                      onTap: () => showGuidelines(context),
+                      onTap: () => context.push(Routes.privacy),
                     ),
                   ],
                 ),

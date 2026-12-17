@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
+
 import { createApp } from '../src/app.js';
+import { HttpError } from '../src/errors.js';
 
 export const reference = {
   languages: [
@@ -34,10 +37,63 @@ export function validOnboarding(overrides = {}) {
   };
 }
 
+/** In-memory practice sessions, blocks and reports, like 0003_safety.sql. */
+export function memorySafety() {
+  const sessions = new Map();
+  const blocks = [];
+  const reports = [];
+  return {
+    safety: { sessions, blocks, reports },
+    async recordSession(s) {
+      sessions.set(s.id, { ...s, users: [s.userA, s.userB], endedAt: null });
+    },
+    async endSession(id) {
+      const s = sessions.get(id);
+      if (s) s.endedAt ??= Date.now();
+    },
+    async getSession(id) {
+      const s = sessions.get(id);
+      return s && { id, users: s.users };
+    },
+    async blockedWith(userId) {
+      return new Set(
+        blocks
+          .filter((b) => b.blockerId === userId || b.blockedId === userId)
+          .map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId)),
+      );
+    },
+    async addBlock(blockerId, blockedId, sessionId) {
+      const found = blocks.find((b) => b.blockerId === blockerId && b.blockedId === blockedId);
+      if (found) return found.id;
+      const block = { id: randomUUID(), blockerId, blockedId, sessionId, createdAt: new Date().toISOString() };
+      blocks.push(block);
+      return block.id;
+    },
+    async listBlocks(userId) {
+      return blocks
+        .filter((b) => b.blockerId === userId)
+        .map((b) => ({ id: b.id, displayName: b.blockedId, avatarUrl: null, blockedAt: b.createdAt }));
+    },
+    async removeBlock(userId, id) {
+      const i = blocks.findIndex((b) => b.id === id && b.blockerId === userId);
+      if (i >= 0) blocks.splice(i, 1);
+    },
+    async addReport(report) {
+      if (reports.some((r) => r.reporterId === report.reporterId && r.sessionId === report.sessionId)) {
+        throw new HttpError(409, 'already_reported', 'You have already reported this call.');
+      }
+      const id = randomUUID();
+      reports.push({ id, ...report });
+      return id;
+    },
+  };
+}
+
 /** An in-memory stand-in for the Supabase store, recording what was saved. */
 export function fakeStore({ status = 'active' } = {}) {
   const saved = { onboarding: null, avatar: null, removed: false };
   return {
+    ...memorySafety(),
     saved,
     async ping() {},
     async getReference() {

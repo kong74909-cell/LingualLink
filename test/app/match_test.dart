@@ -1,0 +1,259 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingual_link/app/app.dart';
+import 'package:lingual_link/core/theme/theme_cubit.dart';
+import 'package:lingual_link/features/call/session_summary.dart';
+import 'package:lingual_link/core/network/api_client.dart';
+import 'package:lingual_link/features/match/match_controller.dart';
+import 'package:lingual_link/features/safety/safety_repository.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fakes.dart';
+import 'flow_test.dart' show settle, tapAndSettle;
+import 'safety_fakes.dart';
+
+class TestMatch extends Fake implements MatchRepository {
+  final joined = Completer<Json>();
+  final confirmed = Completer<Json>();
+  Json? sent;
+  Json? outgoing;
+  final incoming = Completer<Json>();
+  @override
+  Future<void> send(String ticket, Json event) async {
+    outgoing = event;
+  }
+
+  String? left;
+  @override
+  Future<Json> join(Json input) {
+    sent = input;
+    return joined.future;
+  }
+
+  @override
+  Future<Json> poll(String ticket, String state, int after) =>
+      state == 'waiting'
+      ? confirmed.future
+      : state == 'confirmed' && after == 0
+      ? incoming.future
+      : Completer<Json>().future;
+  @override
+  Future<Json> accept(String ticket) async => {...offer, 'state': 'waiting'};
+  @override
+  Future<void> leave(String ticket) async {
+    left = ticket;
+  }
+}
+
+const offer = {
+  'state': 'found',
+  'ticket': 't',
+  'remainingMs': 24000,
+  'exchange': 'mutual',
+  'languages': ['English', 'Japanese'],
+  'partner': {
+    'displayName': 'Nao',
+    'country': 'Japan',
+    'speaks': [
+      {'name': 'Japanese', 'level': 'native'},
+    ],
+    'learning': [
+      {'name': 'English', 'level': 'advanced'},
+    ],
+    'interests': [
+      {'label': 'Music'},
+    ],
+  },
+};
+
+void main() {
+  late TestMatch repo;
+  late FakeSafetyRepository safety;
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+  Future<void> home(WidgetTester t) async {
+    repo = TestMatch();
+    safety = FakeSafetyRepository();
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<MatchRepository>.value(value: repo),
+          RepositoryProvider<SafetyRepository>.value(value: safety),
+        ],
+        child: LinguaLinkApp(
+          auth: FakeAuthRepository(signedInAs: 'user-1'),
+          profiles: FakeProfileRepository(profile: completedProfile()),
+          theme: ThemeCubit(),
+        ),
+      ),
+    );
+    await settle(t);
+  }
+
+  testWidgets('Home Quick Match waits for the second acceptance', (t) async {
+    await home(t);
+    await tapAndSettle(t, find.text('Quick Match'));
+    expect(repo.sent?['mode'], 'quick');
+    expect(find.text('Looking for a partner…'), findsOneWidget);
+    repo.joined.complete(offer);
+    await settle(t);
+    expect(find.text('Nao'), findsOneWidget);
+    await tapAndSettle(t, find.text('Accept'));
+    expect(find.textContaining('Waiting for your partner'), findsOneWidget);
+    repo.confirmed.complete({
+      ...offer,
+      'state': 'confirmed',
+      'remainingMs': null,
+      'sessionId': 'session',
+      'lesson': 'directions',
+    });
+    await settle(t);
+    expect(find.text('Join video'), findsOneWidget);
+    await tapAndSettle(t, find.text('View mission'));
+    expect(find.text('Asking for Directions'), findsOneWidget);
+    await tapAndSettle(t, find.text('Return to call'));
+    await t.enterText(find.byType(TextField), 'Hello');
+    await tapAndSettle(t, find.text('Send'));
+    expect(repo.outgoing, {'type': 'chat', 'text': 'Hello'});
+    await tapAndSettle(t, find.text('Close'));
+    repo.incoming.complete({
+      ...offer,
+      'state': 'confirmed',
+      'remainingMs': null,
+      'version': 2,
+      'events': [
+        {'type': 'chat', 'mine': true, 'text': 'Hello'},
+        {'type': 'chat', 'mine': false, 'text': 'こんにちは'},
+      ],
+    });
+    await settle(t);
+    await tapAndSettle(t, find.text('Chat (1)'));
+    expect(find.text('こんにちは'), findsOneWidget);
+    expect(find.text('Hello'), findsOneWidget);
+    await t.longPress(find.text('こんにちは'));
+    await settle(t);
+    expect(find.text('Word or phrase'), findsOneWidget);
+    await tapAndSettle(t, find.text('Cancel'));
+    await tapAndSettle(t, find.byTooltip('End call'));
+    expect(repo.left, 't');
+    // Figma 11 Session Summary, with only what really happened.
+    expect(find.text('Session ended'), findsOneWidget);
+    expect(find.text('You practised with Nao · Japan'), findsOneWidget);
+    expect(find.text('0:00'), findsOneWidget);
+    expect(find.text('0/3'), findsOneWidget);
+    expect(find.textContaining('Video never connected'), findsOneWidget);
+    expect(find.text('Asking for Directions'), findsOneWidget);
+    expect(find.text('Ask where the station is'), findsOneWidget);
+
+    // Report from the summary: a reason is required; blocking is on by default.
+    expect(find.text('Did something go wrong?'), findsOneWidget);
+    await tapAndSettle(t, find.text('Report'));
+    expect(find.text('Report Nao'), findsOneWidget);
+    await tapAndSettle(t, find.text('Send report'));
+    expect(safety.reports, isEmpty);
+    await tapAndSettle(t, find.text('Harassment or bullying'));
+    await t.enterText(
+      find.widgetWithText(TextField, 'What happened? (optional)'),
+      'Rude comments',
+    );
+    safety.nextReportError = const ApiException(
+      ApiErrorKind.server,
+      'Something went wrong on our side.',
+    );
+    await tapAndSettle(t, find.text('Send report'));
+    expect(find.text('Something went wrong on our side.'), findsOneWidget);
+    expect(safety.reports, isEmpty);
+    await tapAndSettle(t, find.text('Send report'));
+    expect(safety.reports, [
+      {
+        'sessionId': 'session',
+        'reason': 'harassment',
+        'details': 'Rude comments',
+        'block': true,
+      },
+    ]);
+    expect(find.text('Report sent and Nao is blocked.'), findsOneWidget);
+    expect(find.text('Reported'), findsOneWidget);
+    expect(find.text('Blocked'), findsOneWidget);
+    await tapAndSettle(t, find.text('Done'));
+    expect(find.text('Quick Match'), findsOneWidget);
+    expect(find.text('Session ended'), findsNothing);
+  });
+
+  testWidgets('The summary opens when the partner hangs up', (t) async {
+    await home(t);
+    await tapAndSettle(t, find.text('Quick Match'));
+    repo.joined.complete(offer);
+    await settle(t);
+    await tapAndSettle(t, find.text('Accept'));
+    repo.confirmed.complete({
+      ...offer,
+      'state': 'confirmed',
+      'remainingMs': null,
+      'sessionId': 'session',
+    });
+    await settle(t);
+    expect(find.text('Join video'), findsOneWidget);
+    repo.incoming.complete({'state': 'left', 'version': 2});
+    await settle(t);
+    expect(find.text('Nao ended the call · Japan'), findsOneWidget);
+    expect(find.text('Session ended'), findsOneWidget);
+    // Without a mission, the call used the default one.
+    expect(find.text('Ordering Food at a Restaurant'), findsOneWidget);
+
+    await tapAndSettle(t, find.text('Block'));
+    expect(find.text('Block Nao?'), findsOneWidget);
+    await tapAndSettle(t, find.text('Cancel'));
+    expect(safety.blockedSessions, isEmpty);
+    await tapAndSettle(t, find.text('Block'));
+    await tapAndSettle(t, find.widgetWithText(TextButton, 'Block').last);
+    expect(safety.blockedSessions, ['session']);
+    expect(find.text('Nao is blocked.'), findsOneWidget);
+    expect(find.text('Blocked'), findsOneWidget);
+    // Reporting is still possible after blocking.
+    expect(find.text('Report'), findsOneWidget);
+  });
+
+  test('Call durations read as minutes and seconds', () {
+    expect(formatDuration(Duration.zero), '0:00');
+    expect(formatDuration(const Duration(minutes: 10, seconds: 12)), '10:12');
+    expect(
+      formatDuration(const Duration(hours: 1, minutes: 2, seconds: 3)),
+      '1:02:03',
+    );
+  });
+  testWidgets('Preference Match sends choices and cancels a late ticket', (
+    t,
+  ) async {
+    await home(t);
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Match')));
+    for (final label in [
+      'Preference Match',
+      'Fellow learner',
+      'Intermediate',
+      'Music',
+      'Start matching',
+      'Cancel',
+    ]) {
+      await tapAndSettle(t, find.text(label));
+    }
+    expect(repo.sent, {
+      'mode': 'preference',
+      'exchange': 'fellow',
+      'languageId': 5,
+      'level': 'intermediate',
+      'topics': [3],
+    });
+    repo.joined.complete({'ticket': 'late', 'state': 'searching'});
+    await settle(t);
+    expect(repo.left, 'late');
+    expect(find.text('Start matching'), findsOneWidget);
+  });
+}

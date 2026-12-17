@@ -1,3 +1,4 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -7,6 +8,9 @@ import '../core/storage/secure_session_storage.dart';
 import '../core/theme/lingua_theme.dart';
 import '../core/theme/theme_cubit.dart';
 import '../features/auth/data/auth_repository.dart';
+import '../features/learn/learn_cubit.dart';
+import '../features/match/match_controller.dart';
+import '../features/safety/safety_repository.dart';
 import '../features/profile/data/profile_repository.dart';
 import 'app.dart';
 
@@ -31,10 +35,17 @@ Future<void> runLinguaLink() async {
   final api = ApiClient(baseUrl: config.apiBaseUrl, tokens: auth);
 
   runApp(
-    LinguaLinkApp(
-      auth: auth,
-      profiles: ApiProfileRepository(api),
-      theme: theme,
+    MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider(create: (_) => LearnRepository(api)),
+        RepositoryProvider(create: (_) => MatchRepository(api)),
+        RepositoryProvider(create: (_) => SafetyRepository(api)),
+      ],
+      child: LinguaLinkApp(
+        auth: auth,
+        profiles: ApiProfileRepository(api),
+        theme: theme,
+      ),
     ),
   );
 }

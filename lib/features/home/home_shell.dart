@@ -5,8 +5,12 @@ import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../auth/session/session_cubit.dart';
+import '../learn/learn_cubit.dart';
+import '../learn/learn_page.dart';
+import '../match/match_page.dart';
 import '../profile/data/models.dart';
 import '../profile/view/profile_tab.dart';
+import '../progress/progress_tab.dart';
 
 /// The five tabs of the Figma "Learner navigation" bar.
 abstract final class AppTab {
@@ -38,51 +42,42 @@ class _HomeShellState extends State<HomeShell> {
   void _select(int index) => setState(() => _index = index);
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    // Android back returns to Home before it leaves the app.
-    canPop: _index == AppTab.home,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) _select(AppTab.home);
-    },
-    child: Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: IndexedStack(
-          index: _index,
-          children: [
-            HomeTab(onOpenTab: _select),
-            const ComingSoonTab(
-              icon: 'Zap507',
-              title: 'Find a partner',
-              text:
-                  'Quick Match and Preference Match will live here: pick a '
-                  'language, a level and who you want to talk to.',
+  Widget build(BuildContext context) {
+    final profile = context.select((SessionCubit c) => c.state.profile);
+    if (profile == null) return const SizedBox.shrink();
+    return BlocProvider(
+      key: ValueKey(profile),
+      create: (context) =>
+          LearnCubit(context.read<LearnRepository?>(), profile)..sync(),
+      child: PopScope(
+        // Android back returns to Home before it leaves the app.
+        canPop: _index == AppTab.home,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _select(AppTab.home);
+        },
+        child: Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: IndexedStack(
+              index: _index,
+              children: [
+                HomeTab(onOpenTab: _select),
+                const MatchTab(),
+                const LearnTab(),
+                ProgressTab(active: _index == AppTab.progress),
+                const ProfileTab(),
+              ],
             ),
-            const ComingSoonTab(
-              icon: 'BookOpen507',
-              title: 'Learn',
-              text:
-                  'Conversation missions, the words you save in calls and '
-                  'your notes will live here.',
-            ),
-            const ComingSoonTab(
-              icon: 'ChartColumn507',
-              title: 'Progress',
-              text:
-                  'Your speaking minutes, finished missions and streak will '
-                  'show here once you start practising.',
-            ),
-            const ProfileTab(),
-          ],
+          ),
+          bottomNavigationBar: LinguaTabBar(
+            tabs: AppTab.all,
+            index: _index,
+            onSelect: _select,
+          ),
         ),
       ),
-      bottomNavigationBar: LinguaTabBar(
-        tabs: AppTab.all,
-        index: _index,
-        onSelect: _select,
-      ),
-    ),
-  );
+    );
+  }
 }
 
 /// Figma "04 Home", showing only what the app really knows so far.
@@ -153,7 +148,7 @@ class HomeTab extends StatelessWidget {
               const SizedBox(height: 8),
               _MatchCard(
                 learning: target,
-                onQuickMatch: () => onOpenTab(AppTab.match),
+                onQuickMatch: () => quickMatch(context, profile),
               ),
               const SizedBox(height: 16),
               Row(
@@ -288,7 +283,7 @@ class _MatchCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Live matching opens in the next update.',
+            'Practise your target language or help another learner.',
             style: TextStyle(fontSize: 13, color: ink),
           ),
           const SizedBox(height: 16),
@@ -384,70 +379,6 @@ class _SkillRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// A tab whose feature is still being built. Says so plainly.
-class ComingSoonTab extends StatelessWidget {
-  const ComingSoonTab({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.text,
-  });
-
-  final String icon;
-  final String title;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        PageBody(
-          maxWidth: 640,
-          padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Panel(
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  children: [
-                    CircleAvatar(
-                      radius: 30,
-                      backgroundColor: scheme.secondary,
-                      child: Glyph(icon, size: 26, color: scheme.onSecondary),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      text,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        height: 1.4,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Pill('Coming soon'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

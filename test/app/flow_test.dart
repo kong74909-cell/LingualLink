@@ -136,10 +136,12 @@ void main() {
     expect(find.byIcon(Icons.dark_mode_outlined), findsNothing);
     expect(find.byIcon(Icons.light_mode_outlined), findsNothing);
 
-    // Quick Match opens the Match tab, which says plainly it is not built yet.
-    await tapAndSettle(t, find.text('Quick Match'));
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Match')));
     expect(find.text('Find a partner'), findsOneWidget);
-    expect(find.text('Coming soon'), findsOneWidget);
+    await tapAndSettle(t, find.text('Preference Match'));
+    expect(find.text('Start matching'), findsOneWidget);
+    await t.pageBack();
+    await settle(t);
 
     // Profile shows what was saved.
     await tapAndSettle(t, find.byKey(const ValueKey('tab-Profile')));
