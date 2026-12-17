@@ -4,10 +4,11 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { HttpError } from '../errors.js';
+import { MISSION_ID } from '../missions.js';
 import { parseBody } from '../validation.js';
 
 const request = z.discriminatedUnion('mode', [
-  z.strictObject({ mode: z.literal('quick'), lesson:z.enum(['food','directions','weekend','travel','opinion']).optional(), languageId: z.int().positive().optional() }),
+  z.strictObject({ mode: z.literal('quick'), lesson:z.string().regex(MISSION_ID).optional(), languageId: z.int().positive().optional() }),
   z.strictObject({
     mode: z.literal('preference'),
     languageId: z.int().positive(),

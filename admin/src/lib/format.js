@@ -34,7 +34,24 @@ export const ACTIONS = {
   report_resolved: { label: 'Report resolved', pill: ['Resolved', 'lime'] },
   report_dismissed: { label: 'Report dismissed', pill: ['Dismissed', 'grey'] },
   report_reopened: { label: 'Report reopened', pill: ['Open', 'purple'] },
+  mission_created: { label: 'Mission created', pill: ['Draft', 'grey'] },
+  mission_updated: { label: 'Mission edited', pill: ['Edited', 'purple'] },
+  mission_published: { label: 'Mission published', pill: ['Published', 'lime'] },
+  mission_unpublished: { label: 'Mission unpublished', pill: ['Draft', 'grey'] },
+  mission_deleted: { label: 'Mission deleted', pill: ['Deleted', 'danger'] },
 };
+
+/** An audit entry's label; deck entries say "Deck" instead of "Mission". */
+export function actionLabel(entry) {
+  const label = ACTIONS[entry.action]?.label ?? entry.action;
+  return entry.details?.kind === 'deck' ? label.replace('Mission', 'Deck') : label;
+}
+
+export const KINDS = { mission: 'Guided missions', deck: 'Vocabulary decks' };
+
+export const LEVELS = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
+
+export const MISSION_STATUS = { published: ['Published', 'lime'], draft: ['Draft', 'grey'] };
 
 export const REPORT_STATUS = {
   open: ['Open', 'purple'],

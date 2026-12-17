@@ -35,11 +35,17 @@ function fixture() {
     }),
     adminLiftSuspension: record('lift'),
     adminSetReportStatus: record('setReport'),
+    adminListMissions: record('listMissions', { items: [], languages: [] }),
+    adminGetMission: record('getMission', (id) => (id === 'food' ? { id } : null)),
+    adminSaveMission: record('saveMission', ({ id }) => id ?? 'new-mission'),
+    adminSetMissionStatus: record('setMission'),
+    adminDeleteMission: record('deleteMission'),
   };
   const api = request(createApp({ store, verifyToken: async (id) => ({ id, email: `${id}@test` }) }));
   const as = (id) => ({
     get: (path) => api.get(`/api/v1/admin${path}`).set('Authorization', `Bearer ${id}`),
     post: (path, body) => api.post(`/api/v1/admin${path}`).set('Authorization', `Bearer ${id}`).send(body),
+    put: (path, body) => api.put(`/api/v1/admin${path}`).set('Authorization', `Bearer ${id}`).send(body),
     patch: (path, body) => api.patch(`/api/v1/admin${path}`).set('Authorization', `Bearer ${id}`).send(body),
     delete: (path, body) => api.delete(`/api/v1/admin${path}`).set('Authorization', `Bearer ${id}`).send(body),
   });
@@ -148,6 +154,72 @@ test('Report status changes are validated', async () => {
   assert.deepEqual(calls.at(-1).args, {
     adminId: ADMIN, reportId: REPORT, status: 'dismissed', note: 'Not a rule break',
   });
+});
+
+const mission = {
+  kind: 'mission',
+  title: '  Small talk at work ',
+  level: 'beginner',
+  minutes: 10,
+  objectives: ['Greet a colleague', 'Ask about their weekend', 'Close the chat politely'],
+  questions: ['How was your weekend?'],
+  vocabulary: { ja: [{ term: '同僚', reading: 'dōryō', meaning: 'colleague' }, { term: '週末', meaning: 'weekend' }] },
+};
+
+test('Missions are validated before they are saved', async () => {
+  const { admin, member, calls } = fixture();
+  const message = async (body) => (await admin.post('/missions', body)).body.error.message;
+
+  assert.equal((await member.post('/missions', mission)).status, 403);
+  assert.equal(await message({ ...mission, objectives: ['One', 'Two', 'Go'] }), 'Each objective needs at least 3 characters.');
+  assert.equal(await message({ ...mission, objectives: ['First', 'Second'] }), 'A mission has exactly 3 objectives.');
+  assert.equal(await message({ ...mission, questions: [] }), 'Add at least one suggested question.');
+  assert.equal(await message({ ...mission, minutes: 61 }), 'Keep it to 60 minutes or less.');
+  assert.equal(
+    await message({ ...mission, vocabulary: { ja: [{ term: '駅', meaning: 'station' }, { term: '駅', meaning: 'stop' }] } }),
+    'A word is listed twice for ja.',
+  );
+  assert.equal(await message({ kind: 'deck', title: 'Getting around', level: 'beginner', minutes: 5 }),
+    'A vocabulary deck needs words in at least one language.');
+  // Publishing has its own route, and a deck has no objectives.
+  assert.equal((await admin.post('/missions', { ...mission, status: 'published' })).status, 422);
+  const { objectives: _o, questions: _q, ...deck } = mission;
+  assert.equal((await admin.post('/missions', { ...deck, kind: 'deck', objectives: [] })).status, 422);
+  assert.equal(calls.length, 0);
+
+  const created = await admin.post('/missions', mission);
+  assert.equal(created.status, 201);
+  assert.deepEqual(created.body, { id: 'new-mission' });
+  assert.deepEqual(calls.at(-1).args, {
+    adminId: ADMIN,
+    id: null,
+    mission: {
+      ...mission,
+      title: 'Small talk at work',
+      vocabulary: { ja: [{ term: '同僚', reading: 'dōryō', meaning: 'colleague' }, { term: '週末', reading: '', meaning: 'weekend' }] },
+    },
+  });
+  const savedDeck = await admin.post('/missions', { ...deck, kind: 'deck' });
+  assert.equal(savedDeck.status, 201);
+});
+
+test('Missions are edited, published and deleted by id', async () => {
+  const { admin, calls } = fixture();
+  assert.equal((await admin.get('/missions')).status, 200);
+  assert.equal((await admin.get('/missions/food')).body.id, 'food');
+  assert.equal((await admin.get('/missions/gone')).body.error.code, 'mission_not_found');
+  assert.equal((await admin.get('/missions/Not%20an%20id')).status, 404);
+
+  assert.equal((await admin.put('/missions/food', mission)).status, 204);
+  assert.equal(calls.at(-1).args.id, 'food');
+  assert.equal((await admin.put('/missions/BAD', mission)).status, 404);
+
+  assert.equal((await admin.patch('/missions/food', { status: 'archived' })).status, 422);
+  assert.equal((await admin.patch('/missions/food', { status: 'published' })).status, 204);
+  assert.deepEqual(calls.at(-1), { name: 'setMission', args: { adminId: ADMIN, id: 'food', status: 'published' } });
+
+  assert.equal((await admin.delete('/missions/new-mission')).status, 204);
+  assert.deepEqual(calls.at(-1), { name: 'deleteMission', args: { adminId: ADMIN, id: 'new-mission' } });
 });
 
 test('Timed suspensions end by themselves', () => {

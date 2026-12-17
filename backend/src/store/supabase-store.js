@@ -46,6 +46,10 @@ const ADMIN_ERRORS = {
   cannot_suspend_admin: [409, 'Admin accounts cannot be suspended.'],
   cannot_suspend_self: [409, 'You cannot suspend your own account.'],
   not_suspended: [409, 'This account is not suspended.'],
+  mission_not_found: [404, 'This mission no longer exists.'],
+  mission_kind_locked: [409, 'A mission cannot be turned into a vocabulary deck, or a deck into a mission.'],
+  mission_published: [409, 'This has been published before, so learners may have progress on it. Unpublish it instead.'],
+  last_mission: [409, 'Keep at least one mission published, so learners always have one to practise.'],
 };
 
 /** Database access for the API, through Supabase with the service-role key. */
@@ -374,6 +378,41 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
 
     async adminLiftSuspension({ adminId, userId, note }) {
       await rpc('admin_lift_suspension', { p_admin: adminId, p_user: userId, p_note: note ?? null });
+    },
+
+    /** Published missions and decks for the app, in their admin-set order. */
+    async listMissions() {
+      const { data, error } = await supabase
+        .from('missions')
+        .select('id, kind, title, level, minutes, objectives, questions, vocabulary')
+        .eq('status', 'published')
+        .order('position');
+      if (error) fail(error);
+      return {
+        missions: data.filter((m) => m.kind === 'mission'),
+        decks: data.filter((m) => m.kind === 'deck'),
+      };
+    },
+
+    adminListMissions() {
+      return rpc('admin_list_missions');
+    },
+
+    adminGetMission(id) {
+      return rpc('admin_get_mission', { p_id: id });
+    },
+
+    /** Creates a draft when id is null. Returns the mission's id. */
+    adminSaveMission({ adminId, id, mission }) {
+      return rpc('admin_save_mission', { p_admin: adminId, p_id: id, p_mission: mission });
+    },
+
+    async adminSetMissionStatus({ adminId, id, status }) {
+      await rpc('admin_set_mission_status', { p_admin: adminId, p_id: id, p_status: status });
+    },
+
+    async adminDeleteMission({ adminId, id }) {
+      await rpc('admin_delete_mission', { p_admin: adminId, p_id: id });
     },
 
     async adminSetReportStatus({ adminId, reportId, status, note }) {

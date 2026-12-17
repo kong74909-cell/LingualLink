@@ -43,8 +43,10 @@ class _LearnTabState extends State<LearnTab> {
           ].join(' ').toLowerCase().contains(query.toLowerCase()),
         )
         .toList();
-    Widget tile(Lesson lesson, {bool deck = false}) {
+    Widget tile(Lesson lesson) {
+      final deck = lesson.deck;
       final count = book.count('${target.code}:${lesson.id}');
+      final goals = lesson.goals.length;
       return Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Panel(
@@ -57,8 +59,9 @@ class _LearnTabState extends State<LearnTab> {
             leading: CircleAvatar(
               radius: 21,
               backgroundColor: Palette.darkViolet,
+              // Glyph/Target, as on every tile of the Figma Learn screen.
               child: SvgPicture.asset(
-                'assets/design/${deck ? '763e975037c34126' : '6990650d43934357'}.svg',
+                'assets/design/763e975037c34126.svg',
                 width: 21,
                 height: 21,
                 colorFilter: const ColorFilter.mode(
@@ -68,18 +71,18 @@ class _LearnTabState extends State<LearnTab> {
               ),
             ),
             title: Text(
-              deck ? 'Restaurant essentials' : lesson.title,
+              lesson.title,
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
-              '${lesson.level} · ${deck ? 5 : lesson.minutes} min${deck || count == 0
+              '${lesson.level} · ${lesson.minutes} min${deck || count == 0
                   ? ''
-                  : count == 3
+                  : count == goals
                   ? ' · Completed'
-                  : ' · $count/3'}',
+                  : ' · $count/$goals'}',
               style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
             ),
-            onTap: () => openMission(context, lesson, target, deck: deck),
+            onTap: () => openMission(context, lesson, target),
           ),
         ),
       );
@@ -172,11 +175,25 @@ class _LearnTabState extends State<LearnTab> {
                 _gap,
                 const _Status(),
                 if (!vocab) ...[
-                  for (final lesson in lessons) tile(lesson),
-                  _gap,
-                  Text('Vocabulary decks', style: theme.textTheme.titleMedium),
-                  _gap,
-                  tile(lessons.first, deck: true),
+                  for (final lesson in book.missions) tile(lesson),
+                  if (book.catalogLoaded && book.missions.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Text(
+                        'No missions are published yet. Pull down to check again.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  if (book.decks.isNotEmpty) ...[
+                    _gap,
+                    Text(
+                      'Vocabulary decks',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    _gap,
+                    for (final deck in book.decks) tile(deck),
+                  ],
                 ] else if (book.loaded) ...[
                   Text(
                     '${cards.length} ${cards.length == 1 ? 'word' : 'words'} saved · Tap a card to reveal',
@@ -344,7 +361,6 @@ void openMission(
   BuildContext context,
   Lesson lesson,
   LanguageSkill skill, {
-  bool deck = false,
   bool inCall = false,
 }) {
   final book = context.read<LearnCubit>();
@@ -352,17 +368,17 @@ void openMission(
     MaterialPageRoute<void>(
       builder: (_) => BlocProvider.value(
         value: book,
-        child: _Mission(lesson, skill, deck, inCall),
+        child: _Mission(lesson, skill, inCall),
       ),
     ),
   );
 }
 
 class _Mission extends StatelessWidget {
-  const _Mission(this.lesson, this.skill, this.deck, this.inCall);
+  const _Mission(this.lesson, this.skill, this.inCall);
   final Lesson lesson;
   final LanguageSkill skill;
-  final bool deck, inCall;
+  final bool inCall;
   @override
   Widget build(BuildContext context) {
     final book = context.watch<LearnCubit>();
@@ -371,6 +387,8 @@ class _Mission extends StatelessWidget {
     final scheme = theme.colorScheme;
     final note = book.notes[key] ?? '';
     final enabled = book.loaded && !book.busy;
+    final deck = lesson.deck;
+    final words = wordsFor(lesson, skill.code, book.native);
     Widget heading(String label) => Padding(
       padding: const EdgeInsets.only(top: 17, bottom: 9),
       child: Text(
@@ -407,20 +425,20 @@ class _Mission extends StatelessWidget {
                         ),
                         _gap,
                         Text(
-                          deck ? 'Restaurant essentials' : lesson.title,
+                          lesson.title,
                           style: theme.textTheme.headlineMedium,
                         ),
                         Text(
-                          '≈ ${deck ? 5 : lesson.minutes} minutes',
+                          '≈ ${lesson.minutes} minutes',
                           style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                         if (!deck) ...[
                           heading(
-                            book.count(key) == 3
+                            book.count(key) == lesson.goals.length
                                 ? 'OBJECTIVES · COMPLETED'
                                 : 'OBJECTIVES',
                           ),
-                          for (int i = 0; i < 3; i++)
+                          for (int i = 0; i < lesson.goals.length; i++)
                             CheckboxListTile(
                               value: book.done.contains('$key:$i'),
                               onChanged: !enabled
@@ -450,12 +468,14 @@ class _Mission extends StatelessWidget {
                               ),
                             ),
                         ],
-                        heading('USEFUL VOCABULARY'),
-                        for (final word in wordsFor(
-                          lesson,
-                          skill.code,
-                          book.native,
-                        ))
+                        if (words.isNotEmpty || deck)
+                          heading('USEFUL VOCABULARY'),
+                        if (words.isEmpty && deck)
+                          Text(
+                            'This deck has no ${skill.name} words yet.',
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
+                        for (final word in words)
                           Builder(
                             builder: (c) {
                               final saved = book.saved(skill.code, word.term);

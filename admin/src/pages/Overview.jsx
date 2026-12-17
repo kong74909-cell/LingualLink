@@ -1,7 +1,7 @@
 import { Ban, Flag, User, Zap } from 'lucide-react';
 
 import { ErrorNotice, Pill, useLoad } from '../components/ui.jsx';
-import { ACTIONS, change, number, reasonLabel, when } from '../lib/format.js';
+import { ACTIONS, actionLabel, change, number, reasonLabel, when } from '../lib/format.js';
 
 function Kpi({ title, icon: Icon, value, extra, note }) {
   return (
@@ -58,6 +58,7 @@ export function Overview({ api, go }) {
   const { users, active, reports, suspended, pairs, categories, activity, sessionsThisWeek } = data;
   const activeChange = change(active.today, active.yesterday);
   const sessions = Math.max(1, sessionsThisWeek);
+  const deleted = new Set(activity.filter((a) => a.action === 'mission_deleted').map((a) => a.details?.missionId));
 
   return (
     <>
@@ -113,13 +114,13 @@ export function Overview({ api, go }) {
       </div>
       <section className="card">
         <div className="card-head" style={{ padding: '20px 20px 0' }}>
-          <h3>Recent moderation activity</h3>
+          <h3>Recent admin activity</h3>
           <button className="link" type="button" onClick={() => go('/reports')}>
             Feedback &amp; Reports →
           </button>
         </div>
         {activity.length === 0 ? (
-          <p className="empty">No admin actions yet. Suspensions and report decisions will appear here.</p>
+          <p className="empty">No admin actions yet. Suspensions, report decisions and mission changes will appear here.</p>
         ) : (
           <div className="table-wrap">
             <table>
@@ -128,7 +129,7 @@ export function Overview({ api, go }) {
                   <th>Time</th>
                   <th>Admin</th>
                   <th>Action</th>
-                  <th>Member</th>
+                  <th>Member or content</th>
                   <th>Status</th>
                   <th>
                     <span className="visually-hidden">Open</span>
@@ -142,8 +143,8 @@ export function Overview({ api, go }) {
                     <tr key={a.id}>
                       <td className="strong">{when(a.at)}</td>
                       <td>{a.admin ?? 'Former admin'}</td>
-                      <td>{meta.label}</td>
-                      <td>{a.target ?? '—'}</td>
+                      <td>{actionLabel(a)}</td>
+                      <td>{a.target ?? a.details?.title ?? '—'}</td>
                       <td>
                         <Pill tone={meta.pill[1]}>{meta.pill[0]}</Pill>
                       </td>
@@ -155,6 +156,10 @@ export function Overview({ api, go }) {
                         ) : a.targetId ? (
                           <button className="link" type="button" onClick={() => go(`/users/${a.targetId}`)}>
                             View member →
+                          </button>
+                        ) : a.details?.missionId && !deleted.has(a.details.missionId) ? (
+                          <button className="link" type="button" onClick={() => go(`/missions/${a.details.missionId}`)}>
+                            View mission →
                           </button>
                         ) : null}
                       </td>

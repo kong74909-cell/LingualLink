@@ -10,6 +10,10 @@ class LearnRepository {
   LearnRepository(this.api);
   final ApiClient api;
   Future<LibraryData> load() async => await api.get('learn') as LibraryData;
+
+  /// Published missions and decks: {missions: [...], decks: [...]}.
+  Future<LibraryData> missions() async =>
+      await api.get('learn/missions') as LibraryData;
   Future<LibraryData> update(LibraryData change) async => await api.put(
     'learn?offset=${DateTime.now().timeZoneOffset.inMinutes}',
     change,
@@ -26,6 +30,13 @@ class LearnCubit extends Cubit<int> {
   Set<String> done = {};
   Map<String, int> days = {};
   List<LibraryData> history = [];
+
+  /// Published content, refreshed with every full reload (start, pull to
+  /// refresh, retry). Empty until the first load succeeds.
+  List<Lesson> missions = [], decks = [];
+  bool catalogLoaded = false;
+  Lesson? mission(String? id) =>
+      missions.where((m) => m.id == id).firstOrNull ?? missions.firstOrNull;
   Future<bool> checkIn() => sync({'type': 'checkin'});
   Map<String, String> notes = {};
   bool busy = false, loaded = false;
@@ -59,6 +70,17 @@ class LearnCubit extends Cubit<int> {
       history = (result['history'] as List? ?? []).cast<LibraryData>();
       loaded = true;
       _retry = null;
+      if (change == null) {
+        final catalog = await repo!.missions();
+        if (isClosed) return false;
+        List<Lesson> read(String key) => [
+          for (final m in catalog[key] as List)
+            Lesson.fromJson(m as LibraryData),
+        ];
+        missions = read('missions');
+        decks = read('decks');
+        catalogLoaded = true;
+      }
       return true;
     } on ApiException catch (e) {
       error = e.message;

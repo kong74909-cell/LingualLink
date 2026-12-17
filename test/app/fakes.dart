@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/features/auth/data/auth_repository.dart';
+import 'package:lingual_link/features/learn/learn_cubit.dart';
 import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
 import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:lingual_link/features/profile/data/profile_repository.dart';
@@ -197,3 +198,129 @@ Profile completedProfile({String status = 'active'}) => Profile(
   interests: reference.interests.take(3).toList(),
   goals: const ['travel'],
 );
+
+Map<String, Object> _mission(
+  String id,
+  String title,
+  List<String> objectives,
+  Map<String, Object> vocabulary, {
+  String level = 'beginner',
+}) => {
+  'id': id,
+  'kind': 'mission',
+  'title': title,
+  'level': level,
+  'minutes': 10,
+  'objectives': objectives,
+  'questions': ['What would you like to talk about?'],
+  'vocabulary': vocabulary,
+};
+
+Map<String, String> _word(String term, String meaning, [String reading = '']) =>
+    {'term': term, 'reading': reading, 'meaning': meaning};
+
+/// What GET /learn/missions returns, shortened from 0005_missions.sql.
+LibraryData testCatalog() => {
+  'missions': [
+    _mission(
+      'food',
+      'Ordering Food at a Restaurant',
+      [
+        'Ask for a recommendation',
+        'Order one dish and one drink',
+        'Ask for the bill',
+      ],
+      {
+        'ja': [_word('注文', 'order', 'chūmon')],
+        'en': [_word('order', 'order')],
+        'ms': [_word('pesanan', 'order')],
+      },
+    ),
+    _mission(
+      'directions',
+      'Asking for Directions',
+      [
+        'Ask where the station is',
+        'Give directions using two turns',
+        'Confirm the route',
+      ],
+      {
+        'ja': [_word('駅', 'station', 'eki')],
+      },
+    ),
+    _mission('weekend', 'Weekend Plans', [
+      'Describe your weekend',
+      'Invite your partner to an activity',
+      'Agree on a meeting time',
+    ], {}),
+    _mission(
+      'travel',
+      'Planning a Trip',
+      [
+        'Suggest a destination',
+        'Compare two transport options',
+        'Agree on a budget',
+      ],
+      {},
+      level: 'intermediate',
+    ),
+    _mission(
+      'opinion',
+      'Debating Remote Work',
+      [
+        'State your view with an example',
+        'Challenge an assumption politely',
+        'Propose a compromise',
+      ],
+      {},
+      level: 'advanced',
+    ),
+  ],
+  'decks': [
+    {
+      'id': 'restaurant-essentials',
+      'kind': 'deck',
+      'title': 'Restaurant essentials',
+      'level': 'beginner',
+      'minutes': 5,
+      'objectives': <String>[],
+      'questions': <String>[],
+      'vocabulary': {
+        'ja': [_word('お会計', 'bill', 'okaikei')],
+      },
+    },
+  ],
+};
+
+/// The Learn API in memory: the library plus [testCatalog].
+class FakeLearnRepository implements LearnRepository {
+  bool fail = false;
+  final data = <String, dynamic>{
+    'words': <LibraryData>[],
+    'done': <String>[],
+    'notes': <String, String>{},
+  };
+
+  @override
+  ApiClient get api => throw UnimplementedError();
+
+  @override
+  Future<LibraryData> load() async => data;
+
+  @override
+  Future<LibraryData> missions() async => testCatalog();
+
+  @override
+  Future<LibraryData> update(LibraryData event) async {
+    if (fail) throw const ApiException(ApiErrorKind.network, 'Offline');
+    switch (event['type']) {
+      case 'save':
+        data['words'].add(event);
+      case 'note':
+        data['notes'][event['mission']] = event['text'];
+      case 'objective':
+        data['done'].add("${event['mission']}:${event['index']}");
+    }
+    return data;
+  }
+}

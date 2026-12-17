@@ -9,7 +9,8 @@ function fixture(){
   const store={
     async getAccountStatus(id){return id==='blocked'?'suspended':'active';},
     async readLibrary(id){return structuredClone(saved.get(id)??{done:[],words:[],notes:{}});},
-    async writeLibrary(id,book){saved.set(id,book);}
+    async writeLibrary(id,book){saved.set(id,book);},
+    async listMissions(){return {missions:[{id:'food',kind:'mission'}],decks:[]};}
   };
   const api=request(createApp({store,verifyToken:async id=>({id})}));
   const path='/api/v1/learn';
@@ -100,4 +101,14 @@ test('new words and completed objectives check in once without changing speaking
   await put({...task,done:false}).expect(200);
   assert.deepEqual((await read('a')).body.days,{'2026-12-17':0,'2026-12-18':0});
   assert.equal((await read('b')).body.days,undefined);
+});
+test('published missions are served to active accounts, and objectives follow any mission id',async()=>{
+ const {api,path,put}=fixture();
+ const missions=id=>api.get(path+'/missions').set('Authorization','Bearer '+id);
+ await api.get(path+'/missions').expect(401);
+ await missions('blocked').expect(403);
+ assert.deepEqual((await missions('a').expect(200)).body,{missions:[{id:'food',kind:'mission'}],decks:[]});
+ await put({type:'objective',mission:'ja:small-talk-at-work',index:2,done:true}).expect(200);
+ await put({type:'objective',mission:'ja:small-talk-at-work',index:3,done:true}).expect(422);
+ await put({type:'note',mission:'ja:Small Talk',text:'x'}).expect(422);
 });

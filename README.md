@@ -39,7 +39,7 @@ and deployment are tracked separately. Prototype screens do not count.
 ### P2 — Administration and operations
 
 - [x] Admin web sign-in, dashboard and moderation tools (reports, timed suspensions, audit log)
-- [ ] Admin mission editing and publication
+- [x] Admin mission editing and publication
 - [ ] Push notifications
 - [ ] Shared matchmaking queue for multiple API processes
 
@@ -82,8 +82,10 @@ real Supabase backend:
   direct connections, configure TURN_URLS and TURN_SECRET in backend/.env
   with a coturn REST relay, then restart the API. Keep the shared secret on the server.
 
-- **Learn** offers five conversation missions with objectives, discussion prompts,
-  private notes and vocabulary for all 16 profile languages. Launch partner
+- **Learn** offers conversation missions with objectives, discussion prompts,
+  private notes and vocabulary for all 16 profile languages, plus vocabulary
+  decks. Admins publish both from the admin panel; the app ships with five
+  missions and one deck. Launch partner
   practice from a mission to share its topic. During a call, open the mission
   or long press a chat message to make a flashcard. My vocabulary supports
   search, reveal, edit and removal. Pull down to refresh across devices.
@@ -139,10 +141,16 @@ real Supabase backend:
     with a reason and an internal note; lift a suspension early. A timed
     suspension ends by itself. Suspended members cannot match, call or edit
     their profile.
+  - **Missions:** create conversation missions (three objectives, up to five
+    suggested questions) and vocabulary decks, write words per language as
+    `word / reading / meaning`, save drafts and publish them. Learners only
+    see published content, and get changes the next time Learn reloads.
+    A published mission can be unpublished but not deleted, so learners'
+    progress on it stays valid, and one mission always stays published.
   - Every admin action is written to an audit log in the same database
     transaction. The API can add to the log but cannot change or delete it.
 
-**Still to build:** notifications, admin mission editing, and appeals. The
+**Still to build:** notifications and appeals. The
 design's *Chat Flag Queue* is left out on purpose: chat is never stored, so
 there is nothing for admins to read.
 
@@ -191,7 +199,7 @@ emulator, and a free [Supabase](https://supabase.com) project.
 1. **Database.** In the Supabase dashboard, open **SQL Editor** and run, in
    order: `supabase/migrations/0001_accounts.sql`, `supabase/seed.sql`,
    `supabase/migrations/0002_grants.sql`, `supabase/migrations/0003_safety.sql`,
-   `supabase/migrations/0004_admin.sql`.
+   `supabase/migrations/0004_admin.sql`, `supabase/migrations/0005_missions.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -257,6 +265,7 @@ the project:
 | "LinguaLink needs its settings" | The app was started without `config/dev.json` | Add `--dart-define-from-file=config/dev.json` (see step 5 above) |
 | Quick Match shows "Something went wrong on our side." and the API log says `Could not find the table 'public.user_blocks'` | The safety migration has not been run | Run `supabase/migrations/0003_safety.sql` in the Supabase SQL Editor |
 | The app shows "Something went wrong on our side." everywhere and the API log says `column profiles.suspended_until does not exist` | The admin migration has not been run | Run `supabase/migrations/0004_admin.sql` in the Supabase SQL Editor |
+| Learn shows "LinguaLink had a problem. Try again in a moment." above the missions, and the admin Missions page says "The LinguaLink database needs an update." | The missions migration has not been run | Run `supabase/migrations/0005_missions.sql` in the Supabase SQL Editor |
 | The admin panel says "No admin access" | The account does not have the admin role | Run the `update public.profiles set role = 'admin' ...` statement in [Admin panel](#admin-panel) |
 | The API stops with `Missing or invalid settings: ...` | `backend/.env` is missing or not filled in | Copy `backend/.env.example` to `backend/.env` and fill it in (step 3 above) |
 

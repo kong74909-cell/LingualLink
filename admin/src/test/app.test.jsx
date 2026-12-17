@@ -52,6 +52,46 @@ function fakeAuth({ signedIn = true } = {}) {
   };
 }
 
+const LANGUAGES = [
+  { code: 'en', name: 'English' },
+  { code: 'ja', name: 'Japanese' },
+];
+
+const MISSIONS = [
+  {
+    id: 'food',
+    kind: 'mission',
+    title: 'Ordering Food at a Restaurant',
+    level: 'beginner',
+    minutes: 10,
+    status: 'published',
+    canDelete: false,
+    languages: 1,
+    words: 1,
+    updatedAt: '2026-12-16T10:00:00Z',
+    updatedBy: null,
+    objectives: ['Ask for a recommendation', 'Order one dish and one drink', 'Ask for the bill'],
+    questions: ['What would you like to order?'],
+    vocabulary: { ja: [{ term: '注文', reading: 'chūmon', meaning: 'order' }] },
+  },
+  {
+    id: 'getting-around',
+    kind: 'deck',
+    title: 'Getting around',
+    level: 'intermediate',
+    minutes: 5,
+    status: 'draft',
+    canDelete: true,
+    languages: 1,
+    words: 1,
+    updatedAt: '2026-12-16T10:00:00Z',
+    updatedBy: 'Nadia',
+    objectives: [],
+    questions: [],
+    vocabulary: { ja: [{ term: '駅', reading: 'eki', meaning: 'station' }] },
+  },
+];
+
 function fakeApi(overrides = {}) {
   return {
     me: vi.fn(async () => ({ id: 'admin-1', displayName: 'Nadia', avatarUrl: null, email: 'nadia@example.com' })),
@@ -113,6 +153,12 @@ function fakeApi(overrides = {}) {
     })),
     setReportStatus: vi.fn(async () => null),
     suspensions: vi.fn(async () => ({ total: 0, page: 1, pageSize: 20, sanctions: [] })),
+    missions: vi.fn(async () => ({ items: MISSIONS.map(({ objectives, questions, vocabulary, ...row }) => row), languages: LANGUAGES })),
+    mission: vi.fn(async (id) => MISSIONS.find((m) => m.id === id)),
+    createMission: vi.fn(async () => ({ id: 'small-talk-at-work' })),
+    saveMission: vi.fn(async () => null),
+    setMissionStatus: vi.fn(async () => null),
+    deleteMission: vi.fn(async () => null),
     ...overrides,
   };
 }
@@ -260,5 +306,123 @@ describe('Admin panel', () => {
     expect(await screen.findByText('Admin accounts cannot be suspended.')).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Suspend account' })).toBeTruthy();
     await act(async () => {});
+  });
+});
+
+describe('Missions', () => {
+  it('lists missions and decks, filtered by status and sorted by a column', async () => {
+    const { user } = start({ hash: '#/missions' });
+    const table = (await screen.findByText('Ordering Food at a Restaurant')).closest('table');
+    expect(within(table).getByText('Vocabulary decks')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /^Draft/ }));
+    expect(within(table).queryByText('Ordering Food at a Restaurant')).toBeNull();
+    expect(within(table).getByText('Getting around')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /^All/ }));
+    await user.click(screen.getByRole('button', { name: 'Minutes' }));
+    const titles = () => within(table).getAllByRole('row').slice(1).map((r) => r.querySelector('b').textContent);
+    expect(titles()).toEqual(['Getting around', 'Ordering Food at a Restaurant']);
+    await user.click(screen.getByRole('button', { name: 'Minutes' }));
+    expect(titles()).toEqual(['Ordering Food at a Restaurant', 'Getting around']);
+  });
+
+  it('creates a draft, and names a vocabulary line it cannot read', async () => {
+    const { api, user } = start({ hash: '#/missions' });
+    await user.click(await screen.findByRole('button', { name: 'Create New Mission' }));
+    const dialog = screen.getByRole('dialog', { name: 'Create New Mission' });
+
+    await user.type(within(dialog).getByLabelText('Title'), 'Small talk at work');
+    await user.selectOptions(within(dialog).getByLabelText('Level'), 'intermediate');
+    await user.type(
+      within(dialog).getByLabelText('Objectives'),
+      'Greet a colleague{Enter}Ask about their weekend{Enter}{Enter}Close the chat politely',
+    );
+    expect(within(dialog).getByText(/^3 of 3\./)).toBeTruthy();
+    await user.type(within(dialog).getByLabelText('Suggested questions'), 'How was your weekend?');
+    await user.selectOptions(within(dialog).getByLabelText('Vocabulary language'), 'ja');
+    await user.type(within(dialog).getByLabelText('Japanese words'), '同僚 / dōryō / colleague{Enter}週末');
+    await user.click(within(dialog).getByRole('button', { name: 'Create draft' }));
+    expect(await within(dialog).findByText(/Japanese vocabulary, line 2/)).toBeTruthy();
+    expect(api.createMission).not.toHaveBeenCalled();
+
+    await user.type(within(dialog).getByLabelText('Japanese words'), ' / weekend');
+    await user.click(within(dialog).getByRole('button', { name: 'Create draft' }));
+    expect(api.createMission).toHaveBeenCalledWith({
+      kind: 'mission',
+      title: 'Small talk at work',
+      level: 'intermediate',
+      minutes: 10,
+      objectives: ['Greet a colleague', 'Ask about their weekend', 'Close the chat politely'],
+      questions: ['How was your weekend?'],
+      vocabulary: {
+        ja: [
+          { term: '同僚', reading: 'dōryō', meaning: 'colleague' },
+          { term: '週末', reading: '', meaning: 'weekend' },
+        ],
+      },
+    });
+    expect((await screen.findByRole('status')).textContent).toMatch(/is saved as a draft/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('saves and publishes a draft deck', async () => {
+    const { api, user } = start({ hash: '#/missions/getting-around' });
+    const dialog = await screen.findByRole('dialog', { name: 'Edit vocabulary deck' });
+    expect(within(dialog).getByLabelText('Content type')).toHaveProperty('disabled', true);
+    expect(within(dialog).queryByLabelText('Objectives')).toBeNull();
+    expect(within(dialog).getByLabelText('Japanese words')).toHaveProperty('value', '駅 / eki / station');
+
+    await user.clear(within(dialog).getByLabelText('Minutes'));
+    await user.type(within(dialog).getByLabelText('Minutes'), '6');
+    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    expect(api.saveMission).toHaveBeenCalledWith('getting-around', {
+      kind: 'deck',
+      title: 'Getting around',
+      level: 'intermediate',
+      minutes: 6,
+      vocabulary: { ja: [{ term: '駅', reading: 'eki', meaning: 'station' }] },
+    });
+    expect(api.setMissionStatus).toHaveBeenCalledWith('getting-around', 'published');
+    expect((await screen.findByRole('status')).textContent).toMatch(/is published/);
+  });
+
+  it('publishes an unchanged draft without logging an edit', async () => {
+    const { api, user } = start({ hash: '#/missions/getting-around' });
+    const dialog = await screen.findByRole('dialog', { name: 'Edit vocabulary deck' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(api.setMissionStatus).toHaveBeenCalledWith('getting-around', 'published'));
+    expect(api.saveMission).not.toHaveBeenCalled();
+  });
+
+  it('asks twice before deleting a draft, and never offers it for published missions', async () => {
+    const { api, user } = start({ hash: '#/missions/getting-around' });
+    const dialog = await screen.findByRole('dialog', { name: 'Edit vocabulary deck' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete draft' }));
+    expect(api.deleteMission).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/Delete “Getting around”\?/);
+    await user.click(within(dialog).getByRole('button', { name: 'Keep it' }));
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Delete draft' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete for good' }));
+    expect(api.deleteMission).toHaveBeenCalledWith('getting-around');
+
+    window.location.hash = '#/missions/food';
+    const live = await screen.findByRole('dialog', { name: 'Edit mission' });
+    expect(await within(live).findByText(/This is live/)).toBeTruthy();
+    expect(within(live).queryByRole('button', { name: 'Delete draft' })).toBeNull();
+  });
+
+  it('explains why the last published mission stays published', async () => {
+    const api = fakeApi({
+      setMissionStatus: vi.fn(async () => {
+        throw new ApiError(409, 'last_mission', 'Keep at least one mission published, so learners always have one to practise.');
+      }),
+    });
+    const { user } = start({ api, hash: '#/missions/food' });
+    const dialog = await screen.findByRole('dialog', { name: 'Edit mission' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Unpublish' }));
+    expect(await within(dialog).findByText(/Keep at least one mission published/)).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Unpublish' })).toHaveProperty('disabled', false);
   });
 });

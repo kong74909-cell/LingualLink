@@ -16,7 +16,9 @@ class _ProgressRepo extends Fake implements LearnRepository {
   @override
   Future<LibraryData> load() async => {
     'days': days,
-    'words': [],
+    'words': [
+      {'code': 'ja', 'term': '駅', 'reading': 'eki', 'meaning': 'station'},
+    ],
     'notes': {},
     'done': ['ja:food:0', 'ja:food:1', 'ja:food:2'],
     'history': [
@@ -28,6 +30,8 @@ class _ProgressRepo extends Fake implements LearnRepository {
       },
     ],
   };
+  @override
+  Future<LibraryData> missions() async => testCatalog();
   @override
   Future<LibraryData> update(LibraryData change) {
     expect(change['type'], 'checkin');
@@ -97,6 +101,7 @@ void main() {
       expect(repo.checks, 1);
       expect(find.text('Nao'), findsOneWidget);
       expect(find.textContaining('3/15 objectives'), findsOneWidget);
+      expect(find.textContaining('· 1 word saved'), findsOneWidget);
     },
   );
 }
