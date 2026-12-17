@@ -7,6 +7,7 @@ import { HttpError } from '../errors.js';
 import { MISSION_ID } from '../missions.js';
 import { parseBody } from '../validation.js';
 import { silentNotifier } from '../notifications.js';
+import { createRelay } from '../relay.js';
 
 const request = z.discriminatedUnion('mode', [
   z.strictObject({ mode: z.literal('quick'), lesson:z.string().regex(MISSION_ID).optional(), languageId: z.int().positive().optional() }),
@@ -68,7 +69,7 @@ function plan(a, b) {
 }
 
 // One queue per API process. All mutations between awaits are synchronous.
-export function matchRoutes(store,progress,notify=silentNotifier) {
+export function matchRoutes(store,progress,notify=silentNotifier,relay=createRelay()) {
   const router = Router();
   const live = new Map();
   router.use((_req,res,next) => { res.set('Cache-Control','no-store'); next(); });
@@ -82,6 +83,7 @@ export function matchRoutes(store,progress,notify=silentNotifier) {
       Promise.resolve(plan.recorded)
         .then(() => store.endSession(plan.sessionId))
         .catch(() => console.error('Could not record the end of a practice session.'));
+      void plan.relay?.release();
     }
     for (const x of [a, a.peer].filter(Boolean)) {
       if (x.call) void progress.finish(x);
@@ -189,15 +191,24 @@ export function matchRoutes(store,progress,notify=silentNotifier) {
     if (x.state === 'found') {
       x.state = 'waiting';
       if (x.peer.state === 'waiting') {
-        x.state = x.peer.state = 'confirmed';
+        // Both said yes in time, so the accept window no longer applies while
+        // relay passwords are fetched: one per person, only for calls that start.
         x.deadline = x.peer.deadline = undefined;
-        x.plan.sessionId = randomUUID();
+        const sessionId = randomUUID();
+        const relayed = await relay.forCall(sessionId);
+        if (current(req) !== x || x.state !== 'waiting' || x.peer.state !== 'waiting') {
+          void relayed.release();
+          return res.json(snapshot(current(req)));
+        }
+        x.state = x.peer.state = 'confirmed';
+        x.plan.sessionId = sessionId;
+        x.plan.relay = relayed;
         // Who talked and when, never what was said: reports refer to it.
         x.plan.recorded = store.recordSession({
           id: x.plan.sessionId, userA: x.peer.id, userB: x.id,
           exchange: x.plan.exchange, languages: x.plan.languages, lesson: x.plan.lesson,
         }).catch(() => console.error('Could not record a practice session.'));
-        startConversation(x, x.peer);
+        startConversation(x, x.peer, relayed.servers);
         touch(x.peer);
         x.peer.wake?.();
       }

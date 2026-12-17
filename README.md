@@ -20,8 +20,8 @@ and deployment are tracked separately. Prototype screens do not count.
 - [x] Mutual acceptance, decline, cancellation and invitation expiry
 - [x] Temporary live chat with unread counts
 - [x] WebRTC audio and video, permissions, mute, camera controls and hang-up
-- [ ] Verify the full flow with two physical Android devices
-- [ ] Deploy a TURN relay and verify calls on restrictive networks
+- [ ] Verify the full flow with two physical Android devices, including one on a network that blocks direct calls
+- [x] TURN relay (Cloudflare) with one password per person per call; relay-only connections checked over UDP, TCP and TLS on port 443
 
 ### P1 — Learning, progress and safety
 
@@ -78,9 +78,11 @@ real Supabase backend:
 - **Live chat and video** open after both partners accept. Messages are temporary
   and travel through the authenticated API. Tap **Join video** on both devices
   to grant camera and microphone access and connect via WebRTC. Use HTTPS for
-  deployed API traffic. STUN is enabled by default. For networks that prevent
-  direct connections, configure TURN_URLS and TURN_SECRET in backend/.env
-  with a coturn REST relay, then restart the API. Keep the shared secret on the server.
+  deployed API traffic. Calls connect phone to phone where they can. On
+  networks that block that, such as some campus, office and mobile networks,
+  they go through a Cloudflare TURN relay (step 6 of setup), over TLS on
+  port 443 if necessary. Each person gets their own relay password per call,
+  cancelled when the call ends.
 
 - **Learn** offers conversation missions with objectives, discussion prompts,
   private notes and vocabulary for all 16 profile languages, plus vocabulary
@@ -179,6 +181,7 @@ there is nothing for admins to read.
 | API | Node.js 20+ with Express ([backend/](backend/README.md)) |
 | Database, auth, files | Supabase: PostgreSQL with Row Level Security, Supabase Auth, Storage |
 | Notifications | Firebase Cloud Messaging (`firebase_messaging` in the app; the API calls FCM's HTTP v1 API directly) |
+| Call relay | Cloudflare Realtime TURN (1,000 GB a month free), or a self-hosted coturn server |
 | Admin panel | React 19 with Vite, `@supabase/supabase-js` for sign-in only, `lucide-react` icons ([admin/](admin/)) |
 | Planned | SQLite offline cache, `flutter_map` with OpenStreetMap |
 
@@ -250,7 +253,16 @@ emulator, and a free [Supabase](https://supabase.com) project.
    - To check the setup, sign in on the app, then run
      `npm run push:test -- <member id>` in `backend/`. The member id is in
      the admin panel's address bar on that member's page.
-6. **Run the app:**
+6. **Call relay (optional).** In the [Cloudflare dashboard](https://dash.cloudflare.com),
+   open **Realtime → TURN Server** and choose **Create**. Not *Serverless
+   SFU*: its App ID and secret look the same but do not work here. Put the
+   key ID and its secret in `backend/.env` as `CLOUDFLARE_TURN_KEY_ID` and
+   `CLOUDFLARE_TURN_KEY_API_TOKEN`; the secret is shown only once. Without
+   them, calls still work wherever a direct connection is possible.
+   - To check the setup, run `npm run relay:check` in `backend/` and open
+     <http://127.0.0.1:8790> in Chrome or Edge. Every row should say Pass
+     (the last row is information only).
+7. **Run the app:**
 
    ```
    flutter pub get
@@ -293,12 +305,15 @@ the project:
 | --- | --- | --- |
 | The app opens on "Can't reach LinguaLink. Check your internet connection." | The API is not running, so nothing answers at `10.0.2.2:8080` | Start it with `npm run dev` (step 3), then press **Try again** |
 | The build fails with `Error when reading '.../Pub/Cache/...': The system cannot find the path specified`, followed by many errors such as `BlocProvider`, `GoRoute` or `Dio` not found | Packages are missing from your local Pub cache | Run `flutter pub get`, then run the app again |
-| "LinguaLink needs its settings" | The app was started without `config/dev.json` | Add `--dart-define-from-file=config/dev.json` (see step 6 above) |
+| "LinguaLink needs its settings" | The app was started without `config/dev.json` | Add `--dart-define-from-file=config/dev.json` (see step 7 above) |
 | Quick Match shows "Something went wrong on our side." and the API log says `Could not find the table 'public.user_blocks'` | The safety migration has not been run | Run `supabase/migrations/0003_safety.sql` in the Supabase SQL Editor |
 | The app shows "Something went wrong on our side." everywhere and the API log says `column profiles.suspended_until does not exist` | The admin migration has not been run | Run `supabase/migrations/0004_admin.sql` in the Supabase SQL Editor |
 | Learn shows "LinguaLink had a problem. Try again in a moment." above the missions, and the admin Missions page says "The LinguaLink database needs an update." | The missions migration has not been run | Run `supabase/migrations/0005_missions.sql` in the Supabase SQL Editor |
 | No notifications arrive, and the API log says `Push notifications are off` | `FIREBASE_SERVICE_ACCOUNT_FILE` is not set in `backend/.env` | Set it (step 5 above); the API restarts by itself |
 | No notifications arrive, and `npm run push:test` says the member has no phone registered | The notifications migration has not been run, notifications are off in *Account settings*, or Android blocked them | Run `supabase/migrations/0006_push_tokens.sql`, then check the switch in *Account settings* and the app's notification permission |
+| Calls never connect on some Wi-Fi or mobile networks, and the API log says `No call relay` | No relay is set up, and that network blocks direct calls | Set up the call relay (step 6 above) |
+| The API log says `Relay password not issued (Cloudflare answered 404)` | The key ID is not a TURN key, for example a Serverless SFU app ID or the account ID | Create a key under **Realtime → TURN Server** and use its ID and secret (step 6 above) |
+| The API log says `Relay password not issued (Cloudflare answered 401)` | The secret does not belong to that key | Copy the secret again, or create a new TURN key |
 | The admin panel says "No admin access" | The account does not have the admin role | Run the `update public.profiles set role = 'admin' ...` statement in [Admin panel](#admin-panel) |
 | The API stops with `Missing or invalid settings: ...` | `backend/.env` is missing or not filled in | Copy `backend/.env.example` to `backend/.env` and fill it in (step 3 above) |
 
@@ -362,6 +377,10 @@ npm test              # admin panel tests; no API or Supabase needed
   path is in `backend/.env`. `android/app/google-services.json` holds only
   public app identifiers and is ignored by Git too. Phone tokens for
   notifications are kept in `push_tokens`, which only the API can read.
+- The Cloudflare TURN key stays in `backend/.env`. The app only receives
+  short-lived relay passwords, one per person per call. The API cancels them
+  when the call ends, which stops Cloudflare billing for them at once, and
+  they expire after 4 hours regardless.
 - The admin panel holds only the publishable key and uses Supabase just to
   sign in. Every admin request goes to the API, which checks the signed-in
   account has the admin role on every call. The admin database functions

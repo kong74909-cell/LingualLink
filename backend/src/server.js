@@ -7,6 +7,7 @@ import { createTokenVerifier } from './auth.js';
 import { loadConfig } from './config.js';
 import { createNotifier, silentNotifier } from './notifications.js';
 import { createFcmSender, loadFirebaseCredentials } from './push.js';
+import { createRelay } from './relay.js';
 import { createSupabaseStore } from './store/supabase-store.js';
 
 // Local development reads backend/.env; hosts such as Render set real env vars.
@@ -37,7 +38,14 @@ if (!firebase) {
 }
 const notify = firebase ? createNotifier({ store, sender: createFcmSender(firebase) }) : silentNotifier;
 
-const app = createApp({ store, verifyToken, notify, corsOrigins: config.corsOrigins });
+const relay = createRelay(config.relay);
+console.log({
+  cloudflare: 'Calls can use the Cloudflare TURN relay when a direct connection is blocked.',
+  coturn: 'Calls can use your coturn relay when a direct connection is blocked.',
+  none: 'No call relay: set CLOUDFLARE_TURN_KEY_ID in backend/.env so calls work on strict networks.',
+}[relay.kind]);
+
+const app = createApp({ store, verifyToken, notify, relay, corsOrigins: config.corsOrigins });
 
 createServer(app).listen(config.port, () => {
   console.log(`LinguaLink API listening on http://localhost:${config.port}/api/v1`);
