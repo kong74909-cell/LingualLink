@@ -1,19 +1,22 @@
-import { Ban, ChartColumn, Flag, LogOut, Search, User } from 'lucide-react';
+import { Ban, BookOpen, ChartColumn, Flag, LogOut, Search, User } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Avatar, ErrorNotice, Logo, useLoad } from './components/ui.jsx';
 import { createApi } from './lib/api.js';
+import { Missions } from './pages/Missions.jsx';
 import { Overview } from './pages/Overview.jsx';
 import { Reports } from './pages/Reports.jsx';
 import { Suspensions } from './pages/Suspensions.jsx';
 import { Users } from './pages/Users.jsx';
 
 const PAGES = {
-  overview: { title: 'Overview', icon: ChartColumn },
-  users: { title: 'Manage Users', icon: User },
-  reports: { title: 'Feedback & Reports', icon: Flag },
-  suspensions: { title: 'Suspensions', icon: Ban },
+  overview: { title: 'Overview', icon: ChartColumn, group: 'Admin portal' },
+  users: { title: 'Manage Users', icon: User, group: 'Admin portal' },
+  reports: { title: 'Feedback & Reports', icon: Flag, group: 'Admin portal' },
+  suspensions: { title: 'Suspensions', icon: Ban, group: 'Admin portal' },
+  missions: { title: 'Missions', icon: BookOpen, group: 'Workspace' },
 };
+const GROUPS = [...new Set(Object.values(PAGES).map((p) => p.group))];
 
 /** "#/users/<id>?q=aina" → { page: 'users', id, query: 'aina' }. */
 function parseHash(hash) {
@@ -198,9 +201,12 @@ function Shell({ api, auth, admin }) {
           <Logo />
           <span className="label">LinguaLink</span>
         </div>
-        <div className="eyebrow">Admin portal</div>
-        <nav className="nav" aria-label="Admin">
-          {Object.entries(PAGES).map(([key, p]) => (
+        {GROUPS.map((group) => (
+          <nav className="nav" aria-label={group} key={group}>
+            <div className="eyebrow">{group}</div>
+            {Object.entries(PAGES)
+              .filter(([, p]) => p.group === group)
+              .map(([key, p]) => (
             <a
               key={key}
               href={`#/${key}`}
@@ -215,8 +221,9 @@ function Shell({ api, auth, admin }) {
                 </span>
               ) : null}
             </a>
-          ))}
-        </nav>
+              ))}
+          </nav>
+        ))}
         <div className="whoami">
           <Avatar name={admin.displayName} url={admin.avatarUrl} />
           <div className="label">
@@ -250,6 +257,7 @@ function Shell({ api, auth, admin }) {
           ) : null}
           {route.page === 'reports' ? <Reports api={api} reportId={route.id} go={go} /> : null}
           {route.page === 'suspensions' ? <Suspensions api={api} go={go} /> : null}
+          {route.page === 'missions' ? <Missions api={api} missionId={route.id} go={go} /> : null}
         </main>
       </div>
     </div>

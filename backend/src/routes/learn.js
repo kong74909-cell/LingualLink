@@ -2,14 +2,16 @@ import { dayKey } from '../store/progress.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { HttpError } from '../errors.js';
+import { MISSION_ID, OBJECTIVES } from '../missions.js';
 import { parseBody } from '../validation.js';
 
 const code = z.string().regex(/^[a-z]{2}$/);
 const term = z.string().trim().min(1).max(150);
-const mission = z.string().regex(/^[a-z]{2}:(food|directions|weekend|travel|opinion)$/);
+// "<language>:<mission id>", for example "ja:food".
+const mission = z.string().regex(new RegExp('^[a-z]{2}:' + MISSION_ID.source.slice(1)));
 const action = z.discriminatedUnion('type', [
   z.strictObject({type:z.literal('checkin')}),
-  z.strictObject({type:z.literal('objective'), mission, index:z.int().min(0).max(2), done:z.boolean()}),
+  z.strictObject({type:z.literal('objective'), mission, index:z.int().min(0).max(OBJECTIVES-1), done:z.boolean()}),
   z.strictObject({type:z.literal('note'), mission, text:z.string().trim().max(2000)}),
   z.strictObject({type:z.literal('remove'), code, term}),
   z.strictObject({type:z.literal('save'), code, term, meaning:z.string().trim().min(1).max(500),
@@ -48,6 +50,11 @@ export function learnRoutes(store,progress) {
       throw new HttpError(403,'inactive','An active account is required.');
     }
     next();
+  });
+
+  // Published missions and decks. Drafts never leave the admin panel.
+  router.get('/missions',async (_req,res) => {
+    res.json(await store.listMissions());
   });
 
   router.get('/',async (req,res) => {

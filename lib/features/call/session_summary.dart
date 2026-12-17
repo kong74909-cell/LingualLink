@@ -34,7 +34,7 @@ class CallSummary {
   final Duration connected;
 
   /// The mission shown by "View mission" during the call.
-  final Lesson lesson;
+  final Lesson? lesson;
 
   /// The learning language the mission was opened in, if any.
   final LanguageSkill? skill;
@@ -95,7 +95,9 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final book = context.watch<LearnCubit>();
-    final key = s.skill == null ? null : '${s.skill!.code}:${s.lesson.id}';
+    final key = s.skill == null || s.lesson == null
+        ? null
+        : '${s.skill!.code}:${s.lesson!.id}';
     final objectives = key == null ? 0 : book.count(key);
     final spoke = s.connected.inSeconds > 0;
     final country = s.partner['country'] as String?;
@@ -168,7 +170,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                       const SizedBox(width: 8),
                       _Tile(
                         glyph: 'Target507',
-                        value: '$objectives/3',
+                        value: '$objectives/${s.lesson?.goals.length ?? 3}',
                         label: 'Objectives',
                       ),
                       const SizedBox(width: 8),
@@ -289,7 +291,8 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
   Widget _mission(BuildContext context, LearnCubit book, String key) {
     final s = widget.summary;
     final scheme = Theme.of(context).colorScheme;
-    final complete = book.count(key) == 3;
+    final lesson = s.lesson!;
+    final complete = book.count(key) == lesson.goals.length;
     return Panel(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Column(
@@ -299,7 +302,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
             children: [
               Expanded(
                 child: Text(
-                  s.lesson.title,
+                  lesson.title,
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -332,7 +335,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                 ],
               ),
             ),
-          for (int i = 0; i < s.lesson.goals.length; i++)
+          for (int i = 0; i < lesson.goals.length; i++)
             CheckboxListTile(
               key: ValueKey('summary-objective-$i'),
               value: book.done.contains('$key:$i'),
@@ -350,7 +353,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
               dense: true,
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
-              title: Text(s.lesson.goals[i]),
+              title: Text(lesson.goals[i]),
             ),
         ],
       ),

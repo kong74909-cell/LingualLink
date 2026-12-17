@@ -39,6 +39,7 @@ Tests use an in-memory store and fake tokens, so they need no Supabase project.
 | POST | /users/me/avatar | user | Upload a JPEG or PNG photo, 2 MB max (`avatar` field) |
 | DELETE | /users/me/avatar | user | Remove the photo |
 | GET, PUT | /learn | user | Learning records: missions, notes, words, progress |
+| GET | /learn/missions | user | Published missions and vocabulary decks |
 | PUT | /match | user | Join Quick Match or Preference Match; returns a ticket |
 | GET | /match/:ticket | user | Long-poll for a partner, invitations and call events |
 | PUT | /match/:ticket/accept | user | Accept the proposed partner |
@@ -58,6 +59,12 @@ Tests use an in-memory store and fake tokens, so they need no Supabase project.
 | GET | /admin/reports/:id | admin | One report with the call it names and its history |
 | PATCH | /admin/reports/:id | admin | Set `status` (open, reviewing, resolved, dismissed) with a `note?` |
 | GET | /admin/suspensions | admin | Suspensions: `filter` (all, temporary, permanent, ended), `page` |
+| GET | /admin/missions | admin | Every mission and deck, drafts included, and the vocabulary languages |
+| GET | /admin/missions/:id | admin | One mission with its words and change history |
+| POST | /admin/missions | admin | Create a draft: `kind` (mission, deck), `title`, `level`, `minutes`, `objectives`, `questions`, `vocabulary` |
+| PUT | /admin/missions/:id | admin | Save a mission's content (its kind cannot change) |
+| PATCH | /admin/missions/:id | admin | Publish or unpublish: `status` (published, draft) |
+| DELETE | /admin/missions/:id | admin | Delete a draft that was never published |
 
 "admin" means a signed-in account whose `profiles.role` is `admin`; anyone
 else gets `403 not_admin`. Admin changes run as one database transaction

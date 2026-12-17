@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { HttpError } from '../errors.js';
+import { MISSION_ID, missionSchema, missionStatusSchema } from '../missions.js';
 import { parseBody } from '../validation.js';
 import { REPORT_REASONS } from './safety.js';
 
@@ -45,6 +46,11 @@ const reportBody = z.strictObject({
 
 function pageOf(n) {
   return { limit: PAGE_SIZE, offset: (n - 1) * PAGE_SIZE };
+}
+
+function missionIdOf(req) {
+  if (!MISSION_ID.test(req.params.id)) throw new HttpError(404, 'not_found', 'Nothing was found here.');
+  return req.params.id;
 }
 
 function idOf(req) {
@@ -130,6 +136,42 @@ export function adminRoutes(store) {
     const { filter, page: n } = parseBody(suspensionsQuery, req.query);
     const result = await store.adminListSanctions({ filter, ...pageOf(n) });
     res.json({ ...result, page: n, pageSize: PAGE_SIZE });
+  });
+
+  // Missions and vocabulary decks. Learners only ever see published ones.
+  router.get('/missions', async (_req, res) => {
+    res.json(await store.adminListMissions());
+  });
+
+  router.get('/missions/:id', async (req, res) => {
+    const mission = await store.adminGetMission(missionIdOf(req));
+    if (!mission) throw new HttpError(404, 'mission_not_found', 'This mission no longer exists.');
+    res.json(mission);
+  });
+
+  router.post('/missions', async (req, res) => {
+    const mission = parseBody(missionSchema, req.body);
+    const id = await store.adminSaveMission({ adminId: req.admin.id, id: null, mission });
+    res.status(201).json({ id });
+  });
+
+  router.put('/missions/:id', async (req, res) => {
+    const id = missionIdOf(req);
+    const mission = parseBody(missionSchema, req.body);
+    await store.adminSaveMission({ adminId: req.admin.id, id, mission });
+    res.status(204).end();
+  });
+
+  router.patch('/missions/:id', async (req, res) => {
+    const id = missionIdOf(req);
+    const { status } = parseBody(missionStatusSchema, req.body);
+    await store.adminSetMissionStatus({ adminId: req.admin.id, id, status });
+    res.status(204).end();
+  });
+
+  router.delete('/missions/:id', async (req, res) => {
+    await store.adminDeleteMission({ adminId: req.admin.id, id: missionIdOf(req) });
+    res.status(204).end();
   });
 
   return router;

@@ -53,5 +53,11 @@ export function createApi({ baseUrl, token, fetchImpl = (...args) => fetch(...ar
     setReportStatus: (id, status, note) =>
       call('PATCH', `/reports/${encodeURIComponent(id)}`, note ? { status, note } : { status }),
     suspensions: (params) => call('GET', `/suspensions${query(params)}`),
+    missions: () => call('GET', '/missions'),
+    mission: (id) => call('GET', `/missions/${encodeURIComponent(id)}`),
+    createMission: (body) => call('POST', '/missions', body),
+    saveMission: (id, body) => call('PUT', `/missions/${encodeURIComponent(id)}`, body),
+    setMissionStatus: (id, status) => call('PATCH', `/missions/${encodeURIComponent(id)}`, { status }),
+    deleteMission: (id) => call('DELETE', `/missions/${encodeURIComponent(id)}`),
   };
 }

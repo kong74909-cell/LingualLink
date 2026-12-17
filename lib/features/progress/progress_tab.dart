@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
-import '../learn/catalog.dart';
 import '../learn/learn_cubit.dart';
 import '../profile/data/models.dart';
 
@@ -351,11 +350,13 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
   }
 
   Widget _language(BuildContext context, LanguageSkill skill, LearnCubit book) {
-    final count = lessons.fold<int>(
+    final missions = book.missions;
+    final total = missions.fold<int>(0, (n, m) => n + m.goals.length);
+    final count = missions.fold<int>(
       0,
-      (total, m) => total + book.count('${skill.code}:${m.id}'),
+      (n, m) => n + book.count('${skill.code}:${m.id}'),
     );
-    final fraction = count / (lessons.length * 3);
+    final fraction = total == 0 ? 0.0 : count / total;
     final words = book.words.where((w) => w['code'] == skill.code).length;
     return Panel(
       child: Column(
@@ -374,7 +375,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 8),
           Text(
-            '$count/${lessons.length * 3} objectives · ${(fraction * 100).round()}% · $words words saved',
+            '$count/$total objectives · ${(fraction * 100).round()}% · $words ${words == 1 ? 'word' : 'words'} saved',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

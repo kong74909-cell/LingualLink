@@ -108,8 +108,9 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     }
   }
 
-  Lesson get lesson =>
-      lessons.where((m) => m.id == info['lesson']).firstOrNull ?? lessons.first;
+  /// The mission both partners chose, or the first published one.
+  Lesson? get lesson =>
+      context.read<LearnCubit>().mission(info['lesson'] as String?);
 
   /// The learning language this call practises, if the user has one.
   LanguageSkill? get skill {
@@ -122,8 +123,10 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   }
 
   void mission() {
-    final target = skill;
-    if (target != null) openMission(context, lesson, target, inCall: true);
+    final target = skill, current = lesson;
+    if (target != null && current != null) {
+      openMission(context, current, target, inCall: true);
+    }
   }
 
   void end({bool partnerLeft = false}) {

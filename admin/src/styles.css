@@ -588,6 +588,41 @@ textarea.input {
   color: var(--lime);
 }
 
+select.input.compact {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.fields-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+th .sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+th[aria-sort] .sort {
+  color: var(--text);
+}
+
 /* Small pieces ------------------------------------------------------------ */
 
 .avatar {
@@ -653,6 +688,11 @@ textarea.input {
 .notice.error {
   background: var(--danger-bg);
   color: var(--danger);
+}
+
+.notice.confirm {
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 .empty {

@@ -6,6 +6,7 @@ import 'package:lingual_link/app/app.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/features/call/session_summary.dart';
 import 'package:lingual_link/core/network/api_client.dart';
+import 'package:lingual_link/features/learn/learn_cubit.dart';
 import 'package:lingual_link/features/match/match_controller.dart';
 import 'package:lingual_link/features/safety/safety_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,6 +87,9 @@ void main() {
         providers: [
           RepositoryProvider<MatchRepository>.value(value: repo),
           RepositoryProvider<SafetyRepository>.value(value: safety),
+          RepositoryProvider<LearnRepository>.value(
+            value: FakeLearnRepository(),
+          ),
         ],
         child: LinguaLinkApp(
           auth: FakeAuthRepository(signedInAs: 'user-1'),

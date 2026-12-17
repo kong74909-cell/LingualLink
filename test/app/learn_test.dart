@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/app/app.dart';
-import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/features/learn/catalog.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
@@ -13,57 +12,36 @@ import 'fakes.dart';
 import 'flow_test.dart' show settle, tapAndSettle;
 import 'match_test.dart' show TestMatch;
 
-class _Library extends Fake implements LearnRepository {
-  bool fail = false;
-  final data = <String, dynamic>{
-    'words': <LibraryData>[],
-    'done': <String>[],
-    'notes': <String, String>{},
-  };
-  @override
-  Future<LibraryData> load() async => data;
-  @override
-  Future<LibraryData> update(LibraryData event) async {
-    if (fail) throw const ApiException(ApiErrorKind.network, 'Offline');
-    switch (event['type']) {
-      case 'save':
-        data['words'].add(event);
-      case 'note':
-        data['notes'][event['mission']] = event['text'];
-      case 'objective':
-        data['done'].add("${event['mission']}:${event['index']}");
-    }
-    return data;
-  }
-}
-
 void main() {
-  test('every learning language supplies a full deck for every mission', () {
-    for (final code in 'en ms zh ta ja ko es fr de id th vi ar hi it pt'.split(
-      ' ',
-    )) {
-      for (final lesson in lessons) {
-        final words = wordsFor(lesson, code, code == 'en' ? 'ms' : 'en');
-        expect(words.length, 4);
-        expect(
-          words.every((w) => w.term.isNotEmpty && w.meaning.isNotEmpty),
-          true,
-        );
-      }
-    }
+  test('missions come from the API, with meanings in the learner\'s own language when it lists the word', () {
+    final food = Lesson.fromJson(testCatalog()['missions'][0] as LibraryData);
+    expect(food.level, 'Beginner');
+    expect(food.goals.length, 3);
+    expect(food.deck, false);
+    expect(wordsFor(food, 'ja', 'en'), [
+      (term: '注文', reading: 'chūmon', meaning: 'order'),
+    ]);
+    expect(wordsFor(food, 'ja', 'ms').single.meaning, 'pesanan');
+    expect(wordsFor(food, 'en', 'ms').single.meaning, 'pesanan');
+    // No list in the learner's language: the English meaning.
+    expect(wordsFor(food, 'ja', 'sw').single.meaning, 'order');
+    expect(wordsFor(food, 'ko', 'en'), isEmpty);
+    final deck = Lesson.fromJson(testCatalog()['decks'][0] as LibraryData);
+    expect(deck.deck, true);
+    expect(deck.goals, isEmpty);
   });
   test(
     'failed writes can be retried and loaded by a fresh controller',
     () async {
-      final repo = _Library()..fail = true;
+      final repo = FakeLearnRepository()..fail = true;
       final book = LearnCubit(repo, completedProfile());
       await book.sync();
       expect(
-        await book.save(
-          'ja',
-          wordsFor(lessons.first, 'ja', 'en').first,
-          'Food',
-        ),
+        await book.save('ja', (
+          term: '注文',
+          reading: 'chūmon',
+          meaning: 'order',
+        ), 'Food'),
         false,
       );
       expect(book.error, 'Offline');
@@ -83,7 +61,7 @@ void main() {
       t.view.physicalSize = const Size(390, 844);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      final repo = _Library();
+      final repo = FakeLearnRepository();
       final match = TestMatch();
       await t.pumpWidget(
         MultiRepositoryProvider(
@@ -100,6 +78,7 @@ void main() {
       );
       await settle(t);
       await tapAndSettle(t, find.byKey(const ValueKey('tab-Learn')));
+      expect(find.text('Restaurant essentials'), findsOneWidget);
       await tapAndSettle(t, find.text('Ordering Food at a Restaurant'));
       await tapAndSettle(t, find.text('Ask for a recommendation'));
       expect(repo.data['done'], ['ja:food:0']);
