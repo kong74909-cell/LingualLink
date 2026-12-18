@@ -41,7 +41,7 @@ and deployment are tracked separately. Prototype screens do not count.
 - [x] Admin web sign-in, dashboard and moderation tools (reports, timed suspensions, audit log)
 - [x] Admin mission editing and publication
 - [x] Push notifications: partner found, account suspended or restored, report reviewed, new missions
-- [ ] Shared matchmaking queue for multiple API processes
+- [x] Shared matchmaking queue for multiple API processes
 
 ## What works today
 
@@ -68,12 +68,14 @@ real Supabase backend:
   exchange, one-way practice with an open Quick Match speaker, or a fellow
   learner. Selected topics require at least one overlap. Both partners must
   accept within 24 seconds. Either person can leave.
-- For local testing, point two signed-in devices at the same API process.
-  Try two learners of the same language, or two users who speak each other's
-  target language. The API reads Supabase profiles and uses long polling.
-  Searches and confirmed sessions live in memory, expire after 35 seconds
-  without a heartbeat and end when the API restarts. Use a shared queue
-  before scaling to multiple processes.
+- For local testing, point two signed-in devices at the same API, or at two
+  APIs that use the same Supabase project. Try two learners of the same
+  language, or two users who speak each other's target language.
+- Searches, invitations and live calls are kept in the database, so several
+  API servers can share them and a restart does not lose them. They expire
+  after 35 seconds without a heartbeat; the app keeps trying for 20 seconds
+  when it cannot reach the API. See
+  [Several API servers](backend/README.md#several-api-servers).
 
 - **Live chat and video** open after both partners accept. Messages are temporary
   and travel through the authenticated API. Tap **Join video** on both devices
@@ -170,8 +172,8 @@ real Supabase backend:
     transaction. The API can add to the log but cannot change or delete it.
 
 **Still to build:** appeals. The
-design's *Chat Flag Queue* is left out on purpose: chat is never stored, so
-there is nothing for admins to read.
+design's *Chat Flag Queue* is left out on purpose: chat is encrypted and
+deleted once delivered, so there is nothing for admins to read.
 
 ## Tech stack
 
@@ -221,7 +223,8 @@ emulator, and a free [Supabase](https://supabase.com) project.
    order: `supabase/migrations/0001_accounts.sql`, `supabase/seed.sql`,
    `supabase/migrations/0002_grants.sql`, `supabase/migrations/0003_safety.sql`,
    `supabase/migrations/0004_admin.sql`, `supabase/migrations/0005_missions.sql`,
-   `supabase/migrations/0006_push_tokens.sql`.
+   `supabase/migrations/0006_push_tokens.sql`,
+   `supabase/migrations/0007_match_queue.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -309,6 +312,7 @@ the project:
 | Quick Match shows "Something went wrong on our side." and the API log says `Could not find the table 'public.user_blocks'` | The safety migration has not been run | Run `supabase/migrations/0003_safety.sql` in the Supabase SQL Editor |
 | The app shows "Something went wrong on our side." everywhere and the API log says `column profiles.suspended_until does not exist` | The admin migration has not been run | Run `supabase/migrations/0004_admin.sql` in the Supabase SQL Editor |
 | Learn shows "LinguaLink had a problem. Try again in a moment." above the missions, and the admin Missions page says "The LinguaLink database needs an update." | The missions migration has not been run | Run `supabase/migrations/0005_missions.sql` in the Supabase SQL Editor |
+| Quick Match and saving in Learn fail, and the API log says `Could not clear old matches` or `Could not look for finished calls` | The shared matchmaking migration has not been run | Run `supabase/migrations/0007_match_queue.sql` in the Supabase SQL Editor |
 | No notifications arrive, and the API log says `Push notifications are off` | `FIREBASE_SERVICE_ACCOUNT_FILE` is not set in `backend/.env` | Set it (step 5 above); the API restarts by itself |
 | No notifications arrive, and `npm run push:test` says the member has no phone registered | The notifications migration has not been run, notifications are off in *Account settings*, or Android blocked them | Run `supabase/migrations/0006_push_tokens.sql`, then check the switch in *Account settings* and the app's notification permission |
 | Calls never connect on some Wi-Fi or mobile networks, and the API log says `No call relay` | No relay is set up, and that network blocks direct calls | Set up the call relay (step 6 above) |
@@ -369,8 +373,12 @@ npm test              # admin panel tests; no API or Supabase needed
   directly; all changes go through the API, which validates them.
 - Dates of birth are never shown to other users, photos are re-encoded to
   strip location metadata, and precise user locations are never made public.
-- Chat messages, audio and video are never stored. For safety reports the
-  database keeps only who practised with whom and when
+- Audio and video are never stored. Chat messages and call signals pass
+  through the database encrypted by the API, so they cannot be read there.
+  They are deleted once delivered, at the latest when the call ends, and
+  their tables stay out of the database's change log and physical backups.
+  This is not end-to-end encryption: the API itself handles the messages.
+- For safety reports the database keeps only who practised with whom and when
   (`practice_sessions`), so admins can review a report without access to the
   private conversation.
 - The Firebase service-account key stays outside the project, and only its

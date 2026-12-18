@@ -1,4 +1,5 @@
 import { libraryStore } from './library.js';
+import { matchQueueStore } from './match-queue.js';
 import { randomUUID } from 'node:crypto';
 
 import { HttpError } from '../errors.js';
@@ -122,6 +123,7 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
 
   return {
     ...libraryStore(supabase),
+    ...matchQueueStore(supabase, fail),
     async ping() {
       const { error } = await supabase.from('languages').select('id').limit(1);
       if (error) fail(error);
@@ -212,27 +214,6 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
 
     // Safety: practice sessions, blocks and reports (0003_safety.sql) ------
 
-    async recordSession({ id, userA, userB, exchange, languages, lesson }) {
-      const { error } = await supabase.from('practice_sessions').insert({
-        id,
-        user_a: userA,
-        user_b: userB,
-        exchange_type: exchange,
-        languages,
-        lesson: lesson ?? null,
-      });
-      if (error) fail(error);
-    },
-
-    async endSession(id) {
-      const { error } = await supabase
-        .from('practice_sessions')
-        .update({ ended_at: new Date().toISOString() })
-        .eq('id', id)
-        .is('ended_at', null);
-      if (error) fail(error);
-    },
-
     async getSession(id) {
       const { data, error } = await supabase
         .from('practice_sessions')
@@ -241,16 +222,6 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
         .maybeSingle();
       if (error) fail(error);
       return data && { id: data.id, users: [data.user_a, data.user_b] };
-    },
-
-    /** Everyone this user blocked or was blocked by. */
-    async blockedWith(userId) {
-      const { data, error } = await supabase
-        .from('user_blocks')
-        .select('blocker_id, blocked_id')
-        .or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`);
-      if (error) fail(error);
-      return new Set(data.map((r) => (r.blocker_id === userId ? r.blocked_id : r.blocker_id)));
     },
 
     async addBlock(blockerId, blockedId, sessionId) {

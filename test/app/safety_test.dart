@@ -50,7 +50,8 @@ void main() {
     expect(find.text('Blocked people'), findsOneWidget);
     expect(find.text('Kenji'), findsOneWidget);
     expect(find.text('Blocked 17 Dec 2026'), findsOneWidget);
-    expect(find.textContaining('never stored'), findsOneWidget);
+    expect(find.textContaining('video are never stored'), findsOneWidget);
+    expect(find.textContaining('deleted once delivered'), findsOneWidget);
 
     await tapAndSettle(t, find.text('Unblock'));
     expect(find.text('Unblock Kenji?'), findsOneWidget);

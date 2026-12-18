@@ -133,9 +133,11 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                     Panel(
                       child: Text(
                         'Who you practised with and when, so a report can '
-                        'point to a real call. Chat messages, audio and video '
-                        'are never stored. Your date of birth is never shown '
-                        'to other people.',
+                        'point to a real call. Audio and video are never '
+                        'stored. Chat messages are encrypted while they wait '
+                        'on our server, and deleted once delivered or when '
+                        'the call ends. Your date of birth is never shown to '
+                        'other people.',
                         style: muted,
                       ),
                     ),

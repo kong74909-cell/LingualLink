@@ -8,6 +8,7 @@ import { loadConfig } from './config.js';
 import { createNotifier, silentNotifier } from './notifications.js';
 import { createFcmSender, loadFirebaseCredentials } from './push.js';
 import { createRelay } from './relay.js';
+import { createSealer } from './sealer.js';
 import { createSupabaseStore } from './store/supabase-store.js';
 
 // Local development reads backend/.env; hosts such as Render set real env vars.
@@ -45,7 +46,24 @@ console.log({
   none: 'No call relay: set CLOUDFLARE_TURN_KEY_ID in backend/.env so calls work on strict networks.',
 }[relay.kind]);
 
-const app = createApp({ store, verifyToken, notify, relay, corsOrigins: config.corsOrigins });
+// Every API server has the Supabase secret key, so they can all read a match.
+const sealer = createSealer(config.serviceRoleKey);
+const app = createApp({ store, verifyToken, notify, relay, sealer, corsOrigins: config.corsOrigins });
+
+// Ends matches whose people have both gone, including those of a server that
+// stopped. A problem is logged once, not every time.
+let sweepProblem;
+async function sweep() {
+  try {
+    await app.locals.matching.sweep();
+    sweepProblem = undefined;
+  } catch (error) {
+    if (error.message !== sweepProblem) console.error(`Could not clear old matches: ${error.message}`);
+    sweepProblem = error.message;
+  }
+}
+void sweep();
+setInterval(sweep, 30 * 1000).unref();
 
 createServer(app).listen(config.port, () => {
   console.log(`LinguaLink API listening on http://localhost:${config.port}/api/v1`);

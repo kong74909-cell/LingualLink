@@ -49,6 +49,34 @@ class TestMatch extends Fake implements MatchRepository {
   }
 }
 
+/// An API that can be out of reach for a while.
+class FlakyMatch extends Fake implements MatchRepository {
+  ApiException? down;
+  final asked = <String>[];
+  Completer<Json> next = Completer<Json>();
+  String? left;
+
+  Future<Json> _answer(String what, Future<Json> Function() answer) async {
+    asked.add(what);
+    final error = down;
+    if (error != null) throw error;
+    return answer();
+  }
+
+  @override
+  Future<Json> join(Json input) async => {'ticket': 't', 'state': 'searching'};
+  @override
+  Future<Json> poll(String ticket, String state, int after) =>
+      _answer('poll $state', () => next.future);
+  @override
+  Future<Json> accept(String ticket) =>
+      _answer('accept', () async => {...offer, 'state': 'waiting'});
+  @override
+  Future<void> leave(String ticket) async => left = ticket;
+}
+
+const unreachable = ApiException(ApiErrorKind.network, "Can't reach us.");
+
 const offer = {
   'state': 'found',
   'ticket': 't',
@@ -223,6 +251,59 @@ void main() {
     expect(find.text('Blocked'), findsOneWidget);
     // Reporting is still possible after blocking.
     expect(find.text('Report'), findsOneWidget);
+  });
+
+  testWidgets('A search and an invitation survive an API restart', (t) async {
+    final api = FlakyMatch()..down = unreachable;
+    final match = MatchController(api);
+    addTearDown(match.close);
+    await match.start({'mode': 'quick'});
+    await t.pump(const Duration(seconds: 15));
+    expect(match.state['state'], 'searching');
+    expect(api.asked.length, greaterThan(10));
+
+    api.down = null;
+    await t.pump(const Duration(seconds: 1));
+    final answered = api.next;
+    api.next = Completer();
+    answered.complete(offer);
+    await t.pump();
+    expect(match.state['state'], 'found');
+
+    // Out of reach again: the 20 seconds start over, and Accept is repeated.
+    api.down = unreachable;
+    unawaited(match.accept());
+    await t.pump(const Duration(seconds: 10));
+    expect(match.state['state'], 'accepting');
+    api.down = null;
+    await t.pump(const Duration(seconds: 1));
+    expect(match.state['state'], 'waiting');
+    await t.pump(const Duration(seconds: 30));
+    expect(match.state['state'], 'waiting');
+    expect(api.left, isNull);
+  });
+
+  testWidgets('A match ends after 20 seconds without the API, or at once when '
+      'it refuses', (t) async {
+    final api = FlakyMatch()..down = unreachable;
+    final lost = MatchController(api);
+    addTearDown(lost.close);
+    await lost.start({'mode': 'quick'});
+    await t.pump(const Duration(seconds: 19));
+    expect(lost.state['state'], 'searching');
+    await t.pump(const Duration(seconds: 2));
+    expect(lost.state, {'state': 'error', 'message': "Can't reach us."});
+    expect(api.left, 't');
+    final asked = api.asked.length;
+    await t.pump(const Duration(seconds: 5));
+    expect(api.asked.length, asked);
+
+    api.down = const ApiException(ApiErrorKind.forbidden, 'Suspended.');
+    final refused = MatchController(api);
+    addTearDown(refused.close);
+    await refused.start({'mode': 'quick'});
+    await t.pump(const Duration(milliseconds: 1));
+    expect(refused.state['message'], 'Suspended.');
   });
 
   test('Call durations read as minutes and seconds', () {

@@ -65,7 +65,8 @@ function idOf(req) {
 /**
  * The admin panel's API. Every route needs a signed-in account whose profile
  * role is 'admin'. Admins see accounts, reports and call metadata only:
- * chat, audio and video are never stored, so there is nothing more to see.
+ * audio and video are never stored, and chat is encrypted until delivered
+ * and then deleted, so there is nothing more to see.
  * Every change is written to the audit log by the database function that
  * makes it. Members are notified of decisions about them, and reporters
  * when their report is closed, without the outcome.

@@ -21,7 +21,9 @@ if (relay.kind === 'none') {
   process.exit(1);
 }
 
-const { servers, release } = await relay.forCall(`relay-check-${Date.now()}`);
+const { servers, passwords } = await relay.forCall(`relay-check-${Date.now()}`);
+// Cancels each password once, however often it is called.
+const release = () => relay.release(passwords.splice(0));
 const people = servers.map((list) => list.find((s) => s.username));
 if (people.some((p) => !p)) {
   await release();

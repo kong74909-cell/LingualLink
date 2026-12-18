@@ -1,21 +1,46 @@
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import request from 'supertest';
 import {createApp} from '../src/app.js';
-import {memorySafety, recordingNotifier} from './helpers.js';
+import {createSealer} from '../src/sealer.js';
+import {testDatabase} from './database.js';
+import {recordingNotifier} from './helpers.js';
 
+const db = await testDatabase();
 const quick = {mode:'quick'};
 const pref = {mode:'preference',languageId:2,level:'any',exchange:'mutual',topics:[1]};
-function fixture({relay}={}) {
+
+// The same id for the same name in every test.
+function idOf(name) {
+  const h=createHash('sha256').update(name).digest('hex');
+  return [h.slice(0,8),h.slice(8,12),'4'+h.slice(13,16),'8'+h.slice(17,20),h.slice(20,32)].join('-');
+}
+
+// Every test runs on one API server, then again on two that share only the
+// database, with each request going to the other server than the one before.
+let servers = 1;
+function test(name, run) {
+  for (const count of [1,2]) {
+    nodeTest(`${name} (${count} server${count>1?'s':''})`, async t=>{ servers=count; await run(t); });
+  }
+}
+
+async function fixture({relay}={}) {
+  await db.reset();
+  for (const name of ['a','b','c','d','x']) await db.addMember(idOf(name),name);
   const libraries = new Map();
+  const names = new Map();
   const store = {
-    ...memorySafety(),
+    ...db.store,
     async readLibrary(id){ return structuredClone(libraries.get(id)??{done:[],words:[],notes:{}}); },
-    async writeLibrary(id,book){ libraries.set(id,book); },
+    async writeLibrary(id,book){ libraries.set(id,structuredClone(book)); },
     async getProfile(id) {
-      const reverse = id === 'b';
+      const name = names.get(id);
+      const reverse = name.startsWith('b');
       return {
-        displayName:id,email:'hidden',dateOfBirth:'hidden',status:id==='x'?'suspended':'active',
+        displayName:name,email:'hidden',dateOfBirth:'hidden',status:name==='x'?'suspended':'active',
         onboardingCompleted:true, interests:[{id:1},{id:2}],
         speaks:[{languageId:reverse?2:1,name:reverse?'Malay':'English',level:'native'}],
         learning:[{languageId:reverse?1:2,name:reverse?'English':'Malay',level:'beginner'}],
@@ -24,7 +49,15 @@ function fixture({relay}={}) {
     async getAccountStatus(){return 'active';},
   };
   const notify=recordingNotifier();
-  const api=request(createApp({store,notify,relay,verifyToken:async id=>({id})}));
+  const sealer=createSealer('a secret every server has');
+  const start=()=>createApp({store,notify,relay,sealer,watch:{everyMs:20},
+    verifyToken:async name=>{ names.set(idOf(name),name); return {id:idOf(name)}; }});
+  const apps=Array.from({length:servers},start);
+  let turn=0;
+  const api={};
+  for (const method of ['get','put','post','delete']) {
+    api[method]=url=>request(apps[turn++%apps.length])[method](url);
+  }
   const path='/api/v1/match';
   const user=id=>{
     const auth=r=>r.set('Authorization','Bearer '+id);
@@ -41,22 +74,25 @@ function fixture({relay}={}) {
       unblock:id=>auth(api.delete('/api/v1/safety/blocks/'+id)),
     };
   };
-  return {api,path,store,sent:notify.sent,user,a:user('a'),b:user('b'),c:user('c')};
+  return {api,path,store,apps,sent:notify.sent,user,a:user('a'),b:user('b'),c:user('c'),
+    // Swaps every server for a new one, as a deploy does.
+    restart(){ apps.splice(0,apps.length,...apps.map(start)); },
+    sweep:()=>apps[0].locals.matching.sweep()};
 }
 
 test('The member who was waiting is told their partner was found', async()=>{
-  const {a,b,sent}=fixture();
+  const {a,b,sent}=await fixture();
   await a.join().expect(200);
   assert.deepEqual(sent,[]);
   await b.join().expect(200);
   assert.equal(sent.length,1);
   const [name,userId,language,ms]=sent[0];
-  assert.deepEqual([name,userId,language],['partnerFound','a','Malay']);
+  assert.deepEqual([name,userId,language],['partnerFound',idOf('a'),'Malay']);
   assert.ok(ms>20000 && ms<=24000, 'the notification expires with the chance to accept');
 });
 
 test('Quick Match wakes a pending search and needs two distinct approvals', async()=>{
-  const {a,b,c}=fixture();
+  const {a,b,c}=await fixture();
   const {body:first}=await a.join().expect(200);
   assert.equal(first.state,'searching');
   await a.join().expect(409);
@@ -74,11 +110,13 @@ test('Quick Match wakes a pending search and needs two distinct approvals', asyn
   assert.ok(ready.sessionId);
   assert.equal((await a.poll(first.ticket)).body.sessionId,ready.sessionId);
   await b.leave(second.ticket).expect(204);
-  assert.equal((await a.poll(first.ticket)).body.state,'ended');
+  assert.equal((await a.poll(first.ticket)).body.state,'left');
+  assert.equal((await a.poll(randomUUID())).body.state,'ended');
+  await a.poll('not-a-ticket').expect(422);
 });
 
 test('Preference Match enforces level, topic and exchange for both sides',async()=>{
-  const {a,b,c,user}=fixture();
+  const {a,b,c,user}=await fixture();
   const fellow={...pref,exchange:'fellow',level:'beginner'};
   const first=(await a.join(fellow).expect(200)).body;
   for(const input of [{...fellow,topics:[2]}, {...fellow,level:'advanced'},pref]){
@@ -90,11 +128,11 @@ test('Preference Match enforces level, topic and exchange for both sides',async(
   const found=(await user('d').join(fellow)).body;
   assert.equal(found.exchange,'fellow');
   await a.leave(first.ticket);
-  assert.equal((await user('d').accept(found.ticket)).body.state,'ended');
+  assert.equal((await user('d').accept(found.ticket)).body.state,'declined');
 });
 
 test('one-way requires an open fluent speaker, stale tickets cannot cancel a new search',async()=>{
-  const {a,b,c}=fixture();
+  const {a,b,c}=await fixture();
   const old=(await a.join()).body;
   await a.leave(old.ticket);
   await a.join({...pref,exchange:'one_way'});
@@ -104,7 +142,7 @@ test('one-way requires an open fluent speaker, stale tickets cannot cancel a new
 });
 
 test('requires authentication, active profile and actual profile selections',async()=>{
-  const {api,path,a,user}=fixture();
+  const {api,path,a,user}=await fixture();
   await api.put(path).send(quick).expect(401);
   await user('x').join().expect(403);
   await a.join({...pref,languageId:4}).expect(422);
@@ -114,22 +152,32 @@ test('requires authentication, active profile and actual profile selections',asy
 });
 
 
-test('missed invitations and abandoned searches release both accounts',async t=>{
-  t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.now()});
-  const {a,b}=fixture();
+test('missed invitations and abandoned searches release both accounts',async()=>{
+  const {a,b,sweep}=await fixture();
   const one=(await a.join()).body;
   const two=(await b.join()).body;
   await a.accept(one.ticket);
-  t.mock.timers.tick(24002);
-  assert.equal((await b.accept(two.ticket)).body.state,'ended');
-  await a.join().expect(200);
-  t.mock.timers.tick(35002);
+  // The one who is waiting hears about it without asking again.
+  const waiting=a.poll(one.ticket,'waiting').then(r=>r.body);
+  await db.pass(24002);
+  assert.equal((await b.accept(two.ticket)).body.state,'timeout');
+  assert.equal((await waiting).state,'timeout');
+  const search=(await a.join().expect(200)).body;
+  await db.pass(35002);
   assert.equal((await b.join()).body.state,'searching');
+  assert.equal((await a.poll(search.ticket)).body.state,'ended');
+  assert.equal((await a.join()).body.state,'found');
+  // Once both are gone, the match ends and a minute later nothing is left.
+  for (let i=0;i<2;i++) {
+    await db.pass(60002);
+    await sweep();
+  }
+  assert.deepEqual(await db.query('select * from match_tickets'),[]);
 });
 
 
 test('private live chat, role-checked video negotiation and session cleanup',async()=>{
-  const {a,b,c}=fixture();
+  const {a,b,c}=await fixture();
   const x=(await a.join()).body.ticket;
   const y=(await b.join()).body.ticket;
   const message={type:'chat',text:'  你好 👋  '};
@@ -158,11 +206,12 @@ test('private live chat, role-checked video negotiation and session cleanup',asy
   await b.leave(y);
   await a.send(x,message).expect(409);
   assert.equal((await a.poll(x)).body.events,undefined);
+  assert.equal((await a.poll(x)).body.state,'left');
 });
 
 
 test('practice keeps the selected lesson and excludes conflicting lessons',async()=>{
-  const {a,b,c}=fixture();
+  const {a,b,c}=await fixture();
   await a.join({...quick,lesson:'food'}).expect(200);
   assert.equal((await b.join({...quick,lesson:'directions'})).body.state,'searching');
   const found=(await c.join()).body;
@@ -171,40 +220,71 @@ test('practice keeps the selected lesson and excludes conflicting lessons',async
 });
 
 
-test('only shared connected intervals count, even with reconnect and local midnight',async t=>{
-  t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.parse('2026-12-20T15:59:55Z')});
-  const {a,b,c}=fixture();
-  const x=(await a.join()).body.ticket;
-  const y=(await b.join()).body.ticket;
-  await a.accept(x);
-  await b.accept(y);
-  const media=(sequence,connected=true,offset=480)=>({type:'media',connected,sequence,offset});
+async function joinVideo(a,x,b,y) {
+  // b accepted last, so b makes the offer.
+  await a.send(x,{type:'ready'}).expect(204);
+  await b.send(y,{type:'ready'}).expect(204);
+  await b.send(y,{type:'offer',sdp:'v=0'}).expect(204);
+  await a.send(x,{type:'answer',sdp:'v=0'}).expect(204);
+}
+const media=(sequence,connected=true,offset=480)=>({type:'media',connected,sequence,offset});
+const near=(actual,expected)=>assert.ok(actual>=expected && actual<expected+3000,`${actual} is about ${expected}`);
+
+// Both apps stay in touch while time goes by.
+async function talk(a,x,b,y,ms) {
+  await a.poll(x).expect(200);
+  await b.poll(y).expect(200);
+  await db.pass(ms);
+}
+
+test('only shared connected intervals count, even with reconnect',async()=>{
+  const {a,b,c}=await fixture();
+  const {first:{ticket:x},second:{ticket:y},sessionId}=await confirmedCall(a,b);
   await a.send(x,media(1)).expect(409);
-  await a.send(x,{type:'ready'});
-  await b.send(y,{type:'ready'});
-  await b.send(y,{type:'offer',sdp:'v=0'});
-  await a.send(x,{type:'answer',sdp:'v=0'});
+  await joinVideo(a,x,b,y);
   await a.send(x,media(1)).expect(204);
-  t.mock.timers.tick(1000);
+  await talk(a,x,b,y,10000); // only a is connected
   await b.send(y,media(1,true,0)).expect(204);
-  t.mock.timers.tick(6000);
+  await talk(a,x,b,y,30000);
   await a.send(x,media(2,false)).expect(204);
-  await a.send(x,media(1)).expect(204);
-  t.mock.timers.tick(3000);
+  await a.send(x,media(1)).expect(204); // arrives late, changes nothing
+  await talk(a,x,b,y,20000);
   await a.send(x,media(3)).expect(204);
-  t.mock.timers.tick(2000);
+  await talk(a,x,b,y,12000);
   await b.leave(y);
   await a.leave(x);
-  const first=(await a.progress()).body;
-  assert.deepEqual(first.days,{'2026-12-20':4000,'2026-12-21':4000});
-  assert.equal(first.history.length,1);
-  assert.equal(first.history[0].ms,8000);
-  assert.equal(first.history[0].partner,'b');
-  assert.deepEqual((await b.progress()).body.days,{'2026-12-20':8000});
+  for (const [member,partner] of [[a,'b'],[b,'a']]) {
+    const {history,days}=(await member.progress()).body;
+    assert.equal(history.length,1);
+    assert.equal(history[0].id,sessionId);
+    assert.equal(history[0].partner,partner);
+    near(history[0].ms,42000);
+    assert.equal(Object.values(days).reduce((sum,ms)=>sum+ms),history[0].ms);
+  }
   assert.equal((await c.progress()).body.days,undefined);
+  assert.deepEqual(await db.query('select * from practice_results'),[]);
 });
+
+test('a call both people drop out of ends when they were last heard of',async()=>{
+  const released=[];
+  const relay={...fakeRelay(),release:async p=>{released.push(...p);}};
+  const {a,b,sweep}=await fixture({relay});
+  const {first:{ticket:x},second:{ticket:y},sessionId}=await confirmedCall(a,b);
+  await joinVideo(a,x,b,y);
+  await a.send(x,media(1));
+  await b.send(y,media(1));
+  await talk(a,x,b,y,20000);
+  await talk(a,x,b,y,40000); // nobody polls for these 40 seconds
+  await Promise.all([sweep(),sweep()]);
+  assert.deepEqual(released,['pass-1-1','pass-1-2']);
+  near((await a.progress()).body.history[0].ms,20000);
+  near((await b.progress()).body.history[0].ms,20000);
+  const [session]=await db.query('select ended_at from practice_sessions where id=$1',[sessionId]);
+  assert.ok(session.ended_at);
+});
+
 test('confirmed chat without media does not earn speaking time',async()=>{
- const {a,b}=fixture();
+ const {a,b}=await fixture();
  const x=(await a.join()).body.ticket;
  const y=(await b.join()).body.ticket;
  await a.accept(x);
@@ -225,11 +305,13 @@ async function confirmedCall(a,b) {
 }
 
 test('reports name a real call, and only its two people can file them',async()=>{
-  const {a,b,c,store}=fixture();
+  const {a,b,c}=await fixture();
   const {first,second,sessionId}=await confirmedCall(a,b);
-  const session=store.safety.sessions.get(sessionId);
-  assert.deepEqual([...session.users].sort(),['a','b']);
-  assert.equal(session.exchange,'mutual');
+  const session=async()=>(await db.query('select * from practice_sessions where id=$1',[sessionId]))[0];
+  const {user_a,user_b,exchange_type,languages}=await session();
+  assert.deepEqual([user_a,user_b],[idOf('a'),idOf('b')]);
+  assert.equal(exchange_type,'mutual');
+  assert.deepEqual([...languages].sort(),['English','Malay']);
 
   await c.report({sessionId,reason:'spam'}).expect(404);
   await a.report({sessionId,reason:'rude'}).expect(422);
@@ -238,23 +320,22 @@ test('reports name a real call, and only its two people can file them',async()=>
 
   const filed=(await a.report({sessionId,reason:'harassment',details:'  Kept insulting me. '}).expect(201)).body;
   assert.equal(filed.blocked,false);
-  const [report]=store.safety.reports;
-  assert.equal(report.reporterId,'a');
-  assert.equal(report.reportedId,'b');
+  const [report]=db.reports;
+  assert.equal(report.reporterId,idOf('a'));
+  assert.equal(report.reportedId,idOf('b'));
   assert.equal(report.priority,'high');
   assert.equal(report.details,'Kept insulting me.');
   await a.report({sessionId,reason:'spam'}).expect(409);
   assert.equal((await b.report({sessionId,reason:'promotion'}).expect(201)).body.blocked,false);
-  assert.equal(store.safety.reports[1].priority,'medium');
+  assert.equal(db.reports[1].priority,'medium');
 
   await a.leave(first.ticket);
   await b.leave(second.ticket);
-  await new Promise(r=>setImmediate(r));
-  assert.ok(store.safety.sessions.get(sessionId).endedAt);
+  assert.ok((await session()).ended_at);
 });
 
 test('blocked people are never matched again, in either direction, until unblocked',async()=>{
-  const {a,b,c}=fixture();
+  const {a,b,c}=await fixture();
   const call=await confirmedCall(a,b);
   await c.block(call.sessionId).expect(404);
   const {blocked}=(await a.report({sessionId:call.sessionId,reason:'unwanted_messages',block:true}).expect(201)).body;
@@ -287,7 +368,7 @@ test('blocked people are never matched again, in either direction, until unblock
 });
 
 test('safety routes need a signed-in user',async()=>{
-  const {api}=fixture();
+  const {api}=await fixture();
   await api.get('/api/v1/safety/blocks').expect(401);
   await api.post('/api/v1/safety/reports').send({}).expect(401);
 });
@@ -302,19 +383,20 @@ function fakeRelay() {
     hold() { let go; hold=new Promise(r=>{go=r;}); return go; },
     async forCall(sessionId) {
       asked.push(sessionId);
-      await hold;
       const n=asked.length;
+      await hold;
       return {
         servers:[[{urls:'turn:first-'+n}],[{urls:'turn:second-'+n}]],
-        release: async()=>{ released.push(sessionId); },
+        passwords:[`pass-${n}-1`,`pass-${n}-2`],
       };
     },
+    async release(passwords) { released.push(...passwords); },
   };
 }
 
 test('Each person gets their own relay servers once a call starts, cancelled when it ends',async()=>{
   const relay=fakeRelay();
-  const {a,b}=fixture({relay});
+  const {a,b}=await fixture({relay});
 
   // A declined match never asks for relay passwords.
   const one=(await a.join().expect(200)).body;
@@ -329,13 +411,13 @@ test('Each person gets their own relay servers once a call starts, cancelled whe
   assert.deepEqual((await b.poll(second.ticket)).body.iceServers,[{urls:'turn:first-1'}]);
   assert.deepEqual((await a.poll(first.ticket)).body.iceServers,[{urls:'turn:second-1'}]);
   await a.leave(first.ticket).expect(204);
-  await new Promise(r=>setImmediate(r));
-  assert.deepEqual(relay.released,[sessionId]);
+  await b.leave(second.ticket).expect(204);
+  assert.deepEqual(relay.released,['pass-1-1','pass-1-2']);
 });
 
 test('If someone leaves while relay passwords are fetched, no call starts and they are cancelled',async()=>{
   const relay=fakeRelay();
-  const {a,b}=fixture({relay});
+  const {a,b}=await fixture({relay});
   const one=(await a.join().expect(200)).body;
   const two=(await b.join().expect(200)).body;
   await a.accept(one.ticket).expect(200);
@@ -344,7 +426,126 @@ test('If someone leaves while relay passwords are fetched, no call starts and th
   while (!relay.asked.length) await new Promise(r=>setTimeout(r,5));
   await a.leave(one.ticket).expect(204);
   go();
-  assert.equal((await accepting).state,'ended');
-  await new Promise(r=>setImmediate(r));
-  assert.deepEqual(relay.released,relay.asked);
+  assert.equal((await accepting).state,'left');
+  assert.deepEqual(relay.released,['pass-1-1','pass-1-2']);
+});
+
+test('people who search at the same moment each get exactly one partner',async()=>{
+  const {user,sent,store}=await fixture();
+  let pairings=0;
+  const {pairMatch}=store;
+  store.pairMatch=(...args)=>{ pairings++; return pairMatch(...args); };
+  const members=[];
+  for (let i=0;i<12;i++) for (const kind of ['a','b']) {
+    const name=kind+'-'+i;
+    await db.addMember(idOf(name),name);
+    members.push({name,me:user(name)});
+  }
+  await Promise.all(members.map(async m=>{ m.ticket=(await m.me.join().expect(200)).body.ticket; }));
+  const partnerOf={};
+  for (const m of members) {
+    const {state,partner}=(await m.me.poll(m.ticket)).body;
+    assert.equal(state,'found');
+    partnerOf[m.name]=partner.displayName;
+  }
+  for (const [name,partner] of Object.entries(partnerOf)) assert.equal(partnerOf[partner],name);
+  assert.equal((await db.query('select * from live_matches')).length,12);
+  assert.equal(sent.length,12);
+  // One attempt each, however many of the people they saw were taken meanwhile.
+  assert.ok(pairings<=members.length,`${pairings} attempts`);
+
+  // Everyone accepts at once: each pair gets one call, not two.
+  await Promise.all(members.map(m=>m.me.accept(m.ticket).expect(200)));
+  const calls=new Map();
+  for (const m of members) {
+    const {state,sessionId,host}=(await m.me.poll(m.ticket)).body;
+    assert.equal(state,'confirmed');
+    calls.set(sessionId,[...(calls.get(sessionId)??[]),host]);
+  }
+  assert.equal(calls.size,12);
+  for (const hosts of calls.values()) assert.deepEqual(hosts.sort(),[false,true]);
+});
+
+test('a search and a call go on when every API server is replaced',async()=>{
+  const {a,b,restart}=await fixture();
+  const x=(await a.join()).body.ticket;
+  restart();
+  const y=(await b.join()).body.ticket;
+  restart();
+  await a.accept(x).expect(200);
+  restart();
+  assert.equal((await b.accept(y)).body.state,'confirmed');
+  await joinVideo(a,x,b,y);
+  await a.send(x,{type:'chat',text:'before'}).expect(204);
+  restart();
+  await b.send(y,{type:'chat',text:'after'}).expect(204);
+  const events=(await a.poll(x,'',0)).body.events;
+  assert.deepEqual(events.map(e=>e.text ?? e.type),['ready','offer','before','after']);
+});
+
+test('what passes through the database is unreadable, and gone once received',async()=>{
+  const relay=fakeRelay();
+  const {a,b}=await fixture({relay});
+  const {first:{ticket:x},second:{ticket:y}}=await confirmedCall(a,b);
+  await a.send(x,{type:'chat',text:'meet me at the station'}).expect(204);
+  const everything=async()=>JSON.stringify([
+    await db.query('select * from live_matches'),
+    await db.query('select * from match_tickets'),
+    await db.query('select * from match_events'),
+  ]);
+  const kept=await everything();
+  for (const secret of ['station','chat','turn:','pass-1']) assert.ok(!kept.includes(secret),secret);
+
+  // Received: the next poll says so, and the message is deleted.
+  const {version,events}=(await b.poll(y,'',0)).body;
+  assert.equal(events[0].text,'meet me at the station');
+  await b.poll(y,'',version).expect(200);
+  const left=id=>db.query('select * from match_events where user_id=$1',[idOf(id)]);
+  assert.equal((await left('b')).length,0);
+  assert.equal((await left('a')).length,1);
+  // Never received: deleted when the call ends.
+  await b.leave(y).expect(204);
+  assert.equal((await left('a')).length,0);
+  assert.deepEqual(await db.query('select * from live_matches'),[]);
+});
+
+test('an app that asks again while waiting is answered, and the older request sent back',async()=>{
+  const {a,b}=await fixture();
+  const {ticket}=(await a.join()).body;
+  const older=a.poll(ticket,'searching').then(r=>r.body);
+  await new Promise(r=>setTimeout(r,50));
+  if (servers===2) await a.poll(ticket); // the next one reaches the same server again
+  const newer=a.poll(ticket,'searching').then(r=>r.body);
+  assert.equal((await older).state,'searching');
+  await b.join().expect(200);
+  if (servers===2) await b.blocks();
+  assert.equal((await newer).state,'found');
+});
+
+nodeTest('only the API can use the live tables and functions',async()=>{
+  const {a}=await fixture();
+  await a.join().expect(200);
+  const functions=await db.query(`select proname as name,
+      has_function_privilege('anon',oid,'execute') or has_function_privilege('authenticated',oid,'execute') as open,
+      has_function_privilege('service_role',oid,'execute') as api
+    from pg_proc where pronamespace='public'::regnamespace and proname ~ '^(match|library)_'`);
+  assert.equal(functions.length,21);
+  assert.deepEqual(functions.filter(f=>f.open || !f.api),[]);
+  assert.equal((await db.rpc('match_sweep',{},'anon')).error.code,'42501');
+  const tables=await db.query(`select relname, relrowsecurity, relpersistence,
+      has_table_privilege('anon',oid,'select') or has_table_privilege('authenticated',oid,'select') as open
+    from pg_class where relname in ('live_matches','match_tickets','match_events','library_locks','practice_results')
+    order by relname`);
+  assert.deepEqual(tables.map(t=>[t.relname,t.relrowsecurity,t.open]),
+    ['library_locks','live_matches','match_events','match_tickets','practice_results'].map(n=>[n,true,false]));
+  // Encrypted chat stays out of the change log and backups.
+  for (const t of tables) assert.equal(t.relpersistence,t.relname==='practice_results'?'p':'u');
+});
+
+nodeTest('running the migration again keeps searches and calls going',async()=>{
+  const {a,b}=await fixture();
+  const x=(await a.join()).body.ticket;
+  await db.script(readFileSync(new URL('../../supabase/migrations/0007_match_queue.sql',import.meta.url),'utf8'));
+  assert.equal((await b.join()).body.state,'found');
+  assert.equal((await a.poll(x)).body.state,'found');
 });
