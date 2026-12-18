@@ -1,5 +1,6 @@
 import { progressStore } from './store/progress.js';
 import { learnRoutes } from './routes/learn.js';
+import { createMatching } from './matching.js';
 import { matchRoutes } from './routes/match.js';
 import cors from 'cors';
 import express from 'express';
@@ -14,13 +15,19 @@ import { safetyRoutes } from './routes/safety.js';
 import { userRoutes } from './routes/users.js';
 import { silentNotifier } from './notifications.js';
 import { createRelay } from './relay.js';
+import { createSealer } from './sealer.js';
 
 /**
  * Builds the Express app. `store` talks to the database, `verifyToken`
  * checks access tokens, `notify` sends push notifications and `relay` hands
- * out call relay passwords; tests pass in fakes for all of them.
+ * out call relay passwords; tests pass in fakes for all of them. `sealer`
+ * encrypts live matches: API servers that share a database need the same one.
+ * `app.locals.matching.sweep()` should run now and then.
  */
-export function createApp({ store, verifyToken, notify = silentNotifier, relay = createRelay(), corsOrigins = [] }) {
+export function createApp({
+  store, verifyToken, notify = silentNotifier, relay = createRelay(), sealer = createSealer(),
+  watch, corsOrigins = [],
+}) {
   const app = express();
   app.set('trust proxy', 1); // Render and Azure put a proxy in front of the app.
   app.use(helmet());
@@ -33,6 +40,8 @@ export function createApp({ store, verifyToken, notify = silentNotifier, relay =
 
   const api = express.Router();
   const progress = progressStore(store);
+  const matching = createMatching({ store, progress, notify, relay, sealer, watch });
+  app.locals.matching = matching;
   // ?deep=1 also touches the database, which keeps a free Supabase project active.
   api.get('/health', async (req, res) => {
     if (req.query.deep !== undefined) await store.ping();
@@ -40,7 +49,7 @@ export function createApp({ store, verifyToken, notify = silentNotifier, relay =
   });
   api.use('/reference', referenceRoutes(store));
   api.use('/learn', requireAuth(verifyToken), learnRoutes(store,progress));
-  api.use('/match', requireAuth(verifyToken), matchRoutes(store,progress,notify,relay));
+  api.use('/match', requireAuth(verifyToken), matchRoutes(store,matching));
   api.use('/safety', requireAuth(verifyToken), safetyRoutes(store));
   api.use('/users', requireAuth(verifyToken), userRoutes(store));
   api.use('/admin', requireAuth(verifyToken), adminRoutes(store, notify));

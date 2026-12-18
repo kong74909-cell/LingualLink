@@ -26,10 +26,16 @@ class MatchRepository {
 class MatchController extends Cubit<Json> {
   MatchController(this.repo) : super({'state': 'searching'});
   final MatchRepository repo;
+
+  /// How long to keep trying when the API can't be reached. It gives up on
+  /// an app it hasn't heard from after 35 seconds.
+  static const patience = Duration(seconds: 20);
+
   String? _ticket;
   int _revision = 0;
   Timer? _poll;
   Timer? _clock;
+  Timer? _giveUp;
   bool _stopped = false;
   // A peer can join video before the first frame of the call page.
   final _inbox = StreamController<Json>();
@@ -58,6 +64,8 @@ class MatchController extends Cubit<Json> {
 
   void _update(Json result) {
     if (_stopped) return;
+    _giveUp?.cancel();
+    _giveUp = null;
     _clock?.cancel();
     final ms = result['remainingMs'] as int?;
     if (ms != null) {
@@ -89,17 +97,27 @@ class MatchController extends Cubit<Json> {
     }
   }
 
-  Future<void> _listen() async {
+  Future<void> _listen() => _ask(
+    () => repo.poll(
+      _ticket!,
+      state['state'] as String,
+      state['version'] as int? ?? 0,
+    ),
+  );
+
+  /// Asks the API, and again every second while it can't be reached: it may
+  /// be restarting, or the phone may be changing networks. The match itself
+  /// is safe meanwhile, and asking twice has the same effect as once.
+  Future<void> _ask(Future<Json> Function() request) async {
     final revision = _revision;
     try {
-      final next = await repo.poll(
-        _ticket!,
-        state['state'] as String,
-        state['version'] as int? ?? 0,
-      );
+      final next = await request();
       if (revision == _revision) _update(next);
     } on ApiException catch (e) {
-      if (revision == _revision) _fail(e);
+      if (_stopped || revision != _revision) return;
+      if (!e.isConnectionProblem) return _fail(e);
+      _giveUp ??= Timer(patience, () => _fail(e));
+      _poll = Timer(const Duration(seconds: 1), () => _ask(request));
     }
   }
 
@@ -108,11 +126,7 @@ class MatchController extends Cubit<Json> {
     _revision++;
     _poll?.cancel();
     emit({...state, 'state': 'accepting'});
-    try {
-      _update(await repo.accept(_ticket!));
-    } on ApiException catch (e) {
-      _fail(e);
-    }
+    await _ask(() => repo.accept(_ticket!));
   }
 
   void _fail(ApiException e) {
@@ -137,6 +151,7 @@ class MatchController extends Cubit<Json> {
   Future<void> stop() {
     _stopped = true;
     _clock?.cancel();
+    _giveUp?.cancel();
     _poll?.cancel();
     return _leave();
   }

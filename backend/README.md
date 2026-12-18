@@ -8,7 +8,7 @@ its access token to this API as `Authorization: Bearer <token>`.
 
 1. In Supabase, open **SQL Editor** and run `../supabase/migrations/0001_accounts.sql`,
    then `../supabase/seed.sql`, then the other files in `../supabase/migrations`
-   in number order (0002 to 0006).
+   in number order (0002 to 0007).
 2. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`.
 3. Install and run (Node 20 or later):
@@ -70,13 +70,42 @@ address, sending a test picture and a message. At the end it cancels the
 passwords, as hanging up does, and checks Cloudflare confirmed it. It takes
 about a minute.
 
+## Several API servers
+
+The API keeps no match state of its own, so you can run as many copies as you
+need behind a load balancer, without sticky sessions, and restart them one by
+one. They only need the same `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+`supabase/migrations/0007_match_queue.sql` holds the rules:
+
+- **Pairing** happens inside one database function under one lock, so two
+  servers can never give the same person two partners, and two people who
+  search at the same moment cannot miss each other.
+- **Waiting requests** (`src/watch.js`) are woken at once by changes made on
+  the same server. Each server also asks the database twice a second whether
+  anything changed elsewhere, in one query for everyone waiting on it, and
+  only while someone is.
+- **Chat, call signals and relay passwords** are encrypted with a key derived
+  from the Supabase secret key (`src/sealer.js`). After replacing that key,
+  restart every server; calls in progress at that moment will not go on.
+- **Finished calls** wait in `practice_results` until a server has added them
+  to both people's Progress. A server that stops halfway loses nothing:
+  another one adds the call within about a minute.
+- **Learn and Progress files** are changed by one server at a time, through a
+  lock that runs out after 20 seconds if its server stops.
+- **Cleaning up**: every server looks for abandoned matches every 30 seconds
+  (`match_sweep`).
+
 ## Test
 
 ```
 npm test
 ```
 
-Tests use an in-memory store and fake tokens, so they need no Supabase project.
+Tests need no Supabase project. Matching, calls and Progress run against real
+PostgreSQL inside the test process ([PGlite](https://pglite.dev), a
+development-only package) with every file in `supabase/migrations`, once with
+one API server and once with two that share the database. The other tests use
+an in-memory store. All use fake tokens.
 
 ## Endpoints
 

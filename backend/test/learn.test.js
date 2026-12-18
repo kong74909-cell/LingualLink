@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import {createApp} from '../src/app.js';
 import {libraryStore} from '../src/store/library.js';
+import {unsharedLibrary} from './database.js';
 
 function fixture(){
   const saved=new Map();
   const store={
+    ...unsharedLibrary,
     async getAccountStatus(id){return id==='blocked'?'suspended':'active';},
     async readLibrary(id){return structuredClone(saved.get(id)??{done:[],words:[],notes:{}});},
     async writeLibrary(id,book){saved.set(id,book);},

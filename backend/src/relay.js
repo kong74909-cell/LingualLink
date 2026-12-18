@@ -102,19 +102,25 @@ export function createRelay({
     /**
      * Servers for each of the two people in a call. Never fails: without a
      * relay, people still get STUN and connect directly where they can.
-     * `release` cancels the relay passwords when the call ends.
+     * Pass `passwords` to `release` when the call ends; another API server
+     * may do that.
      */
     async forCall(sessionId) {
       const issued = cloudflare ? await Promise.all([issue(), issue()]) : [null, null];
       const own = coturn ? [coturnServer(sessionId)] : [];
-      const usernames = issued.filter(Boolean).map((i) => i.username);
       return {
         servers: issued.map((i) => [...(i?.servers ?? [{ urls: stunUrl }]), ...own]),
-        // Resolves to one true/false per password once Cloudflare has
-        // answered; never rejects. Cloudflare stops billing a cancelled
-        // password at once, though it may accept it for a few more minutes.
-        release: () => Promise.all(usernames.splice(0).map(revoke)),
+        // Named by their usernames: the secret part is not needed to cancel.
+        passwords: issued.filter(Boolean).map((i) => i.username),
       };
     },
+
+    /**
+     * Cancels relay passwords. Resolves to one true/false per password once
+     * Cloudflare has answered; never rejects. Cloudflare stops billing a
+     * cancelled password at once, though it may accept it for a few more
+     * minutes.
+     */
+    release: (passwords) => Promise.all(cloudflare ? passwords.map(revoke) : []),
   };
 }

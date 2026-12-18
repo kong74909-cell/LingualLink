@@ -43,7 +43,8 @@ function fakeCloudflare(answer = (n) => ({ status: 201, body: cloudflareReply(n)
 test('Each person gets their own relay password, and the key only goes to Cloudflare', async () => {
   const { relay, calls } = fakeCloudflare();
   assert.equal(relay.kind, 'cloudflare');
-  const { servers, release } = await relay.forCall('session-1');
+  const { servers, passwords } = await relay.forCall('session-1');
+  assert.deepEqual([...passwords].sort(), ['user-1', 'user-2']);
 
   assert.equal(calls.length, 2);
   for (const call of calls) {
@@ -60,9 +61,8 @@ test('Each person gets their own relay password, and the key only goes to Cloudf
   assert.deepEqual(servers[0][0].urls, ['stun:stun.cloudflare.com:3478']);
   assert.ok(!JSON.stringify(servers).includes(TOKEN) && !JSON.stringify(servers).includes(KEY));
 
-  // Hanging up cancels both passwords, once.
-  assert.deepEqual(await release(), [true, true]);
-  assert.deepEqual(await release(), []);
+  // Hanging up cancels both passwords.
+  assert.deepEqual(await relay.release(passwords), [true, true]);
   const revoked = calls.slice(2);
   assert.deepEqual(revoked.map((c) => c.url).sort(), [`${BASE}/user-1/revoke`, `${BASE}/user-2/revoke`]);
   assert.ok(revoked.every((c) => c.method === 'POST' && c.headers.authorization === `Bearer ${TOKEN}`));
@@ -79,9 +79,9 @@ test('When Cloudflare fails, the call still gets STUN, and the log never shows t
   ];
   for (const [answer, reason] of failures) {
     const { relay, logs } = fakeCloudflare(() => answer);
-    const { servers, release } = await relay.forCall('session-2');
+    const { servers, passwords } = await relay.forCall('session-2');
     assert.deepEqual(servers, [[{ urls: DEFAULT_STUN }], [{ urls: DEFAULT_STUN }]]);
-    await release();
+    assert.deepEqual(passwords, []);
     assert.equal(logs.length, 2);
     assert.match(logs[0], new RegExp(`Relay password not issued \\(${reason}`));
     assert.ok(logs.every((m) => !m.includes(TOKEN)));
@@ -97,9 +97,9 @@ test('When Cloudflare fails, the call still gets STUN, and the log never shows t
 test('Without a relay calls get STUN; coturn passwords follow its REST scheme', async () => {
   const plain = createRelay();
   assert.equal(plain.kind, 'none');
-  const { servers, release } = await plain.forCall('s');
+  const { servers, passwords } = await plain.forCall('s');
   assert.deepEqual(servers, [[{ urls: DEFAULT_STUN }], [{ urls: DEFAULT_STUN }]]);
-  await release();
+  assert.deepEqual(await plain.release(passwords), []);
 
   const secret = 'coturn-shared-secret';
   const coturn = createRelay({
