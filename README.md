@@ -139,7 +139,9 @@ real Supabase backend:
     time it is published.
 
   While the app is open they appear as a short message inside it instead,
-  with a button to the Match or Learn tab where that helps. Android 13 and
+  with a button to the Learn tab for new missions and decks. Partner found
+  shows no message then, because the search page shows the partner and a
+  message would cover the buttons of the call. Android 13 and
   later asks for permission first, *Account settings* has a switch to turn
   them off, and logging out stops them on that phone. Notifications never
   include partner names or chat text, because they can show on a locked

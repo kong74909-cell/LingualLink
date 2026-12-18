@@ -81,21 +81,19 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _onReceived(PushMessage message) {
-    SnackBarAction open(String label, int tab) =>
-        SnackBarAction(label: label, onPressed: () => _select(tab));
-    final action = switch (message.type) {
-      // On the Match tab the search itself shows the partner.
-      PushType.matchFound when _index != AppTab.match => open(
-        'Open',
-        AppTab.match,
+    // A partner found needs no banner while the app is open: the search page
+    // shows them, and a banner would cover the buttons of the call.
+    if (message.type != PushType.mission) return;
+    _learn?.sync();
+    ScaffoldMessenger.of(context).showSnackBar(
+      pushSnackBar(
+        message,
+        action: SnackBarAction(
+          label: 'View',
+          onPressed: () => _select(AppTab.learn),
+        ),
       ),
-      PushType.mission => open('View', AppTab.learn),
-      _ => null,
-    };
-    if (action == null) return;
-    if (message.type == PushType.mission) _learn?.sync();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(pushSnackBar(message, action: action));
+    );
   }
 
   @override

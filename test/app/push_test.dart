@@ -207,27 +207,35 @@ void main() {
       expect(api.phones, ['token-1']);
     });
 
-    testWidgets('a partner found on another tab is offered as a toast', (
+    testWidgets('a partner found never covers the search or the call', (
       t,
     ) async {
       final (channel, _, _) = await pumpApp(t);
-      const found = PushMessage(
-        PushType.matchFound,
-        title: 'Partner found',
-        body: 'Someone is ready to practise Malay with you.',
+      channel.incoming.add(
+        const PushMessage(
+          PushType.matchFound,
+          title: 'Partner found',
+          body: 'Someone is ready to practise Malay with you.',
+        ),
       );
-      channel.incoming.add(found);
-      await settle(t);
-      expect(find.text('Partner found'), findsOneWidget);
-
-      await tapAndSettle(t, find.text('Open'));
-      expect(find.text('Find a partner'), findsOneWidget);
-
-      // On the Match tab the search shows the partner itself.
-      await t.pump(const Duration(seconds: 7));
-      channel.incoming.add(found);
       await settle(t);
       expect(find.text('Partner found'), findsNothing);
+    });
+
+    testWidgets('a new mission is offered for a few seconds', (t) async {
+      final (channel, _, _) = await pumpApp(t);
+      const mission = PushMessage(PushType.mission, title: 'New mission');
+      channel.incoming.add(mission);
+      await settle(t);
+      expect(find.text('New mission'), findsOneWidget);
+      await t.pump(const Duration(seconds: 7));
+      await settle(t);
+      expect(find.text('New mission'), findsNothing);
+
+      channel.incoming.add(mission);
+      await settle(t);
+      await tapAndSettle(t, find.text('View'));
+      expect(find.text('My vocabulary'), findsOneWidget, reason: 'Learn tab');
     });
 
     testWidgets('account notifications reload the account; reports are shown', (

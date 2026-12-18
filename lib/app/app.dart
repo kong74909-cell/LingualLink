@@ -129,6 +129,8 @@ SnackBar pushSnackBar(PushMessage message, {SnackBarAction? action}) =>
       // Clear of the raised button of the selected tab.
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       duration: const Duration(seconds: 6),
+      // With a button it would otherwise stay until someone closes it.
+      persist: false,
       action: action,
       content: Column(
         mainAxisSize: MainAxisSize.min,
