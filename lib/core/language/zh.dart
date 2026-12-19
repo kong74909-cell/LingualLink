@@ -545,6 +545,10 @@ const zh = {
       '管理员因为这个账号违反社区守则而将它停用。停用结束前，你不能配对或聊天。',
 
   // Language profile and photo
+  '{language} has no practice in Learn. Once you remove it, you cannot choose it again.':
+      '“学习”里没有{language}的练习。取消后就不能再选它。',
+  'You speak every language that has practice in Learn. To learn one of them, remove it from the languages you speak.':
+      '“学习”里有练习的语言你都会说了。想学其中一种，请先把它从你会说的语言里移除。',
   'About you': '关于你',
   'Partners see your nickname instead of your name.': '伙伴看到的是你的昵称，不是姓名。',
   'Languages you speak': '你会说的语言',
@@ -641,6 +645,7 @@ const zh = {
   'This is not a real date.': '这个日期不存在。',
   'Add at least one language you speak.': '请至少加入一种你会说的语言。',
   'Add up to 5 languages you speak.': '最多加入 5 种你会说的语言。',
+  'Choose a language that has practice in Learn.': '请选择在“学习”里有练习的语言。',
   'Choose a language to learn.': '请选择要学的语言。',
   'Choose up to 3 languages to learn.': '最多选择 3 种要学的语言。',
   'Choose at least one goal.': '请至少选择一个目标。',

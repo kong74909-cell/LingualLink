@@ -561,6 +561,8 @@ const ms = {
   'A moderator suspended this account for breaking the community guidelines. You cannot match or chat until the suspension ends.': 'Moderator menggantung akaun ini kerana melanggar garis panduan komuniti. Anda tidak boleh dipadankan atau bersembang sehingga penggantungan tamat.',
 
   // Language profile and photo
+  '{language} has no practice in Learn. Once you remove it, you cannot choose it again.': '{language} tiada latihan dalam Belajar. Selepas dibuang, anda tidak boleh memilihnya semula.',
+  'You speak every language that has practice in Learn. To learn one of them, remove it from the languages you speak.': 'Anda bertutur dalam semua bahasa yang mempunyai latihan dalam Belajar. Untuk belajar salah satunya, buang bahasa itu daripada bahasa yang anda tuturkan.',
   'About you': 'Tentang anda',
   'Partners see your nickname instead of your name.':
       'Rakan melihat nama panggilan anda, bukan nama anda.',
@@ -673,6 +675,8 @@ const ms = {
       'Tambah sekurang-kurangnya satu bahasa yang anda tuturkan.',
   'Add up to 5 languages you speak.':
       'Tambah sehingga 5 bahasa yang anda tuturkan.',
+  'Choose a language that has practice in Learn.':
+      'Pilih bahasa yang mempunyai latihan dalam Belajar.',
   'Choose a language to learn.': 'Pilih bahasa untuk dipelajari.',
   'Choose up to 3 languages to learn.':
       'Pilih sehingga 3 bahasa untuk dipelajari.',

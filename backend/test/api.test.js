@@ -20,7 +20,7 @@ describe('public endpoints', () => {
     const { app } = testApp();
     const res = await request(app).get('/api/v1/reference');
     assert.equal(res.status, 200);
-    assert.equal(res.body.languages.length, 3);
+    assert.deepEqual(res.body.languages.map((l) => l.code), ['en', 'ms', 'ja', 'ko']);
     assert.match(res.headers['cache-control'], /max-age=300/);
   });
 
@@ -80,6 +80,8 @@ describe('PUT /users/me/onboarding', () => {
     ['an impossible date', { dateOfBirth: '2001-02-30' }, 'dateOfBirth'],
     ['no spoken language', { speaks: [] }, 'speaks'],
     ['a language both spoken and learned', { learning: [{ languageId: 1, level: 'beginner' }] }, 'learning'],
+    ['a language to learn without practice lessons', { learning: [{ languageId: 6, level: 'beginner' }] }, 'learning'],
+    ['an unknown language to learn', { learning: [{ languageId: 99, level: 'beginner' }] }, 'learning'],
     ['a learning level used for a spoken language', { speaks: [{ languageId: 1, level: 'beginner' }] }, 'speaks.0.level'],
     ['fewer than 3 interests', { interestIds: [1, 2] }, 'interestIds'],
     ['an unknown exchange type', { exchangeType: 'random' }, 'exchangeType'],
@@ -101,6 +103,30 @@ describe('PUT /users/me/onboarding', () => {
       assert.equal(store.saved.onboarding, null);
     });
   }
+
+  it('lets a member keep a language chosen before it needed practice lessons', async () => {
+    const { app, store } = testApp();
+    const korean = { languageId: 6, level: 'beginner' };
+    const japanese = { languageId: 5, level: 'beginner' };
+    const save = (learning) =>
+      request(app).put('/api/v1/users/me/onboarding').set(auth).send(validOnboarding({ learning }));
+    store.saved.onboarding = validOnboarding({ learning: [korean] });
+    await save([{ ...korean, level: 'advanced' }, japanese]).expect(200);
+    await save([japanese]).expect(200);
+    // Once it has been removed it cannot come back.
+    await save([japanese, korean]).expect(422);
+    assert.deepEqual(store.saved.onboarding.learning, [japanese]);
+  });
+
+  it('lets members speak languages without practice lessons', async () => {
+    const { app } = testApp();
+    const speaks = [{ languageId: 6, level: 'native' }];
+    await request(app)
+      .put('/api/v1/users/me/onboarding')
+      .set(auth)
+      .send(validOnboarding({ speaks }))
+      .expect(200);
+  });
 
   it('blocks suspended accounts', async () => {
     const { app } = testApp({ store: fakeStore({ status: 'suspended' }) });

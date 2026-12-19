@@ -6,6 +6,7 @@ import 'package:lingual_link/core/language/language.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/core/widgets/brand.dart';
 import 'package:lingual_link/features/auth/data/auth_repository.dart';
+import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
 import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -95,13 +96,17 @@ void main() {
 
     // Step 3: languages spoken.
     expect(find.text('Languages you speak'), findsOneWidget);
+    expect(find.byKey(const ValueKey('language-ko')), findsOneWidget);
     await tapAndSettle(t, find.byKey(const ValueKey('language-en')));
     expect(find.text('Native'), findsOneWidget);
     await tapAndSettle(t, find.text('Continue'));
 
-    // Step 4: languages to learn; English is no longer offered.
+    // Step 4: languages to learn; English is no longer offered, and Korean
+    // has no practice in Learn.
     expect(find.text('Languages you want to learn'), findsOneWidget);
     expect(find.byKey(const ValueKey('language-en')), findsNothing);
+    expect(find.byKey(const ValueKey('language-ko')), findsNothing);
+    expect(find.byKey(const ValueKey('language-ms')), findsOneWidget);
     await tapAndSettle(t, find.byKey(const ValueKey('language-ja')));
     await tapAndSettle(t, find.text('Intermediate'));
     await tapAndSettle(t, find.text('Continue'));
@@ -302,6 +307,61 @@ void main() {
     await tapAndSettle(t, find.text('Save password'));
     expect(auth.updatedPassword, 'Lingua123');
   });
+  group('languages to learn', () {
+    Future<FakeProfileRepository> openLanguages(
+      WidgetTester t, {
+      required List<int> speaks,
+      required List<int> learning,
+    }) async {
+      final profiles = FakeProfileRepository(profile: completedProfile());
+      await profiles.saveOnboarding(
+        OnboardingDraft.fromProfile(profiles.profile!).copyWith(
+          speaks: {for (final id in speaks) id: 'native'},
+          learning: {for (final id in learning) id: 'beginner'},
+        ),
+      );
+      await pumpApp(
+        t,
+        auth: FakeAuthRepository(signedInAs: 'user-1'),
+        profiles: profiles,
+      );
+      await tapAndSettle(t, find.byKey(const ValueKey('tab-Profile')));
+      await tapAndSettle(t, find.text('Language preferences'));
+      return profiles;
+    }
+
+    // The same languages are listed twice: to speak, then to learn.
+    Finder chips(String code) => find.byKey(ValueKey('language-$code'));
+
+    testWidgets('one without practice stays until it is removed', (t) async {
+      final profiles = await openLanguages(t, speaks: [1], learning: [6, 5]);
+      expect(chips('ko'), findsNWidgets(2));
+      expect(chips('en'), findsOneWidget);
+      final note = find.textContaining('Korean has no practice in Learn.');
+      expect(note, findsOneWidget);
+
+      await tapAndSettle(t, chips('ko').last);
+      expect(chips('ko'), findsOneWidget);
+      expect(note, findsNothing);
+      await tapAndSettle(t, find.text('Save changes'));
+      expect(profiles.savedJson!['learning'], [
+        {'languageId': 5, 'level': 'beginner'},
+      ]);
+    });
+
+    testWidgets('someone who speaks them all is told what to do', (t) async {
+      await openLanguages(t, speaks: [1, 2], learning: [5]);
+      final note = find.textContaining('You speak every language that has');
+      expect(note, findsNothing);
+      await tapAndSettle(t, chips('ja'));
+      expect(note, findsOneWidget);
+      // Not speaking one of them offers it again.
+      await tapAndSettle(t, chips('ms'));
+      expect(note, findsNothing);
+      expect(chips('ms'), findsNWidgets(2));
+    });
+  });
+
   testWidgets('Profile opens language preferences and account settings', (
     t,
   ) async {

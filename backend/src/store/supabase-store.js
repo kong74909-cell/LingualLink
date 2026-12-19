@@ -157,6 +157,13 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       };
     },
 
+    /** The ids of the languages with these codes. */
+    async listLanguageIds(codes) {
+      const { data, error } = await supabase.from('languages').select('id').in('code', codes);
+      if (error) fail(error);
+      return data.map((row) => row.id);
+    },
+
     async getAccountStatus(userId) {
       const { data, error } = await supabase
         .from('profiles')

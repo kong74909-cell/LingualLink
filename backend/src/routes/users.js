@@ -3,6 +3,7 @@ import multer from 'multer';
 
 import { z } from 'zod';
 
+import { COURSE_LANGUAGES } from '../course.js';
 import { HttpError } from '../errors.js';
 import { onboardingSchema, parseBody } from '../validation.js';
 
@@ -62,12 +63,26 @@ export function userRoutes(store) {
     return next();
   }
 
+  // Only languages with practice lessons can be chosen to learn. Members who
+  // chose another one earlier may keep it.
+  async function requirePractice(user, learning) {
+    const ids = learning.map((l) => l.languageId);
+    const practised = await store.listLanguageIds(COURSE_LANGUAGES);
+    const others = ids.filter((id) => !practised.includes(id));
+    if (!others.length) return;
+    const { learning: before = [] } = await store.getProfile(user.id, user.email);
+    if (others.every((id) => before.some((l) => l.languageId === id))) return;
+    const message = 'Choose a language that has practice in Learn.';
+    throw new HttpError(422, 'invalid_input', message, [{ field: 'learning', message }]);
+  }
+
   router.get('/me', async (req, res) => {
     res.json(await store.getProfile(req.user.id, req.user.email));
   });
 
   router.put('/me/onboarding', requireActive, async (req, res) => {
     const input = parseBody(onboardingSchema, req.body);
+    await requirePractice(req.user, input.learning);
     await store.saveOnboarding(req.user.id, input);
     res.json(await store.getProfile(req.user.id, req.user.email));
   });

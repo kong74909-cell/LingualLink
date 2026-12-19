@@ -40,8 +40,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   final messages = <Json>[];
   final scroll = ScrollController();
   late final Timer ticker;
-  bool chat = true, sending = false;
-  int unread = 0;
+  bool sending = false;
   String? sendError;
 
   @override
@@ -68,7 +67,6 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
       setState(() {
         messages.add(event);
         if (messages.length > 200) messages.removeAt(0);
-        if (!chat && event['mine'] != true) unread++;
       });
       if (scroll.hasClients) scroll.jumpTo(0);
     } else {
@@ -150,14 +148,6 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     );
   }
 
-  void toggleChat() {
-    FocusScope.of(context).unfocus();
-    setState(() {
-      chat = !chat;
-      unread = 0;
-    });
-  }
-
   @override
   Widget build(BuildContext context) => PopScope(
     // Back ends the call and shows the summary, like End call.
@@ -172,32 +162,37 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
           listenable: video,
           builder: (context, _) => LayoutBuilder(
             builder: (context, size) {
-              final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-              if (size.maxHeight < 280 && chat) {
+              // The Scaffold consumes the bottom inset in its body. Read it
+              // from the page context, before that inset is removed.
+              final keyboard = MediaQuery.viewInsetsOf(this.context).bottom > 0;
+              if (keyboard && size.maxHeight < 165) {
                 return SingleChildScrollView(
-                  child: SizedBox(height: 280, child: _chat()),
+                  padding: const EdgeInsets.all(8),
+                  child: SizedBox(height: 200, child: _chat()),
                 );
               }
-              final sheetHeight = keyboard
-                  ? size.maxHeight * .77
-                  : (size.maxHeight * .38).clamp(155.0, 330.0);
+              // Leave room for the message history and composer on a small
+              // screen when the keyboard is open.
+              final chatOnly = keyboard && size.maxHeight < 310;
               return Column(
                 children: [
-                  Expanded(child: _stage()),
-                  Container(
-                    decoration: const BoxDecoration(
-                      color: Palette.darkCard,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(24),
+                  if (!chatOnly) _callHeader(),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (!chatOnly) ...[
+                            Expanded(flex: 4, child: _stage()),
+                            const SizedBox(height: 8),
+                          ],
+                          Expanded(flex: 6, child: _chat()),
+                        ],
                       ),
                     ),
-                    child: Column(
-                      children: [
-                        if (chat) SizedBox(height: sheetHeight, child: _chat()),
-                        if (!keyboard || !chat) _controls(),
-                      ],
-                    ),
                   ),
+                  if (!keyboard) _controls(),
                 ],
               );
             },
@@ -207,172 +202,230 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     ),
   );
 
-  Widget _stage() {
+  Widget _callHeader() {
     final elapsed = video.elapsed.elapsed;
     final time =
         '${elapsed.inMinutes}:${(elapsed.inSeconds % 60).toString().padLeft(2, '0')}';
     final languages = info['languages'] as List;
-    final language = languages[(elapsed.inMinutes ~/ 5) % languages.length];
-    const fit = RTCVideoViewObjectFit.RTCVideoViewObjectFitCover;
-    Widget badge(String text, bool bright) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      decoration: BoxDecoration(
-        color: bright ? Palette.lime : Palette.ink,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Text(
-        text,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: bright ? Palette.ink : Colors.white,
-        ),
-      ),
-    );
-    return LayoutBuilder(
-      builder: (context, size) {
-        final compact =
-            size.maxHeight < 190 &&
-            (video.joined || MediaQuery.viewInsetsOf(context).bottom > 0);
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xff7846a9), Color(0xff342951)],
+    final language = languages.isEmpty
+        ? null
+        : languages[(elapsed.inMinutes ~/ 5) % languages.length];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+      child: Row(
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: video.connected ? Palette.lime : Palette.darkMuted,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(time, style: const TextStyle(color: Colors.white)),
+          const SizedBox(width: 10),
+          if (language != null)
+            Expanded(
+              child: Text(
+                tr('Now: {language}', {'language': tr(language as String)}),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Palette.lime,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
                 ),
               ),
-            ),
-            if (video.connected && video.remote.srcObject != null)
-              RTCVideoView(video.remote, objectFit: fit)
-            else if (!compact)
-              Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: video.joined ? 94 : 24,
+            )
+          else
+            const Spacer(),
+          TextButton(
+            onPressed: mission,
+            style: TextButton.styleFrom(foregroundColor: Palette.lime),
+            child: Text(tr('View mission')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The partner and local preview always occupy separate, equally sized
+  /// video panels. The local camera never covers the partner's video.
+  Widget _stage() {
+    const fit = RTCVideoViewObjectFit.RTCVideoViewObjectFitContain;
+    final remoteReady =
+        video.peerCamera && video.connected && video.remote.srcObject != null;
+    final localReady = video.joined && video.camera;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: _videoPanel(
+            key: const ValueKey('partnerVideo'),
+            label: name,
+            muted: !video.peerMic,
+            cameraOff: !video.peerCamera,
+            child: remoteReady
+                ? RTCVideoView(video.remote, objectFit: fit)
+                : _videoPlaceholder(
+                    icon: video.peerCamera
+                        ? Icons.person_outline_rounded
+                        : Icons.videocam_off_outlined,
+                    status: video.peerCamera ? video.status : tr('Cam off'),
+                    avatar: video.peerCamera,
                   ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        UserAvatar(
-                          name: name,
-                          url: partner['avatarUrl'] as String?,
-                          size: size.maxHeight < 220 ? 30 : 70,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          video.status,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (!video.joined) ...[
-                          const SizedBox(height: 10),
-                          FilledButton(
-                            onPressed: video.joining
-                                ? null
-                                : () async {
-                                    FocusScope.of(context).unfocus();
-                                    await video.join();
-                                    if (mounted && video.joined) {
-                                      setState(() => chat = false);
-                                    }
-                                  },
-                            child: Text(tr('Join video')),
-                          ),
-                        ],
-                      ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _videoPanel(
+            key: const ValueKey('localVideo'),
+            label: tr('You'),
+            muted: video.joined && !video.mic,
+            cameraOff: video.joined && !video.camera,
+            child: localReady
+                ? RTCVideoView(video.local, mirror: video.front, objectFit: fit)
+                : _videoPlaceholder(
+                    icon: Icons.videocam_off_outlined,
+                    status: video.joined ? tr('Cam off') : null,
+                    join: !video.joined,
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _videoPanel({
+    required Key key,
+    required String label,
+    required bool muted,
+    required bool cameraOff,
+    required Widget child,
+  }) => ClipRRect(
+    key: key,
+    borderRadius: BorderRadius.circular(14),
+    child: ColoredBox(
+      color: Palette.darkSurface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: Palette.darkCard,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Palette.darkText,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-              ),
-            Positioned(
-              top: 12,
-              left: 16,
-              right: 16,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(child: badge('$name · $time', false)),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: badge(
-                      tr('Now: {language}', {
-                        'language': tr(language as String),
-                      }),
-                      true,
+                if (muted) _mediaBadge(Icons.mic_off_rounded, tr('Muted')),
+                if (cameraOff)
+                  _mediaBadge(Icons.videocam_off_outlined, tr('Cam off')),
+              ],
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    ),
+  );
+
+  Widget _mediaBadge(IconData icon, String label) => Padding(
+    padding: const EdgeInsets.only(left: 5),
+    child: Tooltip(
+      message: label,
+      child: Icon(icon, color: Palette.darkError, size: 16),
+    ),
+  );
+
+  Widget _videoPlaceholder({
+    required IconData icon,
+    String? status,
+    bool avatar = false,
+    bool join = false,
+  }) => DecoratedBox(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xff28213c), Color(0xff17171f)],
+      ),
+    ),
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 120;
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (avatar && !compact)
+                  UserAvatar(
+                    name: name,
+                    url: partner['avatarUrl'] as String?,
+                    size: 42,
+                  )
+                else if (!compact || (!join && status == null))
+                  Icon(icon, color: Palette.darkMuted, size: 32),
+                if (status != null) ...[
+                  if (!compact) const SizedBox(height: 8),
+                  Text(
+                    status,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Palette.darkText,
+                      fontSize: 12,
                     ),
                   ),
                 ],
-              ),
+                if (join) ...[
+                  if (!compact) const SizedBox(height: 10),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 40),
+                      textStyle: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                    onPressed: video.joining
+                        ? null
+                        : () async {
+                            FocusScope.of(context).unfocus();
+                            await video.join();
+                          },
+                    child: Text(tr('Join video'), textAlign: TextAlign.center),
+                  ),
+                ],
+              ],
             ),
-            if (!compact && video.joined)
-              Positioned(
-                bottom: 12,
-                right: 16,
-                width: 88,
-                height: 120,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: ColoredBox(
-                    color: const Color(0xff24213b),
-                    child: video.camera
-                        ? RTCVideoView(
-                            video.local,
-                            mirror: video.front,
-                            objectFit: fit,
-                          )
-                        : Center(
-                            child: Text(
-                              tr('You'),
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            if (!compact && !chat)
-              Positioned(
-                left: 16,
-                bottom: 16,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    backgroundColor: Palette.ink,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: mission,
-                  child: Text(tr('View mission')),
-                ),
-              ),
-          ],
+          ),
         );
       },
-    );
-  }
+    ),
+  );
 
   Widget _chat() => Theme(
     data: buildLinguaTheme(Brightness.dark),
     child: Material(
-      color: Colors.transparent,
+      key: const ValueKey('liveChat'),
+      color: Palette.darkCard,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
         child: Column(
           children: [
-            Container(
-              height: 4,
-              width: 42,
-              decoration: BoxDecoration(
-                color: Palette.darkMuted,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
             Row(
               children: [
                 Expanded(
@@ -386,22 +439,10 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                TextButton(
-                  onPressed: mission,
-                  child: Text(
-                    tr('View mission'),
-                    style: const TextStyle(color: Palette.lime),
-                  ),
-                ),
-                TextButton(
-                  onPressed: toggleChat,
-                  child: Text(
-                    tr('Close'),
-                    style: const TextStyle(color: Palette.lime),
-                  ),
-                ),
               ],
             ),
+            const Divider(height: 1, color: Palette.darkEdge),
+            const SizedBox(height: 8),
             Expanded(
               child: messages.isEmpty
                   ? Center(
@@ -462,12 +503,31 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                                     : Palette.darkSurface,
                                 borderRadius: BorderRadius.circular(15),
                               ),
-                              child: Text(
-                                event['text'] as String,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    mine ? tr('You') : name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: mine
+                                          ? const Color(0xfff3e8ff)
+                                          : Palette.lime,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    event['text'] as String,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -492,12 +552,20 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                       hintText: tr('Message…'),
                       counterText: '',
                       isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 12,
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 6),
                 TextButton(
                   onPressed: sending ? null : send,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    minimumSize: const Size(0, 40),
+                  ),
                   child: Text(
                     sending ? '…' : tr('Send'),
                     style: const TextStyle(color: Palette.lime),
@@ -579,12 +647,6 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
             off: !video.camera,
           ),
           control(tr('End call'), 'f0d4deda2a0e5324', end, end: true),
-          control(
-            unread > 0 ? tr('Chat ({n})', {'n': unread}) : tr('Chat'),
-            '59fd865deeb0b784',
-            toggleChat,
-            off: chat,
-          ),
           control(
             tr('Flip'),
             null,

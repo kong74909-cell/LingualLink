@@ -5,6 +5,11 @@ Application Development group assignment. Learners build a language profile,
 get matched with fluent speakers or fellow learners, and practise speaking
 face to face.
 
+**Current version: 1.1.0 (build 2)**, set in `pubspec.yaml`. Latest additions:
+practice lessons, pronunciation practice by voice, Progress in step with Learn,
+the app in Chinese and Malay, friends and password reset, and a call page with
+both videos side by side above the chat.
+
 ## Feature checklist by priority
 
 Checked items are implemented in the main app or API. Device verification
@@ -19,7 +24,8 @@ and deployment are tracked separately. Prototype screens do not count.
 - [x] Authenticated API, Supabase profile storage and suspended account checks
 - [x] Quick Match and Preference Match with language, exchange, level and topic filters
 - [x] Mutual acceptance, decline, cancellation and invitation expiry
-- [x] Temporary live chat with unread counts
+- [x] Temporary live chat, always open under the two videos
+- [x] See when a partner mutes or turns off the camera
 - [x] WebRTC audio and video, permissions, mute, camera controls and hang-up
 - [ ] Verify the full flow with two physical Android devices, including one on a network that blocks direct calls
 - [x] TURN relay (Cloudflare) with one password per person per call; relay-only connections checked over UDP, TCP and TLS on port 443
@@ -66,7 +72,9 @@ real Supabase backend:
 - **7-step onboarding**: account, about you (name, nickname, date of birth,
   country, short bio), languages you speak, languages you want to learn with your level,
   goals and weekly practice time, interests, and an optional profile photo
-  (camera or gallery).
+  (camera or gallery). Only languages with practice in Learn can be chosen to
+  learn: English, Mandarin, Malay and Japanese. The API checks this too. A
+  member who chose another language earlier keeps it until they remove it.
 - **Home** greets you in the language you are learning and shows your weekly
   goal, languages and interests.
 - **Profile** shows your details and links to *Friends & requests*, *Edit
