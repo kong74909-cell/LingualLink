@@ -2,12 +2,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/language/language.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../match/match_page.dart';
 import '../profile/data/models.dart';
 import 'catalog.dart';
+import 'course_path.dart';
+import 'course_words.dart';
 import 'learn_cubit.dart';
 
 const _gap = SizedBox(height: 14);
@@ -20,6 +23,12 @@ class LearnTab extends StatefulWidget {
 
 class _LearnTabState extends State<LearnTab> {
   bool vocab = false;
+
+  /// In Vocabulary: the learner's own saved words instead of the course's.
+  bool mine = false;
+
+  /// The level chosen by hand; otherwise the one being worked on.
+  String? level;
   String query = '';
   final revealed = <String>{};
 
@@ -29,7 +38,7 @@ class _LearnTabState extends State<LearnTab> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     if (book.profile.learning.isEmpty) {
-      return const Center(child: Text('Add a learning language in Profile.'));
+      return Center(child: Text(tr('Add a learning language in Profile.')));
     }
     final target = book.target;
     final cards = book.words.where((w) => w['code'] == target.code).toList();
@@ -39,7 +48,7 @@ class _LearnTabState extends State<LearnTab> {
             w['term'],
             w['meaning'],
             w['reading'],
-            w['source'],
+            tr(w['source'] as String? ?? ''),
           ].join(' ').toLowerCase().contains(query.toLowerCase()),
         )
         .toList();
@@ -75,11 +84,12 @@ class _LearnTabState extends State<LearnTab> {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
-              '${lesson.level} · ${lesson.minutes} min${deck || count == 0
-                  ? ''
-                  : count == goals
-                  ? ' · Completed'
-                  : ' · $count/$goals'}',
+              [
+                tr(lesson.level),
+                tr('{n} min', {'n': lesson.minutes}),
+                if (!deck && count > 0)
+                  count == goals ? tr('Completed') : '$count/$goals',
+              ].join(' · '),
               style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
             ),
             onTap: () => openMission(context, lesson, target),
@@ -88,9 +98,20 @@ class _LearnTabState extends State<LearnTab> {
       );
     }
 
+    final course = book.hasCourse ? book.course : null;
+    final shownLevel =
+        level ??
+        course?.currentLevel(book.lessons, target.level, target.code) ??
+        target.level;
+    // Beside the lessons of a level only the missions of that level are shown.
+    final missions = [
+      for (final m in book.missions)
+        if (course == null || m.level.toLowerCase() == shownLevel) m,
+    ];
+
     return RefreshIndicator(
       onRefresh: () async {
-        await book.sync();
+        await book.refresh();
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -105,10 +126,14 @@ class _LearnTabState extends State<LearnTab> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Learn',
+                        tr('Learn'),
                         style: theme.textTheme.headlineMedium,
                       ),
                     ),
+                    if (course != null) ...[
+                      const LearnScore(),
+                      const SizedBox(width: 12),
+                    ],
                     if (book.profile.learning.length > 1)
                       DropdownButton<LanguageSkill>(
                         value: target,
@@ -116,7 +141,7 @@ class _LearnTabState extends State<LearnTab> {
                           for (final skill in book.profile.learning)
                             DropdownMenuItem(
                               value: skill,
-                              child: Text(skill.name),
+                              child: Text(tr(skill.name)),
                             ),
                         ],
                         onChanged: (skill) {
@@ -125,12 +150,13 @@ class _LearnTabState extends State<LearnTab> {
                             setState(() {
                               revealed.clear();
                               query = '';
+                              level = null;
                             });
                           }
                         },
                       )
                     else
-                      Pill(target.name),
+                      Pill(tr(target.name)),
                   ],
                 ),
                 _gap,
@@ -164,7 +190,9 @@ class _LearnTabState extends State<LearnTab> {
                                   query = '';
                                   revealed.clear();
                                 }),
-                                child: Text(v ? 'My vocabulary' : 'Missions'),
+                                child: Text(
+                                  v ? tr('Vocabulary') : tr('Missions'),
+                                ),
                               ),
                             ),
                           ),
@@ -175,66 +203,128 @@ class _LearnTabState extends State<LearnTab> {
                 _gap,
                 const _Status(),
                 if (!vocab) ...[
-                  for (final lesson in book.missions) tile(lesson),
+                  if (book.catalogLoaded) ...[
+                    CoursePath(
+                      level: shownLevel,
+                      onLevel: (v) => setState(() => level = v),
+                    ),
+                    _gap,
+                    if (missions.isNotEmpty) ...[
+                      Text(
+                        tr('Speak with a partner'),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      _gap,
+                    ],
+                  ],
+                  for (final lesson in missions) tile(lesson),
                   if (book.catalogLoaded && book.missions.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Text(
-                        'No missions are published yet. Pull down to check again.',
+                        tr(
+                          'No missions are published yet. Pull down to check again.',
+                        ),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
                     ),
-                  if (book.decks.isNotEmpty) ...[
+                ] else if (book.loaded) ...[
+                  if (course != null) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final v in [false, true])
+                          SelectChip(
+                            label: v
+                                ? tr('My words ({n})', {'n': cards.length})
+                                : tr('Course words'),
+                            selected: mine == v,
+                            onTap: () => setState(() {
+                              mine = v;
+                              query = '';
+                              revealed.clear();
+                            }),
+                          ),
+                      ],
+                    ),
+                    _gap,
+                  ],
+                  // Without lessons there are no course words either.
+                  if (course != null && !mine) ...[
+                    TextField(
+                      key: ValueKey('course-${target.code}'),
+                      onChanged: (v) => setState(() => query = v.trim()),
+                      decoration: InputDecoration(
+                        hintText: tr('Search course words'),
+                        isDense: true,
+                        prefixIcon: const Icon(Icons.search),
+                      ),
+                    ),
+                    _gap,
+                    CourseWords(query: query),
+                  ] else ...[
+                    Text(
+                      tr(
+                        cards.length == 1
+                            ? '{n} word saved · Tap a card to reveal'
+                            : '{n} words saved · Tap a card to reveal',
+                        {'n': cards.length},
+                      ),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    _gap,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: ValueKey(target.code),
+                            onChanged: (v) => setState(() => query = v.trim()),
+                            decoration: InputDecoration(
+                              hintText: tr('Search words'),
+                              isDense: true,
+                              prefixIcon: const Icon(Icons.search),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: tr('Add word'),
+                          onPressed: book.busy
+                              ? null
+                              : () => editWord(context, target),
+                          icon: const Icon(Icons.add_circle_outline),
+                        ),
+                      ],
+                    ),
+                    _gap,
+                    if (cards.isEmpty)
+                      Panel(
+                        child: Text(
+                          tr(
+                            'Bookmark a word in a word list or mission, long press a chat message or tap + to add your first card.',
+                          ),
+                        ),
+                      )
+                    else if (shown.isEmpty)
+                      Text(tr('No matching words.')),
+                    for (final card in shown) _wordCard(card, target),
+                  ],
+                  // Lists that admins published in the admin panel.
+                  if (book.decks.isNotEmpty &&
+                      query.isEmpty &&
+                      (course == null || !mine)) ...[
                     _gap,
                     Text(
-                      'Vocabulary decks',
+                      tr('Vocabulary decks'),
                       style: theme.textTheme.titleMedium,
                     ),
                     _gap,
                     for (final deck in book.decks) tile(deck),
                   ],
-                ] else if (book.loaded) ...[
-                  Text(
-                    '${cards.length} ${cards.length == 1 ? 'word' : 'words'} saved · Tap a card to reveal',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  _gap,
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          key: ValueKey(target.code),
-                          onChanged: (v) => setState(() => query = v.trim()),
-                          decoration: const InputDecoration(
-                            hintText: 'Search words',
-                            isDense: true,
-                            prefixIcon: Icon(Icons.search),
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Add word',
-                        onPressed: book.busy
-                            ? null
-                            : () => editWord(context, target),
-                        icon: const Icon(Icons.add_circle_outline),
-                      ),
-                    ],
-                  ),
-                  _gap,
-                  if (cards.isEmpty)
-                    const Panel(
-                      child: Text(
-                        'Bookmark words in a mission, long press a chat message or tap + to add your first card.',
-                      ),
-                    )
-                  else if (shown.isEmpty)
-                    const Text('No matching words.'),
-                  for (final card in shown) _wordCard(card, target),
                 ],
               ],
             ),
@@ -281,7 +371,7 @@ class _LearnTabState extends State<LearnTab> {
                               ? card['meaning'] as String
                               : [
                                   card['reading'],
-                                  card['source'],
+                                  tr(card['source'] as String? ?? ''),
                                 ].where((s) => s != '').join(' · '),
                           key: ValueKey(visible),
                           style: TextStyle(
@@ -295,7 +385,10 @@ class _LearnTabState extends State<LearnTab> {
                     ],
                   ),
                 ),
-                Pill(visible ? 'Hide' : 'Reveal', color: scheme.onSurface),
+                Pill(
+                  visible ? tr('Hide') : tr('Reveal'),
+                  color: scheme.onSurface,
+                ),
                 PopupMenuButton<String>(
                   enabled: !book.busy,
                   onSelected: (v) async {
@@ -306,16 +399,16 @@ class _LearnTabState extends State<LearnTab> {
                     final yes = await showDialog<bool>(
                       context: context,
                       builder: (c) => AlertDialog(
-                        title: const Text('Remove word?'),
+                        title: Text(tr('Remove word?')),
                         content: Text(term),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(c),
-                            child: const Text('Cancel'),
+                            child: Text(tr('Cancel')),
                           ),
                           TextButton(
                             onPressed: () => Navigator.pop(c, true),
-                            child: const Text('Remove'),
+                            child: Text(tr('Remove')),
                           ),
                         ],
                       ),
@@ -325,9 +418,9 @@ class _LearnTabState extends State<LearnTab> {
                       revealed.remove(term);
                     }
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(value: 'remove', child: Text('Remove')),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'edit', child: Text(tr('Edit'))),
+                    PopupMenuItem(value: 'remove', child: Text(tr('Remove'))),
                   ],
                 ),
               ],
@@ -349,7 +442,7 @@ class _Status extends StatelessWidget {
       return Row(
         children: [
           Expanded(child: Text(book.error!)),
-          TextButton(onPressed: book.retry, child: const Text('Retry')),
+          TextButton(onPressed: book.retry, child: Text(tr('Retry'))),
         ],
       );
     }
@@ -402,7 +495,7 @@ class _Mission extends StatelessWidget {
     );
     return Scaffold(
       appBar: AppBar(
-        title: Text(deck ? 'Vocabulary deck' : 'Conversation mission'),
+        title: Text(deck ? tr('Vocabulary deck') : tr('Conversation mission')),
       ),
       body: SafeArea(
         child: Column(
@@ -418,9 +511,9 @@ class _Mission extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Pill(lesson.level, color: Palette.darkViolet),
+                            Pill(tr(lesson.level), color: Palette.darkViolet),
                             const SizedBox(width: 8),
-                            Pill(skill.name),
+                            Pill(tr(skill.name)),
                           ],
                         ),
                         _gap,
@@ -429,14 +522,14 @@ class _Mission extends StatelessWidget {
                           style: theme.textTheme.headlineMedium,
                         ),
                         Text(
-                          '≈ ${lesson.minutes} minutes',
+                          tr('≈ {n} minutes', {'n': lesson.minutes}),
                           style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                         if (!deck) ...[
                           heading(
                             book.count(key) == lesson.goals.length
-                                ? 'OBJECTIVES · COMPLETED'
-                                : 'OBJECTIVES',
+                                ? tr('OBJECTIVES · COMPLETED')
+                                : tr('OBJECTIVES'),
                           ),
                           for (int i = 0; i < lesson.goals.length; i++)
                             CheckboxListTile(
@@ -457,7 +550,7 @@ class _Mission extends StatelessWidget {
                               contentPadding: EdgeInsets.zero,
                               title: Text(lesson.goals[i]),
                             ),
-                          heading('SUGGESTED QUESTIONS'),
+                          heading(tr('SUGGESTED QUESTIONS')),
                           for (final q in lesson.prompts)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),
@@ -469,10 +562,12 @@ class _Mission extends StatelessWidget {
                             ),
                         ],
                         if (words.isNotEmpty || deck)
-                          heading('USEFUL VOCABULARY'),
+                          heading(tr('USEFUL VOCABULARY')),
                         if (words.isEmpty && deck)
                           Text(
-                            'This deck has no ${skill.name} words yet.',
+                            tr('This deck has no {language} words yet.', {
+                              'language': tr(skill.name),
+                            }),
                             style: TextStyle(color: scheme.onSurfaceVariant),
                           ),
                         for (final word in words)
@@ -491,8 +586,8 @@ class _Mission extends StatelessWidget {
                                 subtitle: Text(word.meaning),
                                 trailing: Tooltip(
                                   message: saved
-                                      ? 'Remove bookmark'
-                                      : 'Save word',
+                                      ? tr('Remove bookmark')
+                                      : tr('Save word'),
                                   child: saved
                                       ? Icon(
                                           Icons.bookmark,
@@ -521,7 +616,7 @@ class _Mission extends StatelessWidget {
                             },
                           ),
                         if (!deck) ...[
-                          heading('PRIVATE NOTES'),
+                          heading(tr('PRIVATE NOTES')),
                           Panel(
                             child: InkWell(
                               onTap: enabled
@@ -531,7 +626,7 @@ class _Mission extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      note.isEmpty ? 'Add a note' : note,
+                                      note.isEmpty ? tr('Add a note') : note,
                                     ),
                                   ),
                                   const Icon(Icons.edit_outlined, size: 20),
@@ -552,8 +647,8 @@ class _Mission extends StatelessWidget {
                   width: double.infinity,
                   child: PrimaryButton(
                     label: inCall
-                        ? 'Return to call'
-                        : 'Practise with a partner',
+                        ? tr('Return to call')
+                        : tr('Practise with a partner'),
                     onPressed: () => inCall
                         ? Navigator.pop(context)
                         : practise(context, skill, lesson.id, lesson.title),
@@ -577,7 +672,7 @@ Future<void> _editNote(
   final value = await showDialog<String>(
     context: context,
     builder: (c) => AlertDialog(
-      title: const Text('Private notes'),
+      title: Text(tr('Private notes')),
       scrollable: true,
       content: TextFormField(
         initialValue: initial,
@@ -588,11 +683,11 @@ Future<void> _editNote(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(c),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(c, text),
-          child: const Text('Save'),
+          child: Text(tr('Save')),
         ),
       ],
     ),
@@ -618,7 +713,7 @@ Future<void> editWord(
     builder: (c) => AlertDialog(
       scrollable: true,
       title: Text(
-        '${skill.name} · ${existing == null ? 'Add word' : 'Edit word'}',
+        '${tr(skill.name)} · ${existing == null ? tr('Add word') : tr('Edit word')}',
       ),
       content: Form(
         key: form,
@@ -630,28 +725,28 @@ Future<void> editWord(
               readOnly: existing != null,
               maxLength: 150,
               onChanged: (v) => term = v,
-              decoration: const InputDecoration(labelText: 'Word or phrase'),
+              decoration: InputDecoration(labelText: tr('Word or phrase')),
               validator: (v) => term.trim().isEmpty || term.trim().length > 150
-                  ? 'Enter 1–150 characters'
+                  ? tr('Enter 1–150 characters')
                   : existing == null && book.saved(skill.code, term.trim())
-                  ? 'Already saved'
+                  ? tr('Already saved')
                   : null,
             ),
             TextFormField(
               initialValue: reading,
               maxLength: 150,
               onChanged: (v) => reading = v,
-              decoration: const InputDecoration(
-                labelText: 'Pronunciation (optional)',
+              decoration: InputDecoration(
+                labelText: tr('Pronunciation (optional)'),
               ),
             ),
             TextFormField(
               initialValue: meaning,
               maxLength: 500,
               onChanged: (v) => meaning = v,
-              decoration: const InputDecoration(labelText: 'Meaning'),
+              decoration: InputDecoration(labelText: tr('Meaning')),
               validator: (v) =>
-                  meaning.trim().isEmpty ? 'Enter a meaning' : null,
+                  meaning.trim().isEmpty ? tr('Enter a meaning') : null,
             ),
           ],
         ),
@@ -659,7 +754,7 @@ Future<void> editWord(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(c),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         TextButton(
           onPressed: () {
@@ -671,7 +766,7 @@ Future<void> editWord(
               ));
             }
           },
-          child: const Text('Save'),
+          child: Text(tr('Save')),
         ),
       ],
     ),
@@ -687,7 +782,7 @@ Future<void> editWord(
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          ok ? 'Saved to My vocabulary' : book.error ?? 'Please try again.',
+          ok ? tr('Saved to My words') : book.error ?? tr('Please try again.'),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/language/language.dart';
 import '../../core/network/api_client.dart';
 import '../../core/widgets/widgets.dart';
 import 'safety_repository.dart';
@@ -85,15 +86,18 @@ class _ReportSheetState extends State<_ReportSheet> {
             Semantics(
               header: true,
               child: Text(
-                'Report ${widget.name}',
+                tr('Report {name}', {'name': widget.name}),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              "Your report goes to the LinguaLink team. ${widget.name} isn't "
-              'told who reported them. Chat, audio and video are never '
-              'recorded, so add anything the team should know.',
+              tr(
+                "Your report goes to the LinguaLink team. {name} isn't "
+                'told who reported them. Chat, audio and video are never '
+                'recorded, so add anything the team should know.',
+                {'name': widget.name},
+              ),
               style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
@@ -109,7 +113,7 @@ class _ReportSheetState extends State<_ReportSheet> {
                       enabled: !sending,
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: Text(label),
+                      title: Text(tr(label)),
                     ),
                 ],
               ),
@@ -121,8 +125,8 @@ class _ReportSheetState extends State<_ReportSheet> {
               maxLength: 1000,
               minLines: 2,
               maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: 'What happened? (optional)',
+              decoration: InputDecoration(
+                hintText: tr('What happened? (optional)'),
               ),
             ),
             CheckboxListTile(
@@ -131,10 +135,8 @@ class _ReportSheetState extends State<_ReportSheet> {
               dense: true,
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              title: Text('Also block ${widget.name}'),
-              subtitle: const Text(
-                "You won't be matched with each other again.",
-              ),
+              title: Text(tr('Also block {name}', {'name': widget.name})),
+              subtitle: Text(tr("You won't be matched with each other again.")),
             ),
             if (error != null)
               Padding(
@@ -143,7 +145,7 @@ class _ReportSheetState extends State<_ReportSheet> {
               ),
             const SizedBox(height: 6),
             PrimaryButton(
-              label: 'Send report',
+              label: tr('Send report'),
               loading: sending,
               onPressed: reason == null ? null : _send,
             ),
@@ -165,19 +167,22 @@ Future<bool> confirmBlock(
   final yes = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Block $name?'),
+      title: Text(tr('Block {name}?', {'name': name})),
       content: Text(
-        "You won't be matched with each other again, and $name isn't told. "
-        'You can unblock them in Profile → Privacy & safety.',
+        tr(
+          "You won't be matched with each other again, and {name} isn't told. "
+          'You can unblock them in Profile → Privacy & safety.',
+          {'name': name},
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Block'),
+          child: Text(tr('Block')),
         ),
       ],
     ),
@@ -185,7 +190,9 @@ Future<bool> confirmBlock(
   if (yes != true) return false;
   try {
     await repository.block(sessionId);
-    messenger.showSnackBar(SnackBar(content: Text('$name is blocked.')));
+    messenger.showSnackBar(
+      SnackBar(content: Text(tr('{name} is blocked.', {'name': name}))),
+    );
     return true;
   } on ApiException catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));

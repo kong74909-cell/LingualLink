@@ -5,14 +5,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/language/language.dart';
 import '../../core/theme/theme_cubit.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../auth/session/session_cubit.dart';
 import '../notifications/push_notifications.dart';
 
-/// "Account settings" from the Profile tab: appearance, notifications,
-/// account and log out.
+/// "Account settings" from the Profile tab: appearance, app language,
+/// notifications, account and log out.
 /// The light/dark choice lives here, not in a top bar.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -22,18 +23,16 @@ class SettingsPage extends StatelessWidget {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text(
-          'You can log back in with your email and password.',
-        ),
+        title: Text(tr('Log out?')),
+        content: Text(tr('You can log back in with your email and password.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Log out'),
+            child: Text(tr('Log out')),
           ),
         ],
       ),
@@ -64,9 +63,9 @@ class SettingsPage extends StatelessWidget {
                       Expanded(
                         child: Semantics(
                           header: true,
-                          child: const Text(
-                            'Account settings',
-                            style: TextStyle(
+                          child: Text(
+                            tr('Account settings'),
+                            style: const TextStyle(
                               fontSize: 20,
                               letterSpacing: -.5,
                               fontWeight: FontWeight.w700,
@@ -77,27 +76,27 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 26),
-                  const SectionTitle('Appearance'),
+                  SectionTitle(tr('Appearance')),
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<ThemeMode>(
                       key: const ValueKey('theme-mode'),
                       showSelectedIcon: false,
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: ThemeMode.light,
-                          icon: Icon(Icons.light_mode_outlined),
-                          label: Text('Light'),
+                          icon: const Icon(Icons.light_mode_outlined),
+                          label: Text(tr('Light')),
                         ),
                         ButtonSegment(
                           value: ThemeMode.dark,
-                          icon: Icon(Icons.dark_mode_outlined),
-                          label: Text('Dark'),
+                          icon: const Icon(Icons.dark_mode_outlined),
+                          label: Text(tr('Dark')),
                         ),
                         ButtonSegment(
                           value: ThemeMode.system,
-                          icon: Icon(Icons.brightness_auto_outlined),
-                          label: Text('System'),
+                          icon: const Icon(Icons.brightness_auto_outlined),
+                          label: Text(tr('System')),
                         ),
                       ],
                       selected: {mode},
@@ -105,13 +104,16 @@ class SettingsPage extends StatelessWidget {
                           context.read<ThemeCubit>().select(s.first),
                     ),
                   ),
+                  const SizedBox(height: 26),
+                  SectionTitle(tr('App language')),
+                  const _LanguageChoice(),
                   if (context.read<PushNotifications?>() != null) ...[
                     const SizedBox(height: 26),
-                    const SectionTitle('Notifications'),
+                    SectionTitle(tr('Notifications')),
                     const _NotificationsSwitch(),
                   ],
                   const SizedBox(height: 26),
-                  const SectionTitle('Account'),
+                  SectionTitle(tr('Account')),
                   Panel(
                     padding: EdgeInsets.zero,
                     child: Column(
@@ -122,7 +124,7 @@ class SettingsPage extends StatelessWidget {
                             color: scheme.tertiary,
                             size: 20,
                           ),
-                          title: const Text('Email'),
+                          title: Text(tr('Email')),
                           subtitle: Text(profile.email ?? ''),
                         ),
                         Divider(height: 1, color: scheme.outline),
@@ -131,7 +133,7 @@ class SettingsPage extends StatelessWidget {
                             Icons.lock_outline,
                             color: scheme.tertiary,
                           ),
-                          title: const Text('Change password'),
+                          title: Text(tr('Change password')),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.push(Routes.password),
                         ),
@@ -142,7 +144,7 @@ class SettingsPage extends StatelessWidget {
                             size: 18,
                             color: scheme.tertiary,
                           ),
-                          title: const Text('Community guidelines'),
+                          title: Text(tr('Community guidelines')),
                           trailing: Icon(
                             Icons.chevron_right_rounded,
                             size: 20,
@@ -158,7 +160,7 @@ class SettingsPage extends StatelessWidget {
                             size: 20,
                           ),
                           title: Text(
-                            'Log out',
+                            tr('Log out'),
                             style: TextStyle(color: scheme.error),
                           ),
                           onTap: () => _confirmSignOut(context),
@@ -185,6 +187,41 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
+/// The language of the app itself. Each is listed under its own name, so that
+/// nobody gets stuck in one they cannot read.
+class _LanguageChoice extends StatelessWidget {
+  const _LanguageChoice();
+
+  @override
+  Widget build(BuildContext context) {
+    final language = context.watch<LanguageCubit>();
+    final scheme = Theme.of(context).colorScheme;
+    return Panel(
+      padding: EdgeInsets.zero,
+      child: RadioGroup<AppLanguage>(
+        groupValue: language.state,
+        onChanged: (choice) => language.select(choice!),
+        child: Column(
+          children: [
+            for (final (i, choice) in AppLanguage.values.indexed) ...[
+              if (i > 0) Divider(height: 1, color: scheme.outline),
+              RadioListTile(
+                key: ValueKey('language-${choice.name}'),
+                value: choice,
+                activeColor: scheme.tertiary,
+                title: Text(
+                  choice.label,
+                  style: inLanguage(choice.name, const TextStyle()),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Push notifications on this phone: partner found, new missions and
 /// changes to the account.
 class _NotificationsSwitch extends StatelessWidget {
@@ -198,11 +235,13 @@ class _NotificationsSwitch extends StatelessWidget {
     messenger.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        content: const Text(
-          'Notifications are blocked for LinguaLink in your phone settings.',
+        content: Text(
+          tr(
+            'Notifications are blocked for LinguaLink in your phone settings.',
+          ),
         ),
         action: SnackBarAction(
-          label: 'Open settings',
+          label: tr('Open settings'),
           onPressed: () =>
               const MethodChannel('lingual_link/app_settings')
                   .invokeMethod<void>('open')
@@ -225,11 +264,11 @@ class _NotificationsSwitch extends StatelessWidget {
           color: scheme.tertiary,
           size: 20,
         ),
-        title: const Text('Push notifications'),
+        title: Text(tr('Push notifications')),
         subtitle: Text(
           state.enabled && state.blocked
-              ? 'Blocked in your phone settings'
-              : 'Partner found, new missions and account updates',
+              ? tr('Blocked in your phone settings')
+              : tr('Partner found, new missions and account updates'),
         ),
         value: state.on,
         onChanged: state.busy ? null : (on) => _toggle(context, on),

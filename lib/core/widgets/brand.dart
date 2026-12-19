@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../widgets/figma_pip.dart';
+import '../language/language.dart';
 import '../theme/lingua_theme.dart';
 
 /// The pieces of the Figma design ("LingualLink / Midnight") that the real
@@ -114,7 +115,7 @@ class RoundBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return IconButton(
-      tooltip: tooltip,
+      tooltip: tr(tooltip),
       onPressed: onPressed,
       style: IconButton.styleFrom(
         fixedSize: const Size.square(44),
@@ -153,7 +154,7 @@ class FlowTopBar extends StatelessWidget {
           RoundBackButton(
             onPressed: onBack!,
             close: close,
-            tooltip: close ? 'Close' : 'Back',
+            tooltip: close ? tr('Close') : tr('Back'),
           ),
           const SizedBox(width: 14),
         ],
@@ -396,7 +397,8 @@ class LinguaTabBar extends StatelessWidget {
                       Expanded(
                         child: _TabButton(
                           tab: tab,
-                          position: '${i + 1} of ${tabs.length}',
+                          position: i + 1,
+                          count: tabs.length,
                           selected: i == index,
                           onTap: () => onSelect(i),
                         ),
@@ -416,12 +418,13 @@ class _TabButton extends StatefulWidget {
   const _TabButton({
     required this.tab,
     required this.position,
+    required this.count,
     required this.selected,
     required this.onTap,
   });
 
   final TabSpec tab;
-  final String position;
+  final int position, count;
   final bool selected;
   final VoidCallback onTap;
 
@@ -439,7 +442,11 @@ class _TabButtonState extends State<_TabButton> {
     return Semantics(
       selected: widget.selected,
       button: true,
-      label: '${widget.tab.label}, tab ${widget.position}',
+      label: tr('{label}, tab {n} of {total}', {
+        'label': tr(widget.tab.label),
+        'n': widget.position,
+        'total': widget.count,
+      }),
       excludeSemantics: true,
       child: InkWell(
         key: ValueKey('tab-${widget.tab.label}'),
@@ -509,7 +516,7 @@ class _TabButtonState extends State<_TabButton> {
                   Positioned(
                     top: 44,
                     child: Text(
-                      widget.tab.label,
+                      tr(widget.tab.label),
                       style: TextStyle(
                         color: color,
                         fontSize: 11.5,

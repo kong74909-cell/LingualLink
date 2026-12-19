@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../language/language.dart';
+
 /// Supplies the signed-in user's access token to the API client.
 abstract interface class AccessTokenSource {
   String? get accessToken;
@@ -24,19 +26,24 @@ enum ApiErrorKind {
 class ApiException implements Exception {
   const ApiException(
     this.kind,
-    this.message, {
+    this._message, {
     this.status,
     this.code,
-    this.fieldErrors = const {},
+    this._fieldErrors = const {},
   });
 
   final ApiErrorKind kind;
-  final String message;
+  final String _message;
+
+  /// What to tell the member, in the app's language.
+  String get message => tr(_message);
   final int? status;
   final String? code;
 
   /// Field name → message, from the API's validation details.
-  final Map<String, String> fieldErrors;
+  Map<String, String> get fieldErrors =>
+      _fieldErrors.map((field, message) => MapEntry(field, tr(message)));
+  final Map<String, String> _fieldErrors;
 
   /// True when retrying later may work (no connection, slow server).
   bool get isConnectionProblem =>

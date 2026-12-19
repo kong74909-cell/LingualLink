@@ -2,15 +2,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/language/language.dart';
 import '../../core/network/api_client.dart';
+import '../../core/validation/validators.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import 'safety_repository.dart';
-
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
 
 /// Profile → Privacy & safety: who you blocked, what is kept, and the rules.
 class PrivacySafetyPage extends StatefulWidget {
@@ -49,16 +46,16 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Unblock ${person.displayName}?'),
-        content: const Text('You may be matched with each other again.'),
+        title: Text(tr('Unblock {name}?', {'name': person.displayName})),
+        content: Text(tr('You may be matched with each other again.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Unblock'),
+            child: Text(tr('Unblock')),
           ),
         ],
       ),
@@ -70,7 +67,11 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
       if (!mounted) return;
       setState(() => people?.removeWhere((p) => p.id == person.id));
       messenger.showSnackBar(
-        SnackBar(content: Text('${person.displayName} is unblocked.')),
+        SnackBar(
+          content: Text(
+            tr('{name} is unblocked.', {'name': person.displayName}),
+          ),
+        ),
       );
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -106,9 +107,9 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                         Expanded(
                           child: Semantics(
                             header: true,
-                            child: const Text(
-                              'Privacy & safety',
-                              style: TextStyle(
+                            child: Text(
+                              tr('Privacy & safety'),
+                              style: const TextStyle(
                                 fontSize: 20,
                                 letterSpacing: -.5,
                                 fontWeight: FontWeight.w700,
@@ -119,25 +120,29 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                       ],
                     ),
                     const SizedBox(height: 26),
-                    const SectionTitle('Blocked people'),
+                    SectionTitle(tr('Blocked people')),
                     Text(
-                      "People you block are never matched with you, and they "
-                      "aren't told. To block or report someone, use the "
-                      'buttons on the summary after a call.',
+                      tr(
+                        "People you block are never matched with you, and they "
+                        "aren't told. To block or report someone, use the "
+                        'buttons on the summary after a call.',
+                      ),
                       style: muted,
                     ),
                     const SizedBox(height: 12),
                     _blocked(context),
                     const SizedBox(height: 26),
-                    const SectionTitle('What LinguaLink keeps'),
+                    SectionTitle(tr('What LinguaLink keeps')),
                     Panel(
                       child: Text(
-                        'Who you practised with and when, so a report can '
-                        'point to a real call. Audio and video are never '
-                        'stored. Chat messages are encrypted while they wait '
-                        'on our server, and deleted once delivered or when '
-                        'the call ends. Your date of birth is never shown to '
-                        'other people.',
+                        tr(
+                          'Who you practised with and when, so a report can '
+                          'point to a real call. Audio and video are never '
+                          'stored. Chat messages are encrypted while they wait '
+                          'on our server, and deleted once delivered or when '
+                          'the call ends. Your date of birth is never shown to '
+                          'other people.',
+                        ),
                         style: muted,
                       ),
                     ),
@@ -146,7 +151,7 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                       padding: EdgeInsets.zero,
                       child: ListTile(
                         leading: Glyph('Shield2266', color: scheme.primary),
-                        title: const Text('Community guidelines'),
+                        title: Text(tr('Community guidelines')),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => showGuidelines(context),
                       ),
@@ -164,7 +169,7 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
   Widget _blocked(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (repository == null) {
-      return const Panel(child: Text('Blocked people are not available.'));
+      return Panel(child: Text(tr('Blocked people are not available.')));
     }
     if (error != null) {
       return Panel(
@@ -173,7 +178,7 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
             Expanded(
               child: Text(error!, style: TextStyle(color: scheme.error)),
             ),
-            TextButton(onPressed: _load, child: const Text('Try again')),
+            TextButton(onPressed: _load, child: Text(tr('Try again'))),
           ],
         ),
       );
@@ -193,7 +198,7 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
             const SizedBox(width: 14),
             Expanded(
               child: Text(
-                "You haven't blocked anyone.",
+                tr("You haven't blocked anyone."),
                 style: TextStyle(color: scheme.onSurfaceVariant),
               ),
             ),
@@ -217,15 +222,15 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
               subtitle: person.blockedAt == null
                   ? null
                   : Text(
-                      'Blocked ${person.blockedAt!.day} '
-                      '${_months[person.blockedAt!.month - 1]} '
-                      '${person.blockedAt!.year}',
+                      tr('Blocked {date}', {
+                        'date': displayDate(person.blockedAt!),
+                      }),
                     ),
               trailing: TextButton(
                 onPressed: busy.contains(person.id)
                     ? null
                     : () => _unblock(person),
-                child: const Text('Unblock'),
+                child: Text(tr('Unblock')),
               ),
             ),
           ],

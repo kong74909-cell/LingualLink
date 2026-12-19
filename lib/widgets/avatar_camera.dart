@@ -8,6 +8,7 @@ import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/language/language.dart';
 import 'capture_cleanup.dart' if (dart.library.io) 'capture_cleanup_io.dart';
 
 class AvatarStore extends ValueNotifier<Uint8List?> {
@@ -195,11 +196,19 @@ class _CameraState extends State<AvatarCamera> with WidgetsBindingObserver {
             reason.contains('permission');
         error = denied
             ? (kIsWeb
-                  ? 'Allow camera access in browser site settings, then retry.'
-                  : 'Allow camera access in Settings → Permissions → Camera, then retry.')
+                  ? tr(
+                      'Allow camera access in browser site settings, then retry.',
+                    )
+                  : tr(
+                      'Allow camera access in Settings → Permissions → Camera, then retry.',
+                    ))
             : kIsWeb
-            ? 'Camera unavailable. Use HTTPS or localhost and check that the camera is free.'
-            : 'Camera unavailable. Check the camera and close other apps using it.';
+            ? tr(
+                'Camera unavailable. Use HTTPS or localhost and check that the camera is free.',
+              )
+            : tr(
+                'Camera unavailable. Check the camera and close other apps using it.',
+              );
       });
     }
   }
@@ -229,7 +238,7 @@ class _CameraState extends State<AvatarCamera> with WidgetsBindingObserver {
       if (mounted && token == generation) {
         unawaited(release());
         setState(() {
-          error = 'Could not take this photo. Please try again.';
+          error = tr('Could not take this photo. Please try again.');
           busy = false;
         });
       }
@@ -246,8 +255,8 @@ class _CameraState extends State<AvatarCamera> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() => busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not save photo. Check available storage.'),
+        SnackBar(
+          content: Text(tr('Could not save photo. Check available storage.')),
         ),
       );
     }
@@ -260,8 +269,9 @@ class _CameraState extends State<AvatarCamera> with WidgetsBindingObserver {
     } on PlatformException {
       if (mounted) {
         setState(
-          () => error =
-              'Open Settings → Apps → LinguaLink → Permissions → Camera.',
+          () => error = tr(
+            'Open Settings → Apps → LinguaLink → Permissions → Camera.',
+          ),
         );
       }
     }
@@ -273,9 +283,11 @@ class _CameraState extends State<AvatarCamera> with WidgetsBindingObserver {
     final ready = camera != null && camera.value.isInitialized && !opening;
     return Scaffold(
       appBar: AppBar(
-        title: Text(photo == null ? 'Take profile photo' : 'Review photo'),
+        title: Text(
+          photo == null ? tr('Take profile photo') : tr('Review photo'),
+        ),
         leading: IconButton(
-          tooltip: 'Cancel',
+          tooltip: tr('Cancel'),
           icon: const Icon(Icons.close),
           onPressed: busy ? null : () => Navigator.pop(context),
         ),
@@ -299,11 +311,11 @@ class _CameraState extends State<AvatarCamera> with WidgetsBindingObserver {
                         defaultTargetPlatform == TargetPlatform.android)
                       FilledButton(
                         onPressed: settings,
-                        child: const Text('Open settings'),
+                        child: Text(tr('Open settings')),
                       ),
                     OutlinedButton(
                       onPressed: () => start(),
-                      child: const Text('Retry'),
+                      child: Text(tr('Retry')),
                     ),
                   ] else ...[
                     AspectRatio(
@@ -321,8 +333,8 @@ class _CameraState extends State<AvatarCamera> with WidgetsBindingObserver {
                                       return Center(
                                         child: TextButton(
                                           onPressed: () => start(),
-                                          child: const Text(
-                                            'Camera interrupted · Retry',
+                                          child: Text(
+                                            tr('Camera interrupted · Retry'),
                                           ),
                                         ),
                                       );
@@ -353,8 +365,10 @@ class _CameraState extends State<AvatarCamera> with WidgetsBindingObserver {
                     const SizedBox(height: 24),
                     Text(
                       photo == null
-                          ? 'Centre your face in the circle.'
-                          : 'Only the cropped photo is saved on this device.',
+                          ? tr('Centre your face in the circle.')
+                          : tr(
+                              'Only the cropped photo is saved on this device.',
+                            ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 22),
@@ -366,11 +380,11 @@ class _CameraState extends State<AvatarCamera> with WidgetsBindingObserver {
                         children: [
                           OutlinedButton(
                             onPressed: () => start(),
-                            child: const Text('Retake'),
+                            child: Text(tr('Retake')),
                           ),
                           FilledButton(
                             onPressed: save,
-                            child: const Text('Use photo'),
+                            child: Text(tr('Use photo')),
                           ),
                         ],
                       )
@@ -382,11 +396,11 @@ class _CameraState extends State<AvatarCamera> with WidgetsBindingObserver {
                           FilledButton.icon(
                             onPressed: capture,
                             icon: const Icon(Icons.camera_alt),
-                            label: const Text('Capture'),
+                            label: Text(tr('Capture')),
                           ),
                           if (cameras.length > 1)
                             IconButton(
-                              tooltip: 'Switch camera',
+                              tooltip: tr('Switch camera'),
                               onPressed: () => start(flip: true),
                               icon: const Icon(Icons.cameraswitch_outlined),
                             ),

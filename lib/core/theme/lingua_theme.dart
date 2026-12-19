@@ -27,7 +27,10 @@ abstract final class Palette {
   static const lightError = Color(0xffa21944);
 }
 
-ThemeData buildLinguaTheme(Brightness brightness) {
+/// The bundled Japanese font has only a few characters, also used in Chinese.
+/// For [chinese] pages the phone's own font draws all of them, so that every
+/// character looks the same.
+ThemeData buildLinguaTheme(Brightness brightness, {bool chinese = false}) {
   final dark = brightness == Brightness.dark;
   final scheme = ColorScheme(
     brightness: brightness,
@@ -74,7 +77,7 @@ ThemeData buildLinguaTheme(Brightness brightness) {
     brightness: brightness,
     colorScheme: scheme,
     fontFamily: 'Inter',
-    fontFamilyFallback: const ['NotoJP', 'NotoKR'],
+    fontFamilyFallback: chinese ? const [] : const ['NotoJP', 'NotoKR'],
     textTheme: TextTheme(
       // Page titles, e.g. "Welcome back".
       headlineMedium: TextStyle(

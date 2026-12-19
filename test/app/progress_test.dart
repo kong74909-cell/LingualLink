@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/app/app.dart';
+import 'package:lingual_link/core/language/language.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
 import 'package:lingual_link/features/progress/progress_tab.dart';
@@ -32,6 +33,8 @@ class _ProgressRepo extends Fake implements LearnRepository {
   };
   @override
   Future<LibraryData> missions() async => testCatalog();
+  @override
+  Future<LibraryData> course() async => testCourse();
   @override
   Future<LibraryData> update(LibraryData change) {
     expect(change['type'], 'checkin');
@@ -84,6 +87,7 @@ void main() {
             auth: FakeAuthRepository(signedInAs: 'user-1'),
             profiles: FakeProfileRepository(profile: completedProfile()),
             theme: ThemeCubit(),
+            language: LanguageCubit(),
           ),
         ),
       );

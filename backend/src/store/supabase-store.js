@@ -394,6 +394,44 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       };
     },
 
+    /** Every unit of the course in order, with its words and sentences. */
+    async getCourse() {
+      const { data, error } = await supabase
+        .from('course_units')
+        .select(`id, level, title, emoji,
+          course_words ( position, emoji, en, zh, zh_reading, ms, ja, ja_reading ),
+          course_sentences ( position, question, en, zh, zh_reading, ms, ja, ja_reading )`)
+        .order('position');
+      if (error) fail(error);
+      const list = (rows) =>
+        rows.sort((a, b) => a.position - b.position).map(({ position, ...row }) => row);
+      return data.map(({ course_words, course_sentences, ...unit }) => ({
+        ...unit,
+        words: list(course_words),
+        sentences: list(course_sentences),
+      }));
+    },
+
+    /** The units alone, to check which lessons are open. */
+    async listCourseUnits() {
+      const { data, error } = await supabase.from('course_units').select('id, level').order('position');
+      if (error) fail(error);
+      return data;
+    },
+
+    /** The member's level in a language they are learning, or null. */
+    async getLearningLevel(userId, code) {
+      const { data, error } = await supabase
+        .from('user_languages')
+        .select('level_code, languages!inner ( code )')
+        .eq('user_id', userId)
+        .eq('kind', 'learning')
+        .eq('languages.code', code)
+        .maybeSingle();
+      if (error) fail(error);
+      return data?.level_code ?? null;
+    },
+
     adminListMissions() {
       return rpc('admin_list_missions');
     },

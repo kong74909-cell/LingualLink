@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../core/language/language.dart';
 import '../../../core/validation/validators.dart';
 import '../../profile/data/models.dart';
 
@@ -124,16 +125,17 @@ class OnboardingDraft extends Equatable {
       Validators.displayName(displayName) ??
           Validators.nickname(nickname) ??
           Validators.dateOfBirth(dateOfBirth) ??
-          (country.trim().isEmpty ? 'Choose your country.' : null) ??
+          (country.trim().isEmpty ? tr('Choose your country.') : null) ??
           Validators.bio(bio),
     OnboardingStep.speak =>
-      speaks.isEmpty ? 'Pick at least one language you speak.' : null,
+      speaks.isEmpty ? tr('Pick at least one language you speak.') : null,
     OnboardingStep.learn =>
-      learning.isEmpty ? 'Pick a language you want to learn.' : null,
-    OnboardingStep.goals => goals.isEmpty ? 'Pick at least one goal.' : null,
+      learning.isEmpty ? tr('Pick a language you want to learn.') : null,
+    OnboardingStep.goals =>
+      goals.isEmpty ? tr('Pick at least one goal.') : null,
     OnboardingStep.interests =>
       interestIds.length < minInterests
-          ? 'Pick at least $minInterests interests.'
+          ? tr('Pick at least {n} interests.', {'n': minInterests})
           : null,
     OnboardingStep.photo => null,
   };
@@ -183,7 +185,8 @@ enum OnboardingStep {
   interests('Your interests', 'Shared topics make conversations easier.'),
   photo('Add a profile photo', 'A friendly face helps partners trust you.');
 
-  const OnboardingStep(this.title, this.subtitle);
-  final String title;
-  final String subtitle;
+  const OnboardingStep(this._title, this._subtitle);
+  final String _title, _subtitle;
+  String get title => tr(_title);
+  String get subtitle => tr(_subtitle);
 }

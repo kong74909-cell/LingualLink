@@ -26,12 +26,15 @@ and deployment are tracked separately. Prototype screens do not count.
 
 ### P1 — Learning, progress and safety
 
+- [x] Practice lessons in English, Mandarin, Malay and Japanese: three levels, 18 units, 180 words and 72 sentences per language
+- [x] Daily quests, XP, stars and levels that open in order
 - [x] Five conversation missions, objectives and private notes
 - [x] Partner practice from a mission and in-call mission access
 - [x] Vocabulary deck and word lists for 16 languages
 - [x] Save words from missions and chat, add cards, search, reveal, edit and remove
 - [x] Private per-account cloud storage for learning records
 - [x] Light, dark and system themes
+- [x] App language: English by default, 中文 or Bahasa Melayu from Settings after logging in
 - [x] Saved connected call duration and recent practice history
 - [x] Progress dashboard with weekly goals, completed missions and streaks
 - [x] Dedicated post-call summary screen
@@ -67,8 +70,14 @@ real Supabase backend:
 - **Profile** shows your details and links to *Friends & requests*, *Edit
   profile* (name, nickname, date of birth, country, bio), *Language
   preferences* (languages, goals, interests), *Account settings* (light, dark
-  or system theme, password, email, community guidelines, log out) and
-  *Privacy & safety*. Tap the photo to change it.
+  or system theme, app language, password, email, community guidelines, log
+  out) and *Privacy & safety*. Tap the photo to change it.
+- **App language.** The app starts in English. Once logged in, a member can
+  switch to 中文 or Bahasa Melayu in *Account settings*, and every screen
+  changes at once. The choice is kept on the phone for that account, so the
+  welcome, login and sign-up pages stay in English. Missions and decks written
+  in the admin panel, and notifications that Android shows while the app is
+  closed, are in English only.
 - **Nicknames and friends.** Partners see only your nickname, languages and
   interests in matching, calls, chat and history; accounts without a nickname
   show as *LinguaLink member*. After a call, **Add friend** in the summary or
@@ -101,13 +110,34 @@ real Supabase backend:
   port 443 if necessary. Each person gets their own relay password per call,
   cancelled when the call ends.
 
-- **Learn** offers conversation missions with objectives, discussion prompts,
-  private notes and vocabulary for all 16 profile languages, plus vocabulary
-  decks. Admins publish both from the admin panel; the app ships with five
-  missions and one deck. Launch partner
+- **Learn → Missions** is a path of short practice lessons for English,
+  Mandarin, Malay and Japanese, written by the team. Each language has three
+  levels (Beginner, Intermediate, Advanced) of six units, and each unit has
+  two word lessons, a sentence lesson and a checkpoint.
+  - Exercises: choose the meaning or the word, match pairs, put a sentence in
+    order and fill in a blank. From Intermediate on, readings are hidden until
+    the answer, and learners also type words (English, Malay) or choose their
+    reading (Mandarin, Japanese). A wrong answer comes back until it is right.
+  - The level in the profile decides the start. Lessons open one after
+    another, and a level opens when the one before it is finished. Levels below
+    the learner's own are open for review. The API checks this again.
+  - A lesson earns 10 XP and a checkpoint 20, with 5 more for no mistakes;
+    practising again earns 5. Three stars mean no mistakes, two mean one or
+    two. Three **daily quests** start again every day, and a lesson keeps the
+    streak going.
+  - Meanings are shown in the first of the four languages the learner speaks,
+    and can be changed above the path.
+- **Learn → Vocabulary** lists the course words by level and unit, with the
+  learned ones ticked, and the admins' vocabulary decks. **My words** keeps
+  the learner's own cards: bookmarked words, words added by hand and chat
+  messages, with search, reveal, edit and removal.
+- Under the lessons, **Speak with a partner** offers conversation missions
+  with objectives, discussion prompts, private notes and vocabulary for all 16
+  profile languages. Admins publish missions and decks from the admin panel;
+  the app ships with five missions and one deck. Launch partner
   practice from a mission to share its topic. During a call, open the mission
-  or long press a chat message to make a flashcard. My vocabulary supports
-  search, reveal, edit and removal. Pull down to refresh across devices.
+  or long press a chat message to make a flashcard. Languages without
+  practice lessons still have all of this. Pull down to refresh across devices.
   The authenticated API saves each account's library in a private Supabase
   Storage bucket named `lingualink-learn`. The server creates it on first
   write if missing. Keep this bucket private with no client access policies.
@@ -214,6 +244,7 @@ lib/
   app/                 Router, app widget and start-up
   core/                Config, theme, networking, secure storage,
                        validation and shared widgets (logo, buttons, chips...)
+    language/          App language and its Chinese and Malay texts
   features/
     auth/              Welcome, log in, sign up, session handling
     onboarding/        The profile steps, also used to edit the profile
@@ -241,7 +272,8 @@ emulator, and a free [Supabase](https://supabase.com) project.
    `supabase/migrations/0002_grants.sql`, `supabase/migrations/0003_safety.sql`,
    `supabase/migrations/0004_admin.sql`, `supabase/migrations/0005_missions.sql`,
    `supabase/migrations/0006_push_tokens.sql`,
-   `supabase/migrations/0007_match_queue.sql`.
+   `supabase/migrations/0007_match_queue.sql`,
+   `supabase/migrations/0008_courses.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -333,6 +365,7 @@ the project:
 | The app shows "Something went wrong on our side." everywhere and the API log says `column profiles.suspended_until does not exist` | The admin migration has not been run | Run `supabase/migrations/0004_admin.sql` in the Supabase SQL Editor |
 | Learn shows "LinguaLink had a problem. Try again in a moment." above the missions, and the admin Missions page says "The LinguaLink database needs an update." | The missions migration has not been run | Run `supabase/migrations/0005_missions.sql` in the Supabase SQL Editor |
 | Quick Match and saving in Learn fail, and the API log says `Could not clear old matches` or `Could not look for finished calls` | The shared matchmaking migration has not been run | Run `supabase/migrations/0007_match_queue.sql` in the Supabase SQL Editor |
+| Learn says "The practice lessons could not be loaded." | The courses migration has not been run | Run `supabase/migrations/0008_courses.sql` in the Supabase SQL Editor, then press **Retry** |
 | No notifications arrive, and the API log says `Push notifications are off` | `FIREBASE_SERVICE_ACCOUNT_FILE` is not set in `backend/.env` | Set it (step 5 above); the API restarts by itself |
 | No notifications arrive, and `npm run push:test` says the member has no phone registered | The notifications migration has not been run, notifications are off in *Account settings*, or Android blocked them | Run `supabase/migrations/0006_push_tokens.sql`, then check the switch in *Account settings* and the app's notification permission |
 | Calls never connect on some Wi-Fi or mobile networks, and the API log says `No call relay` | No relay is set up, and that network blocks direct calls | Set up the call relay (step 6 above) |
@@ -342,6 +375,40 @@ the project:
 | A new reset link says it has expired | Gmail groups the emails, so the link you see is from an older one | Open the newest email and tap **•••** at its end to show its link |
 | The admin panel says "No admin access" | The account does not have the admin role | Run the `update public.profiles set role = 'admin' ...` statement in [Admin panel](#admin-panel) |
 | The API stops with `Missing or invalid settings: ...` | `backend/.env` is missing or not filled in | Copy `backend/.env.example` to `backend/.env` and fill it in (step 3 above) |
+
+### Course content
+
+The words and sentences of the practice lessons are in two tables. To change
+them, open **Table Editor** in the Supabase dashboard; the app shows the change
+after a pull to refresh. One row is one idea in all four languages.
+
+- `course_words`: the word in `en`, `zh`, `ms` and `ja`, with pinyin in
+  `zh_reading` and romaji in `ja_reading`. Within a unit no word may appear
+  twice in any language, or a question would have two right answers.
+- `course_sentences`: put a space between the tiles in every language,
+  Mandarin and Japanese too (the app removes it), and give one reading per
+  tile. Leave out the final full stop, and tick `question` for a question.
+  If another order is also correct, add it after ` / `.
+- `course_units`: never change the `id` of a unit; members' progress is stored
+  under it.
+
+To keep the repository the same as the database, make the same change in
+`supabase/migrations/0008_courses.sql`, then run `npm test` in `backend`. It
+checks every row for missing words, repeats and tiles without a reading.
+
+### App texts in Chinese and Malay
+
+Screens ask for their texts in English: `tr('Log out')`, or with a value
+`tr('Report {name}', {'name': name})`. The translations are in
+`lib/core/language/zh.dart` and `ms.dart`, with the English text as the key.
+
+- **New text:** wrap it in `tr()` and add a line to both files. A text without
+  a translation is shown in English, and `flutter test` names it.
+- **Names from the database** (languages, levels, interests, goals, unit
+  titles) stay in English in the data and are translated where they are shown,
+  because the app compares them. Add new ones to both files too.
+- **Another language:** add it to `AppLanguage` in `language.dart` with its own
+  file of texts.
 
 ### Admin panel
 

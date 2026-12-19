@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/language/language.dart';
 import '../../../core/validation/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import '../data/auth_repository.dart';
@@ -64,13 +65,13 @@ class _PasswordPageState extends State<PasswordPage> {
         );
         if (mounted && change) context.pop();
         messenger.showSnackBar(
-          const SnackBar(content: Text('Password updated.')),
+          SnackBar(content: Text(tr('Password updated.'))),
         );
       }
     } on AuthFailure catch (e) {
       error = e.message;
     } catch (_) {
-      error = 'Unable to update your account. Please try again.';
+      error = tr('Unable to update your account. Please try again.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -81,8 +82,8 @@ class _PasswordPageState extends State<PasswordPage> {
     final title = forgot
         ? 'Forgot password?'
         : change
-        ? 'Change password'
-        : 'Reset password';
+        ? tr('Change password')
+        : tr('Reset password');
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
@@ -112,7 +113,7 @@ class _PasswordPageState extends State<PasswordPage> {
                       ),
                       const SizedBox(height: 18),
                       LabeledField(
-                        label: 'Email',
+                        label: tr('Email'),
                         controller: email,
                         keyboardType: TextInputType.emailAddress,
                         validator: Validators.email,
@@ -144,19 +145,19 @@ class _PasswordPageState extends State<PasswordPage> {
                   ] else ...[
                     if (change) ...[
                       LabeledField(
-                        label: 'Current password',
+                        label: tr('Current password'),
                         controller: current,
                         obscureText: true,
-                        hint: 'Current password',
+                        hint: tr('Current password'),
                         validator: Validators.loginPassword,
                       ),
                       const SizedBox(height: 16),
                     ],
                     LabeledField(
-                      label: 'New password',
+                      label: tr('New password'),
                       controller: password,
                       obscureText: !visible,
-                      hint: '8+ characters, letters and numbers',
+                      hint: tr('8+ characters, letters and numbers'),
                       validator: Validators.newPassword,
                       suffix: PasswordToggle(
                         visible: visible,
@@ -165,10 +166,10 @@ class _PasswordPageState extends State<PasswordPage> {
                     ),
                     const SizedBox(height: 16),
                     LabeledField(
-                      label: 'Confirm new password',
+                      label: tr('Confirm new password'),
                       controller: confirm,
                       obscureText: !visible,
-                      hint: 'Repeat new password',
+                      hint: tr('Repeat new password'),
                       validator: Validators.confirmPassword(
                         () => password.text,
                       ),
@@ -179,7 +180,7 @@ class _PasswordPageState extends State<PasswordPage> {
                   PrimaryButton(
                     label: forgot
                         ? (sent ? 'Verify' : 'Send reset email')
-                        : 'Save password',
+                        : tr('Save password'),
                     loading: busy,
                     onPressed: () => submit(),
                   ),
@@ -193,7 +194,7 @@ class _PasswordPageState extends State<PasswordPage> {
                       onPressed: busy
                           ? null
                           : () => context.read<AuthRepository>().signOut(),
-                      child: const Text('Cancel and log out'),
+                      child: Text(tr('Cancel and log out')),
                     ),
                 ],
               ),

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/language/language.dart';
 import '../../../core/network/api_client.dart';
 import '../../profile/data/models.dart';
 import '../../profile/data/profile_repository.dart';
@@ -238,9 +239,10 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         profile = profile.withAvatar(null);
       }
     } on ApiException {
-      warning =
-          'Your profile is saved, but the photo did not upload. '
-          'You can add it again from Settings.';
+      warning = tr(
+        'Your profile is saved, but the photo did not upload. '
+        'You can add it again from Settings.',
+      );
     }
     emit(
       state.copyWith(

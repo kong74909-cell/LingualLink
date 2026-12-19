@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/language/language.dart';
 import '../core/theme/lingua_theme.dart';
 import '../core/theme/theme_cubit.dart';
 import '../features/auth/data/auth_repository.dart';
@@ -18,12 +19,14 @@ class LinguaLinkApp extends StatefulWidget {
     required this.auth,
     required this.profiles,
     required this.theme,
+    required this.language,
     this.push,
   });
 
   final AuthRepository auth;
   final ProfileRepository profiles;
   final ThemeCubit theme;
+  final LanguageCubit language;
 
   /// Null when this build has no Firebase settings.
   final PushNotifications? push;
@@ -48,6 +51,10 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     super.initState();
     widget.auth.linkFailure.addListener(_onLinkFailure);
     _onLinkFailure();
+    _languageOfMember();
+    _subscriptions
+      ..add(session.stream.listen((_) => _languageOfMember()))
+      ..add(widget.language.stream.listen((_) => _rebuildTexts()));
     final push = widget.push;
     if (push == null) return;
     session.recovering.addListener(_recoveryChanged);
@@ -55,6 +62,22 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
       ..add(session.stream.listen(_onSession))
       ..add(push.received.listen(_onReceived))
       ..add(push.opened.listen(_onOpened));
+  }
+
+  /// Every member has their own language, and signed-out pages are in English.
+  void _languageOfMember() =>
+      widget.language.memberChanged(widget.auth.currentUserId);
+
+  /// Texts are looked up while widgets build, so a new language builds every
+  /// widget again. Their state stays: open pages, typed text, a running search.
+  void _rebuildTexts() {
+    if (!mounted) return;
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    context.visitChildElements(rebuild);
   }
 
   /// Says why a reset link from an email did not open the reset page.
@@ -149,18 +172,27 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
       providers: [
         BlocProvider.value(value: session),
         BlocProvider.value(value: widget.theme),
+        BlocProvider.value(value: widget.language),
         if (widget.push case final push?) BlocProvider.value(value: push),
       ],
-      child: BlocBuilder<ThemeCubit, ThemeMode>(
-        builder: (context, mode) => MaterialApp.router(
-          title: 'LinguaLink',
-          debugShowCheckedModeBanner: false,
-          scaffoldMessengerKey: _messenger,
-          theme: buildLinguaTheme(Brightness.light),
-          darkTheme: buildLinguaTheme(Brightness.dark),
-          themeMode: mode,
-          routerConfig: router,
-        ),
+      child: Builder(
+        builder: (context) {
+          final language = context.watch<LanguageCubit>().state;
+          final chinese = language == AppLanguage.zh;
+          return MaterialApp.router(
+            title: 'LinguaLink',
+            debugShowCheckedModeBanner: false,
+            scaffoldMessengerKey: _messenger,
+            theme: buildLinguaTheme(Brightness.light, chinese: chinese),
+            darkTheme: buildLinguaTheme(Brightness.dark, chinese: chinese),
+            themeMode: context.watch<ThemeCubit>().state,
+            // Flutter's own texts, such as the date picker.
+            locale: language.locale,
+            supportedLocales: [for (final l in AppLanguage.values) l.locale],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            routerConfig: router,
+          );
+        },
       ),
     ),
   );
@@ -182,10 +214,10 @@ SnackBar pushSnackBar(PushMessage message, {SnackBarAction? action}) =>
         children: [
           if (message.title != null)
             Text(
-              message.title!,
+              tr(message.title!),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-          if (message.body != null) Text(message.body!),
+          if (message.body != null) Text(tr(message.body!)),
         ],
       ),
     );

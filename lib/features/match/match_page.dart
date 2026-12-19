@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/language/language.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
@@ -14,11 +15,15 @@ import 'match_controller.dart';
 const _gap = SizedBox(height: 18);
 
 void quickMatch(BuildContext context, Profile profile) {
-  _search(context, {
-    'mode': 'quick',
-    if (profile.learning.isNotEmpty)
-      'languageId': profile.learning.first.languageId,
-  }, 'Quick Match · ${profile.learning.firstOrNull?.name ?? "Open practice"}');
+  _search(
+    context,
+    {
+      'mode': 'quick',
+      if (profile.learning.isNotEmpty)
+        'languageId': profile.learning.first.languageId,
+    },
+    '${tr('Quick Match')} · ${tr(profile.learning.firstOrNull?.name ?? 'Open practice')}',
+  );
 }
 
 void practise(
@@ -31,7 +36,7 @@ void practise(
     'mode': 'quick',
     'languageId': skill.languageId,
     'lesson': lesson,
-  }, '${skill.name} · $title');
+  }, '${tr(skill.name)} · $title');
 }
 
 void _search(BuildContext context, Json input, String summary) {
@@ -53,6 +58,7 @@ class MatchTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final profile = context.select((SessionCubit c) => c.state.profile);
     if (profile == null) return const SizedBox.shrink();
+    final target = profile.learning.firstOrNull;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     Widget card(bool quick, String title, String body, VoidCallback tap) =>
@@ -103,24 +109,33 @@ class MatchTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Find a partner', style: theme.textTheme.headlineMedium),
+              Text(tr('Find a partner'), style: theme.textTheme.headlineMedium),
               _gap,
               Text(
-                'Practise with fluent speakers or fellow learners. You both decide whether to match.',
+                tr(
+                  'Practise with fluent speakers or fellow learners. You both decide whether to match.',
+                ),
                 style: TextStyle(fontSize: 16, color: scheme.onSurfaceVariant),
               ),
               _gap,
               card(
                 true,
-                'Quick Match',
-                'Practise ${profile.learning.firstOrNull?.name ?? "together"} or help someone in a language you speak.',
+                tr('Quick Match'),
+                target == null
+                    ? tr(
+                        'Practise together or help someone in a language you speak.',
+                      )
+                    : tr(
+                        'Practise {language} or help someone in a language you speak.',
+                        {'language': tr(target.name)},
+                      ),
                 () => quickMatch(context, profile),
               ),
               _gap,
               card(
                 false,
-                'Preference Match',
-                'Choose level, interests and exchange type.',
+                tr('Preference Match'),
+                tr('Choose level, interests and exchange type.'),
                 () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => BlocProvider.value(
@@ -137,9 +152,9 @@ class MatchTab extends StatelessWidget {
                   children: [
                     Glyph('Shield743', color: scheme.tertiary),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'You can decline a match or leave at any time.',
+                        tr('You can decline a match or leave at any time.'),
                       ),
                     ),
                   ],
@@ -186,7 +201,7 @@ class _PreferencesState extends State<_Preferences> {
       ],
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('Matching preferences')),
+      appBar: AppBar(title: Text(tr('Matching preferences'))),
       body: SafeArea(
         child: Column(
           children: [
@@ -196,7 +211,7 @@ class _PreferencesState extends State<_Preferences> {
                   PageBody(
                     child: Column(
                       children: [
-                        group('Exchange type', [
+                        group(tr('Exchange type'), [
                           for (final type in ExchangeType.values.where(
                             (t) => t != ExchangeType.any,
                           ))
@@ -213,15 +228,15 @@ class _PreferencesState extends State<_Preferences> {
                               ),
                             ),
                         ]),
-                        group('Target language', [
+                        group(tr('Target language'), [
                           for (final skill in profile.learning)
                             SelectChip(
-                              label: skill.name,
+                              label: tr(skill.name),
                               selected: skill == target,
                               onTap: () => setState(() => target = skill),
                             ),
                         ]),
-                        group('Partner level', [
+                        group(tr('Partner level'), [
                           for (final value in [
                             'any',
                             if (fellow) ...[
@@ -238,10 +253,10 @@ class _PreferencesState extends State<_Preferences> {
                               onTap: () => setState(() => level = value),
                             ),
                         ]),
-                        group('Topics · optional', [
+                        group(tr('Topics · optional'), [
                           for (final i in profile.interests)
                             SelectChip(
-                              label: i.label,
+                              label: tr(i.label),
                               selected: topics.contains(i.id),
                               onTap: () => setState(() {
                                 if (!topics.add(i.id)) topics.remove(i.id);
@@ -258,7 +273,7 @@ class _PreferencesState extends State<_Preferences> {
               child: SizedBox(
                 width: double.infinity,
                 child: PrimaryButton(
-                  label: 'Start matching',
+                  label: tr('Start matching'),
                   onPressed: target == null
                       ? null
                       : () => _search(
@@ -271,11 +286,11 @@ class _PreferencesState extends State<_Preferences> {
                             'topics': topics.toList(),
                           },
                           [
-                            target!.name,
+                            tr(target!.name),
                             exchange.label,
                             if (level != 'any') levelName(level),
                             for (final i in profile.interests)
-                              if (topics.contains(i.id)) i.label,
+                              if (topics.contains(i.id)) tr(i.label),
                           ].join(' · '),
                         ),
                 ),
@@ -344,11 +359,11 @@ class _SearchPage extends StatelessWidget {
                         children: [
                           const _Radar(),
                           _gap,
-                          title('Looking for a partner…'),
+                          title(tr('Looking for a partner…')),
                           _gap,
                           Text(summary, textAlign: TextAlign.center),
                           _gap,
-                          cancel('Cancel'),
+                          cancel(tr('Cancel')),
                         ],
                       );
                     }
@@ -356,20 +371,20 @@ class _SearchPage extends StatelessWidget {
                       return Column(
                         children: [
                           title(switch (state) {
-                            'declined' => 'Your partner declined',
-                            'left' => 'Your partner left',
-                            'timeout' => 'Invitation expired',
-                            'error' => 'Unable to match',
-                            _ => 'Match ended',
+                            'declined' => tr('Your partner declined'),
+                            'left' => tr('Your partner left'),
+                            'timeout' => tr('Invitation expired'),
+                            'error' => tr('Unable to match'),
+                            _ => tr('Match ended'),
                           }),
                           _gap,
                           Text(
                             data['message'] as String? ??
-                                'You can start another search.',
+                                tr('You can start another search.'),
                             textAlign: TextAlign.center,
                           ),
                           _gap,
-                          cancel('Back'),
+                          cancel(tr('Back')),
                         ],
                       );
                     }
@@ -386,7 +401,7 @@ class _SearchPage extends StatelessWidget {
                             Text(label, style: theme.textTheme.bodySmall),
                             for (final skill in partner[key] as List)
                               Text(
-                                "${skill['name']} · ${levelName(skill['level'] as String)}",
+                                '${tr(skill['name'] as String)} · ${levelName(skill['level'] as String)}',
                               ),
                           ],
                         ),
@@ -395,7 +410,7 @@ class _SearchPage extends StatelessWidget {
                     return Column(
                       children: [
                         Text(
-                          'MATCH FOUND',
+                          tr('MATCH FOUND'),
                           style: TextStyle(
                             letterSpacing: 2,
                             fontWeight: FontWeight.bold,
@@ -409,23 +424,23 @@ class _SearchPage extends StatelessWidget {
                               UserAvatar(
                                 name:
                                     partner['nickname'] as String? ??
-                                    'LinguaLink member',
+                                    tr('LinguaLink member'),
                                 url: partner['avatarUrl'] as String?,
                                 size: 82,
                               ),
                               _gap,
                               title(
                                 partner['nickname'] as String? ??
-                                    'LinguaLink member',
+                                    tr('LinguaLink member'),
                               ),
-                              Text(partner['country'] as String? ?? ''),
+                              Text(tr(partner['country'] as String? ?? '')),
                               _gap,
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  skills('Speaks', 'speaks'),
+                                  skills(tr('Speaks'), 'speaks'),
                                   const SizedBox(width: 8),
-                                  skills('Learning', 'learning'),
+                                  skills(tr('Learning'), 'learning'),
                                 ],
                               ),
                               _gap,
@@ -434,7 +449,7 @@ class _SearchPage extends StatelessWidget {
                                 runSpacing: 6,
                                 children: [
                                   for (final i in partner['interests'] as List)
-                                    Pill(i['label'] as String),
+                                    Pill(tr(i['label'] as String)),
                                 ],
                               ),
                               _gap,
@@ -443,7 +458,7 @@ class _SearchPage extends StatelessWidget {
                                   alpha: .14,
                                 ),
                                 child: Text(
-                                  "${exchange.label} · ${(data['languages'] as List).join(' ↔ ')}",
+                                  '${exchange.label} · ${(data['languages'] as List).map((l) => tr(l as String)).join(' ↔ ')}',
                                   textAlign: TextAlign.center,
                                 ),
                               ),
@@ -453,22 +468,25 @@ class _SearchPage extends StatelessWidget {
                         _gap,
                         ...[
                           Text(
-                            "${canAccept
-                                ? 'Accept to match'
-                                : state == 'accepting'
-                                ? 'Accepting…'
-                                : 'Waiting for your partner…'} · ${data['seconds']}s left",
+                            [
+                              canAccept
+                                  ? tr('Accept to match')
+                                  : state == 'accepting'
+                                  ? tr('Accepting…')
+                                  : tr('Waiting for your partner…'),
+                              tr('{n}s left', {'n': '${data['seconds']}'}),
+                            ].join(' · '),
                             textAlign: TextAlign.center,
                           ),
                           _gap,
                           if (canAccept)
                             Row(
                               children: [
-                                Expanded(child: cancel('Decline')),
+                                Expanded(child: cancel(tr('Decline'))),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: PrimaryButton(
-                                    label: 'Accept',
+                                    label: tr('Accept'),
                                     onPressed: data['seconds'] == 0
                                         ? null
                                         : controller.accept,
@@ -477,7 +495,7 @@ class _SearchPage extends StatelessWidget {
                               ],
                             )
                           else
-                            cancel('Cancel'),
+                            cancel(tr('Cancel')),
                         ],
                       ],
                     );

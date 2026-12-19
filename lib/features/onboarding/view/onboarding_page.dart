@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/language/language.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/session/session_cubit.dart';
@@ -36,7 +37,7 @@ class _OnboardingView extends StatelessWidget {
     if (state.warning != null) {
       messenger.showSnackBar(SnackBar(content: Text(state.warning!)));
     } else if (editing) {
-      messenger.showSnackBar(const SnackBar(content: Text('Profile updated.')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('Profile updated.'))));
     }
     if (editing) context.pop();
     // For a new user this moves the session to "ready" and the router to Home.
@@ -97,7 +98,7 @@ class _OnboardingView extends StatelessWidget {
           ? null
           : TextButton(
               onPressed: context.read<SessionCubit>().signOut,
-              child: const Text('Log out'),
+              child: Text(tr('Log out')),
             ),
     );
   }
@@ -107,7 +108,7 @@ class _OnboardingView extends StatelessWidget {
     if (reference == null) {
       return state.status == OnboardingStatus.loadFailed
           ? LoadFailure(
-              message: state.message ?? 'Could not load the language list.',
+              message: state.message ?? tr('Could not load the language list.'),
               onRetry: () =>
                   context.read<OnboardingBloc>().add(const OnboardingStarted()),
             )
@@ -126,7 +127,7 @@ class _OnboardingView extends StatelessWidget {
               // Account creation was step 1 of the whole sign-up.
               step: editing ? index + 1 : index + 2,
               of: editing ? total : total + 1,
-              word: editing ? 'Section' : 'Step',
+              section: editing,
               title: state.step.title,
               subtitle: state.step.subtitle,
             ),
@@ -179,8 +180,8 @@ class _Footer extends StatelessWidget {
                 ),
               PrimaryButton(
                 label: state.isLastStep
-                    ? (editing ? 'Save changes' : 'Finish setup')
-                    : 'Continue',
+                    ? (editing ? tr('Save changes') : tr('Finish setup'))
+                    : tr('Continue'),
                 loading: state.status == OnboardingStatus.submitting,
                 onPressed: () => context.read<OnboardingBloc>().add(
                   const OnboardingNextPressed(),

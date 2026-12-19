@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/language/language.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/widgets.dart';
@@ -17,18 +18,20 @@ Future<void> requestFriend(
   final yes = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      title: Text('Add $nickname?'),
-      content: const Text(
-        'You’ll both see each other’s real names after the request is accepted.',
+      title: Text(tr('Add {name}?', {'name': nickname})),
+      content: Text(
+        tr(
+          'You’ll both see each other’s real names after the request is accepted.',
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(c),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(c, true),
-          child: const Text('Send request'),
+          child: Text(tr('Send request')),
         ),
       ],
     ),
@@ -37,7 +40,7 @@ Future<void> requestFriend(
   String message;
   try {
     await api.post('friends', {'sessionId': sessionId});
-    message = 'Friend request sent.';
+    message = tr('Friend request sent.');
   } on ApiException catch (e) {
     message = e.message;
   }
@@ -101,20 +104,25 @@ class _FriendsPageState extends State<FriendsPage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(remove ? 'Remove friend?' : 'Accept request?'),
+          title: Text(remove ? tr('Remove friend?') : tr('Accept request?')),
           content: Text(
             remove
-                ? 'You and ${row["nickname"]} will only see each other’s nicknames.'
-                : 'You and ${row["nickname"]} will be able to see each other’s real names.',
+                ? tr('You and {name} will only see each other’s nicknames.', {
+                    'name': row['nickname'] as String,
+                  })
+                : tr(
+                    'You and {name} will be able to see each other’s real names.',
+                    {'name': row['nickname'] as String},
+                  ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(c, true),
-              child: Text(remove ? 'Remove' : 'Accept'),
+              child: Text(remove ? tr('Remove') : tr('Accept')),
             ),
           ],
         ),
@@ -137,9 +145,11 @@ class _FriendsPageState extends State<FriendsPage> {
         ),
         const SizedBox(height: 10),
         if (rows.isEmpty)
-          const Panel(
+          Panel(
             child: Text(
-              'After a call, tap Add friend in the summary or select a call in Progress → History.',
+              tr(
+                'After a call, tap Add friend in the summary or select a call in Progress → History.',
+              ),
             ),
           ),
         for (final r in rows)
@@ -167,8 +177,8 @@ class _FriendsPageState extends State<FriendsPage> {
                           key == 'friends'
                               ? r['nickname'] as String
                               : key == 'sent'
-                              ? 'Pending'
-                              : 'Friend request',
+                              ? tr('Pending')
+                              : tr('Friend request'),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -176,22 +186,22 @@ class _FriendsPageState extends State<FriendsPage> {
                   ),
                   if (key == 'received') ...[
                     IconButton(
-                      tooltip: 'Reject',
+                      tooltip: tr('Reject'),
                       onPressed: busy ? null : () => act(r, 'reject'),
                       icon: const Icon(Icons.close),
                     ),
                     FilledButton.tonal(
                       onPressed: busy ? null : () => act(r, 'accept'),
-                      child: const Text('Accept'),
+                      child: Text(tr('Accept')),
                     ),
                   ] else if (key == 'sent')
                     TextButton(
                       onPressed: busy ? null : () => act(r, 'cancel'),
-                      child: const Text('Cancel'),
+                      child: Text(tr('Cancel')),
                     )
                   else
                     IconButton(
-                      tooltip: 'Remove friend',
+                      tooltip: tr('Remove friend'),
                       onPressed: busy ? null : () => act(r, 'remove'),
                       icon: const Icon(Icons.person_remove_outlined),
                     ),
@@ -206,10 +216,10 @@ class _FriendsPageState extends State<FriendsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Friends'),
+      title: Text(tr('Friends')),
       actions: [
         IconButton(
-          tooltip: 'Refresh',
+          tooltip: tr('Refresh'),
           onPressed: busy ? null : () => load(),
           icon: const Icon(Icons.refresh),
         ),
@@ -222,20 +232,20 @@ class _FriendsPageState extends State<FriendsPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(20),
           children: [
-            const Text('Only friends can see your real name.'),
+            Text(tr('Only friends can see your real name.')),
             if (busy) const LinearProgressIndicator(),
             if (error != null)
               ErrorBanner(
                 error!,
                 action: TextButton(
                   onPressed: () => load(),
-                  child: const Text('Retry'),
+                  child: Text(tr('Retry')),
                 ),
               ),
             if (contacts != null) ...[
-              group('received', 'Requests'),
-              group('friends', 'Friends'),
-              group('sent', 'Sent requests'),
+              group('received', tr('Requests')),
+              group('friends', tr('Friends')),
+              group('sent', tr('Sent requests')),
             ],
           ],
         ),

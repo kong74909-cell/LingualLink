@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/app/app.dart';
+import 'package:lingual_link/core/language/language.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/features/notifications/push_notifications.dart';
 import 'package:material_ui/material_ui.dart';
@@ -169,6 +170,7 @@ void main() {
           profiles:
               profiles ?? FakeProfileRepository(profile: completedProfile()),
           theme: ThemeCubit(),
+          language: LanguageCubit(),
           push: PushNotifications(channel, api),
         ),
       );
@@ -235,7 +237,7 @@ void main() {
       channel.incoming.add(mission);
       await settle(t);
       await tapAndSettle(t, find.text('View'));
-      expect(find.text('My vocabulary'), findsOneWidget, reason: 'Learn tab');
+      expect(find.text('Vocabulary'), findsOneWidget, reason: 'Learn tab');
     });
 
     testWidgets('account notifications reload the account; reports are shown', (
@@ -264,7 +266,7 @@ void main() {
         t,
         launch: const PushMessage(PushType.mission, title: 'New mission'),
       );
-      expect(find.text('My vocabulary'), findsOneWidget, reason: 'Learn tab');
+      expect(find.text('Vocabulary'), findsOneWidget, reason: 'Learn tab');
 
       channel.taps.add(const PushMessage(PushType.matchFound));
       await settle(t);

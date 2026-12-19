@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/app/app.dart';
+import 'package:lingual_link/core/language/language.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/core/widgets/brand.dart';
 import 'package:lingual_link/features/auth/data/auth_repository.dart';
@@ -28,6 +29,7 @@ void main() {
         auth: auth ?? FakeAuthRepository(),
         profiles: profiles ?? FakeProfileRepository(),
         theme: theme ?? ThemeCubit(),
+        language: LanguageCubit(),
       ),
     );
     await settle(t);

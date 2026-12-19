@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/language/language.dart';
+import '../../../core/validation/validators.dart';
 import '../../../core/theme/lingua_theme.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/widgets.dart';
@@ -14,23 +16,8 @@ import '../data/models.dart';
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
 
-  static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
   static String _skills(List<LanguageSkill> skills) =>
-      skills.map((s) => '${s.name} (${levelName(s.level)})').join(', ');
+      skills.map((s) => '${tr(s.name)} (${levelName(s.level)})').join(', ');
 
   @override
   Widget build(BuildContext context) {
@@ -39,8 +26,8 @@ class ProfileTab extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final joined = profile.joinedAt?.toLocal();
     final place = [
-      ?profile.country,
-      if (joined != null) 'Joined ${_months[joined.month - 1]} ${joined.year}',
+      if (profile.country case final country?) tr(country),
+      if (joined != null) tr('Joined {date}', {'date': displayMonth(joined)}),
     ].join(' · ');
 
     return ListView(
@@ -74,8 +61,10 @@ class ProfileTab extends StatelessWidget {
                         ),
                         Text(
                           profile.nickname.isEmpty
-                              ? 'Set your nickname'
-                              : 'Nickname · ${profile.nickname}',
+                              ? tr('Set your nickname')
+                              : tr('Nickname · {name}', {
+                                  'name': profile.nickname,
+                                }),
                           style: TextStyle(
                             color: scheme.primary,
                             fontWeight: FontWeight.w600,
@@ -104,12 +93,16 @@ class ProfileTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Speaks: ${_skills(profile.speaks)}',
+                      tr('Speaks: {languages}', {
+                        'languages': _skills(profile.speaks),
+                      }),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Learning: ${_skills(profile.learning)}',
+                      tr('Learning: {languages}', {
+                        'languages': _skills(profile.learning),
+                      }),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     if (profile.interests.isNotEmpty) ...[
@@ -119,7 +112,7 @@ class ProfileTab extends StatelessWidget {
                         runSpacing: 6,
                         children: [
                           for (final i in profile.interests)
-                            Pill(i.label, color: scheme.secondary),
+                            Pill(tr(i.label), color: scheme.secondary),
                         ],
                       ),
                     ],
@@ -128,7 +121,7 @@ class ProfileTab extends StatelessWidget {
               ),
               const SizedBox(height: 22),
               Text(
-                'Connections',
+                tr('Connections'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 10),
@@ -136,7 +129,7 @@ class ProfileTab extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 child: _SettingsRow(
                   icon: 'User12266',
-                  label: 'Friends & requests',
+                  label: tr('Friends & requests'),
                   onTap: () => context.push(Routes.friends),
                 ),
               ),
@@ -147,25 +140,25 @@ class ProfileTab extends StatelessWidget {
                   children: [
                     _SettingsRow(
                       icon: 'User2266',
-                      label: 'Edit profile',
+                      label: tr('Edit profile'),
                       onTap: () => context.push(Routes.editProfile),
                     ),
                     Divider(height: 1, color: scheme.outline),
                     _SettingsRow(
                       icon: 'Languages2266',
-                      label: 'Language preferences',
+                      label: tr('Language preferences'),
                       onTap: () => context.push(Routes.languages),
                     ),
                     Divider(height: 1, color: scheme.outline),
                     _SettingsRow(
                       icon: 'User2266',
-                      label: 'Account settings',
+                      label: tr('Account settings'),
                       onTap: () => context.push(Routes.settings),
                     ),
                     Divider(height: 1, color: scheme.outline),
                     _SettingsRow(
                       icon: 'Shield2266',
-                      label: 'Privacy & safety',
+                      label: tr('Privacy & safety'),
                       onTap: () => context.push(Routes.privacy),
                     ),
                   ],
@@ -194,7 +187,7 @@ class _AvatarWithBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Edit profile photo',
+    label: tr('Edit profile photo'),
     excludeSemantics: true,
     child: InkResponse(
       onTap: onTap,

@@ -1,3 +1,4 @@
+import '../../core/language/language.dart';
 import '../profile/view/friends_page.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -41,13 +42,14 @@ class CallSummary {
   /// The learning language the mission was opened in, if any.
   final LanguageSkill? skill;
 
-  /// New words saved to My vocabulary during the call.
+  /// New words saved to My words during the call.
   final int wordsAdded;
 
   /// True when the partner hung up first.
   final bool partnerLeft;
 
-  String get partnerName => partner['nickname'] as String? ?? 'your partner';
+  String get partnerName =>
+      partner['nickname'] as String? ?? tr('your partner');
 }
 
 String formatDuration(Duration d) {
@@ -111,7 +113,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
           maxWidth: 640,
           padding: const EdgeInsets.fromLTRB(22, 8, 22, 15),
           child: PrimaryButton(
-            label: 'Done',
+            label: tr('Done'),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -130,8 +132,8 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                     header: true,
                     child: Text(
                       s.connected.inMinutes >= 1
-                          ? 'Great session! 🎉'
-                          : 'Session ended',
+                          ? tr('Great session! 🎉')
+                          : tr('Session ended'),
                       style: theme.textTheme.headlineMedium,
                     ),
                   ),
@@ -148,9 +150,13 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                         child: Text(
                           [
                             s.partnerLeft
-                                ? '${s.partnerName} ended the call'
-                                : 'You practised with ${s.partnerName}',
-                            ?country,
+                                ? tr('{name} ended the call', {
+                                    'name': s.partnerName,
+                                  })
+                                : tr('You practised with {name}', {
+                                    'name': s.partnerName,
+                                  }),
+                            if (country != null) tr(country),
                           ].join(' · '),
                           style: TextStyle(
                             fontSize: 15,
@@ -167,28 +173,32 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                       _Tile(
                         glyph: 'Clock507',
                         value: formatDuration(s.connected),
-                        label: 'Duration',
+                        label: tr('Duration'),
                       ),
                       const SizedBox(width: 8),
                       _Tile(
                         glyph: 'Target507',
                         value: '$objectives/${s.lesson?.goals.length ?? 3}',
-                        label: 'Objectives',
+                        label: tr('Objectives'),
                       ),
                       const SizedBox(width: 8),
                       _Tile(
                         glyph: 'Bookmark1463',
                         value: '${s.wordsAdded}',
-                        label: s.wordsAdded == 1 ? 'Word saved' : 'Words saved',
+                        label: s.wordsAdded == 1
+                            ? tr('Word saved')
+                            : tr('Words saved'),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Text(
                     spoke
-                        ? 'Your speaking time is added to Progress.'
-                        : 'Video never connected, so no speaking time was '
-                              'added to Progress.',
+                        ? tr('Your speaking time is added to Progress.')
+                        : tr(
+                            'Video never connected, so no speaking time was '
+                            'added to Progress.',
+                          ),
                     style: TextStyle(
                       fontSize: 13,
                       color: scheme.onSurfaceVariant,
@@ -202,7 +212,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                       onPressed: () =>
                           requestFriend(context, s.sessionId!, s.partnerName),
                       icon: const Icon(Icons.person_add_alt),
-                      label: const Text('Add friend'),
+                      label: Text(tr('Add friend')),
                     ),
                     _safety(context, s.sessionId!),
                   ],
@@ -233,12 +243,15 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Did something go wrong?',
+            tr('Did something go wrong?'),
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           Text(
-            "Reports go to the LinguaLink team. $name isn't told who sent them.",
+            tr(
+              "Reports go to the LinguaLink team. {name} isn't told who sent them.",
+              {'name': name},
+            ),
             style: TextStyle(fontSize: 13, color: muted),
           ),
           const SizedBox(height: 4),
@@ -246,7 +259,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
             children: [
               action(
                 'Flag1659',
-                reported ? 'Reported' : 'Report',
+                reported ? tr('Reported') : tr('Report'),
                 reported
                     ? null
                     : () async {
@@ -267,8 +280,10 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                           SnackBar(
                             content: Text(
                               outcome == ReportOutcome.reportedAndBlocked
-                                  ? 'Report sent and $name is blocked.'
-                                  : 'Report sent. Thank you.',
+                                  ? tr('Report sent and {name} is blocked.', {
+                                      'name': name,
+                                    })
+                                  : tr('Report sent. Thank you.'),
                             ),
                           ),
                         );
@@ -276,7 +291,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
               ),
               action(
                 'Ban1659',
-                blocked ? 'Blocked' : 'Block',
+                blocked ? tr('Blocked') : tr('Block'),
                 blocked
                     ? null
                     : () async {
@@ -317,12 +332,12 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                   ),
                 ),
               ),
-              Pill(complete ? 'Completed' : s.skill!.name),
+              Pill(tr(complete ? 'Completed' : s.skill!.name)),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            'Tick the objectives you covered.',
+            tr('Tick the objectives you covered.'),
             style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
           ),
           if (book.error != null && !book.busy)
@@ -338,7 +353,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                   ),
                   TextButton(
                     onPressed: book.retry,
-                    child: const Text('Try again'),
+                    child: Text(tr('Try again')),
                   ),
                 ],
               ),

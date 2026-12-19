@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/language/language.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/session/session_cubit.dart';
@@ -21,8 +22,9 @@ enum ProfileSection {
   ]),
   photo('Edit profile photo', [OnboardingStep.photo]);
 
-  const ProfileSection(this.title, this.steps);
-  final String title;
+  const ProfileSection(this._title, this.steps);
+  final String _title;
+  String get title => tr(_title);
   final List<OnboardingStep> steps;
 }
 
@@ -74,7 +76,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
           saving = false;
           error = e is ApiException
               ? e.message
-              : 'Could not save changes. Please try again.';
+              : tr('Could not save changes. Please try again.');
         });
       }
     }
@@ -115,8 +117,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
                               onPressed: () => c.read<OnboardingBloc>().add(
                                 const OnboardingStarted(),
                               ),
-                              child: const Text(
-                                'Could not load languages. Retry',
+                              child: Text(
+                                tr('Could not load languages. Retry'),
                               ),
                             )
                           : const CircularProgressIndicator(),
@@ -166,7 +168,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
                               ),
                             ),
                           PrimaryButton(
-                            label: 'Save changes',
+                            label: tr('Save changes'),
                             loading: saving,
                             onPressed: () => save(state),
                           ),

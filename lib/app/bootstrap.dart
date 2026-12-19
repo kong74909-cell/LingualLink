@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/app_config.dart';
+import '../core/language/language.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/secure_session_storage.dart';
 import '../core/theme/lingua_theme.dart';
@@ -61,6 +62,7 @@ Future<void> runLinguaLink() async {
         auth: auth,
         profiles: ApiProfileRepository(api),
         theme: theme,
+        language: LanguageCubit(prefs),
         push: push,
       ),
     ),

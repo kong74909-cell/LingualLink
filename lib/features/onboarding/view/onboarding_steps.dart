@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/language/language.dart';
 import '../../../core/validation/validators.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/widgets.dart';
@@ -81,7 +82,7 @@ class _AboutYouState extends State<_AboutYou> {
         ? ''
         : displayDate(widget.draft.dateOfBirth!),
   );
-  late final _country = TextEditingController(text: widget.draft.country);
+  late final _country = TextEditingController(text: tr(widget.draft.country));
 
   @override
   void initState() {
@@ -115,7 +116,7 @@ class _AboutYouState extends State<_AboutYou> {
       firstDate: DateTime(now.year - 100),
       lastDate: now,
       initialEntryMode: DatePickerEntryMode.calendarOnly,
-      helpText: 'Date of birth',
+      helpText: tr('Date of birth'),
     );
     if (picked == null) return;
     _birth.text = displayDate(picked);
@@ -129,7 +130,7 @@ class _AboutYouState extends State<_AboutYou> {
       builder: (_) => const _CountrySheet(),
     );
     if (picked == null) return;
-    _country.text = picked;
+    _country.text = tr(picked);
     widget.onChanged(widget.draft.copyWith(country: picked));
   }
 
@@ -138,53 +139,54 @@ class _AboutYouState extends State<_AboutYou> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       LabeledField(
-        label: 'Name',
+        label: tr('Name'),
         fieldKey: const ValueKey('about-name'),
         controller: _name,
-        hint: 'Your private name',
+        hint: tr('Your private name'),
         textCapitalization: TextCapitalization.words,
         maxLength: 40,
         validator: Validators.displayName,
       ),
       const SizedBox(height: 18),
       LabeledField(
-        label: 'Nickname',
+        label: tr('Nickname'),
         fieldKey: const ValueKey('about-nickname'),
         controller: _nickname,
-        hint: 'Shown to people you haven’t added',
+        hint: tr('Shown to people you haven’t added'),
         maxLength: 24,
         validator: Validators.nickname,
         textInputAction: TextInputAction.next,
       ),
       const SizedBox(height: 18),
       LabeledField(
-        label: 'Date of birth',
+        label: tr('Date of birth'),
         fieldKey: const ValueKey('about-birth'),
         controller: _birth,
-        hint: 'Choose a date',
+        hint: tr('Choose a date'),
         readOnly: true,
         onTap: _pickBirthDate,
-        helper: 'Never shown to other users.',
+        helper: tr('Never shown to other users.'),
         suffix: const Icon(Icons.calendar_today_outlined),
         validator: (_) => Validators.dateOfBirth(widget.draft.dateOfBirth),
       ),
       const SizedBox(height: 18),
       LabeledField(
-        label: 'Country',
+        label: tr('Country'),
         fieldKey: const ValueKey('about-country'),
         controller: _country,
-        hint: 'Choose your country',
+        hint: tr('Choose your country'),
         readOnly: true,
         onTap: _pickCountry,
         suffix: const Icon(Icons.expand_more_rounded),
       ),
       const SizedBox(height: 18),
       LabeledField(
-        label: 'Short bio (optional)',
+        label: tr('Short bio (optional)'),
         fieldKey: const ValueKey('about-bio'),
         controller: _bio,
-        hint:
-            'For example: Nurse in KL, learning Japanese for a trip to Osaka.',
+        hint: tr(
+          'For example: Nurse in KL, learning Japanese for a trip to Osaka.',
+        ),
         maxLines: 3,
         maxLength: 160,
         textCapitalization: TextCapitalization.sentences,
@@ -206,7 +208,9 @@ class _CountrySheetState extends State<_CountrySheet> {
   @override
   Widget build(BuildContext context) {
     final matches = countries
-        .where((c) => c.toLowerCase().contains(_query.toLowerCase()))
+        .where(
+          (c) => '$c ${tr(c)}'.toLowerCase().contains(_query.toLowerCase()),
+        )
         .toList();
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * .75,
@@ -216,20 +220,20 @@ class _CountrySheetState extends State<_CountrySheet> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Search countries',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                hintText: tr('Search countries'),
+                prefixIcon: const Icon(Icons.search),
               ),
               onChanged: (v) => setState(() => _query = v),
             ),
           ),
           Expanded(
             child: matches.isEmpty
-                ? const Center(child: Text('No country matches that search.'))
+                ? Center(child: Text(tr('No country matches that search.')))
                 : ListView.builder(
                     itemCount: matches.length,
                     itemBuilder: (context, i) => ListTile(
-                      title: Text(matches[i]),
+                      title: Text(tr(matches[i])),
                       onTap: () => Navigator.pop(context, matches[i]),
                     ),
                   ),
@@ -299,12 +303,12 @@ class _Languages extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                learning ? 'I want to learn' : 'I speak fluently',
+                learning ? tr('I want to learn') : tr('I speak fluently'),
                 style: TextStyle(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 4),
               Text(
-                '${chosen.length} of $max chosen',
+                tr('{n} of {max} chosen', {'n': chosen.length, 'max': max}),
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
@@ -315,7 +319,7 @@ class _Languages extends StatelessWidget {
                   for (final language in languages)
                     SelectChip(
                       key: ValueKey('language-${language.code}'),
-                      label: language.name,
+                      label: tr(language.name),
                       selected: chosen.containsKey(language.id),
                       enabled: !full,
                       onTap: () => toggle(language),
@@ -325,7 +329,9 @@ class _Languages extends StatelessWidget {
               if (!learning && draft.learning.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
-                  'Picking a language from your learning list moves it here.',
+                  tr(
+                    'Picking a language from your learning list moves it here.',
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     color: scheme.onSurfaceVariant,
@@ -337,7 +343,9 @@ class _Languages extends StatelessWidget {
         ),
         for (final language in chosenLanguages) ...[
           const SizedBox(height: 18),
-          SectionTitle('My ${language.name} level'),
+          SectionTitle(
+            tr('My {language} level', {'language': tr(language.name)}),
+          ),
           Wrap(
             spacing: 7,
             runSpacing: 8,
@@ -345,7 +353,7 @@ class _Languages extends StatelessWidget {
               for (final l in levels)
                 SelectChip(
                   key: ValueKey('level-${language.code}-${l.code}'),
-                  label: l.label,
+                  label: tr(l.label),
                   violet: true,
                   selected: chosen[language.id] == l.code,
                   onTap: () => setLevel(language, l.code),
@@ -371,27 +379,28 @@ class _Goals extends StatelessWidget {
   final ReferenceData reference;
   final ValueChanged<OnboardingDraft> onChanged;
 
-  static String minutesLabel(int m) => m < 60 ? '$m min' : '${m ~/ 60} hr';
+  static String minutesLabel(int m) =>
+      m < 60 ? tr('{n} min', {'n': m}) : tr('{n} hr', {'n': m ~/ 60});
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SectionTitle('Why are you learning?'),
+      SectionTitle(tr('Why are you learning?')),
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
           for (final goal in reference.goals)
             SelectChip(
-              label: goal.label,
+              label: tr(goal.label),
               selected: draft.goals.contains(goal.slug),
               onTap: () => onChanged(draft.toggleGoal(goal.slug)),
             ),
         ],
       ),
       const SizedBox(height: 24),
-      const SectionTitle('Weekly practice goal'),
+      SectionTitle(tr('Weekly practice goal')),
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -406,7 +415,7 @@ class _Goals extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 24),
-      const SectionTitle('Who do you want to practise with?'),
+      SectionTitle(tr('Who do you want to practise with?')),
       for (final type in ExchangeType.values) ...[
         OptionCard(
           title: type.label,
@@ -417,7 +426,7 @@ class _Goals extends StatelessWidget {
         const SizedBox(height: 10),
       ],
       Text(
-        'You can change these any time from your Profile.',
+        tr('You can change these any time from your Profile.'),
         style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     ],
@@ -445,8 +454,11 @@ class _Interests extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '$count chosen · pick ${OnboardingDraft.minInterests} to '
-          '${OnboardingDraft.maxInterests}',
+          tr('{n} chosen · pick {min} to {max}', {
+            'n': count,
+            'min': OnboardingDraft.minInterests,
+            'max': OnboardingDraft.maxInterests,
+          }),
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -459,7 +471,7 @@ class _Interests extends StatelessWidget {
             for (final interest in reference.interests)
               SelectChip(
                 key: ValueKey('interest-${interest.slug}'),
-                label: interest.label,
+                label: tr(interest.label),
                 selected: draft.interestIds.contains(interest.id),
                 enabled: !full,
                 onTap: () => onChanged(draft.toggleInterest(interest.id)),
@@ -515,13 +527,13 @@ class _Photo extends StatelessWidget {
       bloc.add(OnboardingPhotoChanged(png));
     } on PlatformException {
       messenger.showSnackBar(
-        const SnackBar(content: Text("Couldn't open your photos. Try again.")),
+        SnackBar(content: Text(tr("Couldn't open your photos. Try again."))),
       );
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            "That file isn't a photo we can use. Choose a JPEG or PNG.",
+            tr("That file isn't a photo we can use. Choose a JPEG or PNG."),
           ),
         ),
       );
@@ -536,11 +548,11 @@ class _Photo extends StatelessWidget {
     final hasPhoto = state.photo != null || state.avatarUrl != null;
     String names(Map<int, String> skills) => [
       for (final e in skills.entries)
-        '${reference.languages.firstWhere(
+        '${tr(reference.languages.firstWhere(
               (l) => l.id == e.key,
               orElse: () => const Language(id: 0, code: '', name: '?', nativeName: '?'),
-            ).name} '
-            '(${reference.levelLabel(e.value)})',
+            ).name)} '
+            '(${tr(reference.levelLabel(e.value))})',
     ].join(', ');
 
     return Column(
@@ -558,24 +570,27 @@ class _Photo extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => _takePhoto(context),
           icon: const Icon(Icons.photo_camera_outlined),
-          label: const Text('Take a photo'),
+          label: Text(tr('Take a photo')),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: () => _choosePhoto(context),
           icon: const Icon(Icons.photo_library_outlined),
-          label: const Text('Choose from gallery'),
+          label: Text(tr('Choose from gallery')),
         ),
         if (hasPhoto)
           TextButton(
             onPressed: () => context.read<OnboardingBloc>().add(
               const OnboardingPhotoChanged(null),
             ),
-            child: Text('Remove photo', style: TextStyle(color: scheme.error)),
+            child: Text(
+              tr('Remove photo'),
+              style: TextStyle(color: scheme.error),
+            ),
           ),
         const SizedBox(height: 8),
         Text(
-          'Optional. You can change it at any time.',
+          tr('Optional. You can change it at any time.'),
           textAlign: TextAlign.center,
           style: TextStyle(color: scheme.onSurfaceVariant),
         ),
@@ -586,21 +601,24 @@ class _Photo extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Ready when you are',
+                  tr('Ready when you are'),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
                   ),
                 ),
                 const SizedBox(height: 10),
-                _SummaryLine('Speaks', names(draft.speaks)),
-                _SummaryLine('Learning', names(draft.learning)),
+                _SummaryLine(tr('Speaks'), names(draft.speaks)),
+                _SummaryLine(tr('Learning'), names(draft.learning)),
                 _SummaryLine(
-                  'Weekly goal',
+                  tr('Weekly goal'),
                   '${_Goals.minutesLabel(draft.weeklyGoalMinutes)} · '
-                      '${draft.exchangeType.label}',
+                  '${draft.exchangeType.label}',
                 ),
-                _SummaryLine('Interests', '${draft.interestIds.length} chosen'),
+                _SummaryLine(
+                  tr('Interests'),
+                  tr('{n} chosen', {'n': draft.interestIds.length}),
+                ),
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -610,9 +628,11 @@ class _Photo extends StatelessWidget {
                       color: scheme.tertiary,
                     ),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'You can leave, block or report anyone at any time.',
+                        tr(
+                          'You can leave, block or report anyone at any time.',
+                        ),
                       ),
                     ),
                   ],

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/app/app.dart';
+import 'package:lingual_link/core/language/language.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/features/call/session_summary.dart';
 import 'package:lingual_link/core/network/api_client.dart';
@@ -124,6 +125,7 @@ void main() {
           auth: FakeAuthRepository(signedInAs: 'user-1'),
           profiles: FakeProfileRepository(profile: completedProfile()),
           theme: ThemeCubit(),
+          language: LanguageCubit(),
         ),
       ),
     );
