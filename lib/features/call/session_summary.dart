@@ -1,3 +1,5 @@
+import '../profile/view/friends_page.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,7 +47,7 @@ class CallSummary {
   /// True when the partner hung up first.
   final bool partnerLeft;
 
-  String get partnerName => partner['displayName'] as String? ?? 'your partner';
+  String get partnerName => partner['nickname'] as String? ?? 'your partner';
 }
 
 String formatDuration(Duration d) {
@@ -196,6 +198,12 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                   if (key != null) _mission(context, book, key),
                   if (s.sessionId != null && safety != null) ...[
                     const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          requestFriend(context, s.sessionId!, s.partnerName),
+                      icon: const Icon(Icons.person_add_alt),
+                      label: const Text('Add friend'),
+                    ),
                     _safety(context, s.sessionId!),
                   ],
                 ],

@@ -40,7 +40,7 @@ async function fixture({relay}={}) {
       const name = names.get(id);
       const reverse = name.startsWith('b');
       return {
-        displayName:name,email:'hidden',dateOfBirth:'hidden',status:name==='x'?'suspended':'active',
+        nickname:name,displayName:'private-'+name,email:'hidden',dateOfBirth:'hidden',status:name==='x'?'suspended':'active',
         onboardingCompleted:true, interests:[{id:1},{id:2}],
         speaks:[{languageId:reverse?2:1,name:reverse?'Malay':'English',level:'native'}],
         learning:[{languageId:reverse?1:2,name:reverse?'English':'Malay',level:'beginner'}],
@@ -101,7 +101,10 @@ test('Quick Match wakes a pending search and needs two distinct approvals', asyn
   assert.equal(second.exchange,'mutual');
   assert.equal(second.partner.email,undefined);
   assert.equal(second.partner.dateOfBirth,undefined);
-  assert.equal((await waiting).partner.displayName,'b');
+  const offer = await waiting;
+  assert.equal(offer.partner.nickname,'b');
+  assert.equal(offer.partner.displayName,'b');
+  assert.ok(!JSON.stringify(offer).includes('private-'));
   assert.equal((await c.accept(first.ticket)).body.state,'ended');
   assert.equal((await a.accept(first.ticket)).body.state,'waiting');
   assert.equal((await a.accept(first.ticket)).body.state,'waiting');

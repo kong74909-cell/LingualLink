@@ -84,7 +84,8 @@ const offer = {
   'exchange': 'mutual',
   'languages': ['English', 'Japanese'],
   'partner': {
-    'displayName': 'Nao',
+    'nickname': 'Nao',
+    'displayName': 'Private',
     'country': 'Japan',
     'speaks': [
       {'name': 'Japanese', 'level': 'native'},

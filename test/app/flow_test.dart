@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/app/app.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/core/widgets/brand.dart';
+import 'package:lingual_link/features/auth/data/auth_repository.dart';
 import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,6 +42,7 @@ void main() {
       profile: Profile(
         id: 'user-1',
         email: 'aina@example.com',
+        nickname: 'Mochi',
         displayName: 'Aina',
         dateOfBirth: DateTime(2000, 5, 17),
         onboardingCompleted: false,
@@ -58,6 +62,7 @@ void main() {
     expect(find.text('Tick the box to continue.'), findsOneWidget);
 
     await t.enterText(field('register-name'), 'Aina');
+    await t.enterText(field('register-nickname'), 'Mochi');
     await t.enterText(field('register-email'), 'aina@example.com');
     await t.enterText(field('register-password'), 'lingua2026');
     await t.enterText(field('register-confirm'), 'lingua2027');
@@ -71,6 +76,7 @@ void main() {
     await tapAndSettle(t, find.widgetWithText(FilledButton, 'Create account'));
     expect(auth.lastSignUp, {
       'email': 'aina@example.com',
+      'nickname': 'Mochi',
       'displayName': 'Aina',
     });
 
@@ -189,6 +195,7 @@ void main() {
     await pumpApp(t, auth: FakeAuthRepository(confirmEmail: true));
     await tapAndSettle(t, find.text('Create account'));
     await t.enterText(field('register-name'), 'Aina');
+    await t.enterText(field('register-nickname'), 'Mochi');
     await t.enterText(field('register-email'), 'aina@example.com');
     await t.enterText(field('register-password'), 'lingua2026');
     await t.enterText(field('register-confirm'), 'lingua2026');
@@ -213,6 +220,86 @@ void main() {
     },
   );
 
+  testWidgets('recover a password from login and validate confirmation', (
+    t,
+  ) async {
+    final auth = FakeAuthRepository();
+    await pumpApp(t, auth: auth);
+    await tapAndSettle(t, find.text('I already have an account'));
+    await t.enterText(field('login-email'), 'aina@example.com');
+    await tapAndSettle(t, find.text('Forgot password?'));
+    await tapAndSettle(t, find.text('Send reset email'));
+    expect(auth.resetEmail, 'aina@example.com');
+    await t.enterText(find.byType(EditableText).last, '123456');
+    await tapAndSettle(t, find.text('Verify'));
+    expect(find.text('Reset password'), findsOneWidget);
+    await t.enterText(find.byType(EditableText).first, 'Lingua123');
+    await tapAndSettle(t, find.text('Save password'));
+    expect(auth.updatedPassword, isNull);
+    await t.enterText(find.byType(EditableText).last, 'Lingua123');
+    await tapAndSettle(t, find.text('Save password'));
+    expect(auth.updatedPassword, 'Lingua123');
+  });
+  testWidgets('a reset link that no longer works says so', (t) async {
+    const failure = AuthFailure(AuthFailureKind.unknown, 'Link expired.');
+    final auth = FakeAuthRepository();
+    await pumpApp(t, auth: auth);
+    auth.linkFailure.value = failure;
+    await settle(t);
+    expect(find.text('Link expired.'), findsOneWidget);
+    await tapAndSettle(t, find.text('New link'));
+    expect(find.text('Send reset email'), findsOneWidget);
+
+    // Already on that page, so there is nowhere to send them.
+    auth.linkFailure.value = failure;
+    await settle(t);
+    expect(find.text('Link expired.'), findsOneWidget);
+    expect(find.text('New link'), findsNothing);
+    await t.pump(const Duration(seconds: 11));
+    await settle(t);
+    expect(find.text('Link expired.'), findsNothing);
+
+    // The link was opened twice and the reset page is already there.
+    auth.recovering.value = true;
+    await settle(t);
+    auth.linkFailure.value = failure;
+    await settle(t);
+    expect(find.text('Save password'), findsOneWidget);
+    expect(find.text('Link expired.'), findsNothing);
+  });
+  testWidgets('a reset link that fails as the app starts is shown too', (
+    t,
+  ) async {
+    final auth = FakeAuthRepository();
+    // Arrives while the first page is being built.
+    scheduleMicrotask(
+      () => auth.linkFailure.value = const AuthFailure(
+        AuthFailureKind.unknown,
+        'Link expired.',
+      ),
+    );
+    await pumpApp(t, auth: auth);
+    expect(find.text('Link expired.'), findsOneWidget);
+  });
+  testWidgets('change password from account settings', (t) async {
+    final auth = FakeAuthRepository(signedInAs: 'user-1');
+    await pumpApp(
+      t,
+      auth: auth,
+      profiles: FakeProfileRepository(profile: completedProfile()),
+    );
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Profile')));
+    await tapAndSettle(t, find.text('Account settings'));
+    await tapAndSettle(t, find.text('Change password'));
+    for (var i = 0; i < 3; i++) {
+      await t.enterText(
+        find.byType(EditableText).at(i),
+        i == 0 ? 'OldPass123' : 'Lingua123',
+      );
+    }
+    await tapAndSettle(t, find.text('Save password'));
+    expect(auth.updatedPassword, 'Lingua123');
+  });
   testWidgets('Profile opens language preferences and account settings', (
     t,
   ) async {
@@ -223,9 +310,21 @@ void main() {
     );
     await tapAndSettle(t, find.byKey(const ValueKey('tab-Profile')));
 
-    await tapAndSettle(t, find.text('Language preferences'));
-    expect(find.text('Section 1 of 6'), findsOneWidget);
+    await tapAndSettle(t, find.bySemanticsLabel('Edit profile photo'));
+    expect(find.text('Take a photo'), findsOneWidget);
+    expect(find.text('About you'), findsNothing);
     await tapAndSettle(t, find.byTooltip('Close'));
+    await tapAndSettle(t, find.text('Edit profile'));
+    await t.enterText(field('about-nickname'), '  ');
+    await tapAndSettle(t, find.text('Save changes'));
+    expect(find.text('Enter a nickname.'), findsWidgets);
+    await t.enterText(field('about-nickname'), '小月');
+    await tapAndSettle(t, find.text('Save changes'));
+    expect(find.text('Nickname · 小月'), findsOneWidget);
+    await tapAndSettle(t, find.text('Language preferences'));
+    expect(find.text('Languages you speak'), findsOneWidget);
+    expect(find.text('About you'), findsNothing);
+    await tapAndSettle(t, find.text('Save changes'));
     expect(find.text('Language preferences'), findsOneWidget);
 
     await tapAndSettle(t, find.text('Account settings'));

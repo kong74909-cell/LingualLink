@@ -254,6 +254,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   static OnboardingStep? _stepForField(String field) {
     final name = field.split('.').first;
     return switch (name) {
+      'nickname' ||
       'displayName' ||
       'dateOfBirth' ||
       'country' ||

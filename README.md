@@ -13,7 +13,8 @@ and deployment are tracked separately. Prototype screens do not count.
 ### P0 — Account and live practice
 
 - [x] Email registration, login, session handling and sign out
-- [x] Seven-step onboarding and editable language preferences
+- [x] Password reset by email link that opens the app, and password change while signed in
+- [x] Seven-step onboarding, with separate pages to edit the profile, photo and language preferences
 - [x] Home and Profile with account data, camera and gallery avatars
 - [x] Authenticated API, Supabase profile storage and suspended account checks
 - [x] Quick Match and Preference Match with language, exchange, level and topic filters
@@ -35,6 +36,7 @@ and deployment are tracked separately. Prototype screens do not count.
 - [x] Progress dashboard with weekly goals, completed missions and streaks
 - [x] Dedicated post-call summary screen
 - [x] Reporting and blocking with enforcement in matching
+- [x] Nicknames for partners, and friend requests that reveal real names once accepted
 
 ### P2 — Administration and operations
 
@@ -51,15 +53,28 @@ real Supabase backend:
 - **Sign up and log in** with email and password, with clear error messages
   (wrong password, email already used, weak password, no connection, etc.).
   Email confirmation is supported when it is switched on in Supabase.
-- **7-step onboarding**: account, about you (name, date of birth, country,
-  short bio), languages you speak, languages you want to learn with your level,
+- **Forgot password?** emails a link that opens the app on its *Reset
+  password* page. A link that has expired or was already used says so and
+  offers a new one, and closing the app on that page does not lose the
+  reset. Signed-in members change their password in *Account settings* after
+  entering the current one.
+- **7-step onboarding**: account, about you (name, nickname, date of birth,
+  country, short bio), languages you speak, languages you want to learn with your level,
   goals and weekly practice time, interests, and an optional profile photo
   (camera or gallery).
 - **Home** greets you in the language you are learning and shows your weekly
   goal, languages and interests.
-- **Profile** shows your details and links to *Language preferences* (edit
-  everything from onboarding), *Account settings* (light, dark or system
-  theme, email, community guidelines, log out) and *Privacy & safety*.
+- **Profile** shows your details and links to *Friends & requests*, *Edit
+  profile* (name, nickname, date of birth, country, bio), *Language
+  preferences* (languages, goals, interests), *Account settings* (light, dark
+  or system theme, password, email, community guidelines, log out) and
+  *Privacy & safety*. Tap the photo to change it.
+- **Nicknames and friends.** Partners see only your nickname, languages and
+  interests in matching, calls, chat and history; accounts without a nickname
+  show as *LinguaLink member*. After a call, **Add friend** in the summary or
+  in Progress history sends a request. Once it is accepted, both people see
+  each other's real name and photo under *Friends & requests*, until either
+  removes or blocks the other.
 - Suspended accounts are blocked, and a friendly screen explains missing
   settings or an unreachable server.
 
@@ -230,6 +245,9 @@ emulator, and a free [Supabase](https://supabase.com) project.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
+   For password resets, add `lingualink://auth/reset` under
+   **Authentication → URL Configuration → Redirect URLs**, so the link in the
+   email opens the app.
 3. **API.** Copy `backend/.env.example` to `backend/.env` and fill in
    `SUPABASE_URL` and the secret (service role) key, then:
 
@@ -320,6 +338,8 @@ the project:
 | Calls never connect on some Wi-Fi or mobile networks, and the API log says `No call relay` | No relay is set up, and that network blocks direct calls | Set up the call relay (step 6 above) |
 | The API log says `Relay password not issued (Cloudflare answered 404)` | The key ID is not a TURN key, for example a Serverless SFU app ID or the account ID | Create a key under **Realtime → TURN Server** and use its ID and secret (step 6 above) |
 | The API log says `Relay password not issued (Cloudflare answered 401)` | The secret does not belong to that key | Copy the secret again, or create a new TURN key |
+| The link in a password reset email opens a web page instead of the app | The app's address is not allowed in Supabase | Add `lingualink://auth/reset` to the Redirect URLs (step 2 above), then ask for a new email |
+| A new reset link says it has expired | Gmail groups the emails, so the link you see is from an older one | Open the newest email and tap **•••** at its end to show its link |
 | The admin panel says "No admin access" | The account does not have the admin role | Run the `update public.profiles set role = 'admin' ...` statement in [Admin panel](#admin-panel) |
 | The API stops with `Missing or invalid settings: ...` | `backend/.env` is missing or not filled in | Copy `backend/.env.example` to `backend/.env` and fill it in (step 3 above) |
 

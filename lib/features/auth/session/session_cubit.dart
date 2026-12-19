@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
@@ -38,6 +40,7 @@ class SessionCubit extends Cubit<SessionState> {
     : super(const SessionState(SessionStatus.initializing));
 
   final AuthRepository _auth;
+  ValueListenable<bool> get recovering => _auth.recovering;
   final ProfileRepository _profiles;
 
   /// Runs while the session can still reach the API, such as removing this

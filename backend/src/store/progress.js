@@ -83,6 +83,22 @@ export function progressStore(store, {retryMs = 150, giveUpMs = 25000} = {}) {
 
   return {
     change,
+    // Contacts use their own private file. Share the member lease, but never
+    // acknowledge pending calls when updating a different file.
+    contacts: {
+      read: id => store.readLibrary(id,'contacts.json'),
+      async change(id, apply) {
+        const holder = randomUUID();
+        await open(id, holder);
+        try {
+          const data = await store.readLibrary(id,'contacts.json');
+          apply(data);
+          await store.writeLibrary(id,data,'contacts.json');
+        } finally {
+          await store.closeLibrary(id, holder, []);
+        }
+      },
+    },
     settle,
     /** The member's file, including a call that ended a moment ago on any server. */
     async read(id) {

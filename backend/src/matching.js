@@ -11,7 +11,7 @@ export function searchEntry(profile, input) {
   if (profile.status !== 'active' || !profile.onboardingCompleted) {
     throw new HttpError(403, 'inactive', 'An active, complete profile is required.');
   }
-  const { displayName, country, avatarUrl, learning, speaks, interests } = profile;
+  const { learning, speaks, interests } = profile;
   const target = input.languageId === undefined ? learning[0] :
     learning.find(s => s.languageId === input.languageId);
   const topics = input.topics ?? [];
@@ -22,8 +22,14 @@ export function searchEntry(profile, input) {
   }
   return {
     target, topics, lesson: input.lesson, exchange: input.exchange, level: input.level,
-    partner: { displayName, country, avatarUrl, learning, speaks, interests },
+    partner: publicPartner({ nickname: profile.nickname, learning, speaks, interests }),
   };
+}
+
+// Allowlist both new and previously queued partners. Never trust legacy displayName.
+function publicPartner({nickname, learning, speaks, interests}) {
+  const alias = nickname?.trim() || 'LinguaLink member';
+  return {nickname: alias, displayName: alias, learning, speaks, interests};
 }
 
 function accepts(a, b) {
@@ -96,7 +102,7 @@ export function createMatching({ store, progress, notify, relay, sealer, watch: 
         return event ? [{ ...event, seq }] : [];
       }),
     };
-    return { ticket, state: x.state, partner: x.partner, ...x.plan, sessionId: x.sessionId ?? undefined,
+    return { ticket, state: x.state, partner: x.partner && publicPartner(x.partner), ...x.plan, sessionId: x.sessionId ?? undefined,
       ...call, remainingMs: x.remainingMs };
   }
 

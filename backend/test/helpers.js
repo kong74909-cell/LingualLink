@@ -20,7 +20,7 @@ export const reference = {
 
 export function validOnboarding(overrides = {}) {
   return {
-    displayName: 'Aina',
+    nickname: 'Mochi',displayName: 'Aina',
     dateOfBirth: '2000-05-17',
     country: 'Malaysia',
     bio: '',
@@ -65,7 +65,7 @@ export function fakeStore({ status = 'active' } = {}) {
       return {
         id: userId,
         email,
-        displayName: saved.onboarding?.displayName ?? '',
+        nickname: saved.onboarding?.nickname ?? '',displayName: saved.onboarding?.displayName ?? '',
         status,
         onboardingCompleted: saved.onboarding !== null,
       };

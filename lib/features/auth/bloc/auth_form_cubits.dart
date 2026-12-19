@@ -68,6 +68,7 @@ class RegisterCubit extends Cubit<AuthFormState> {
 
   Future<void> submit({
     required String displayName,
+    required String nickname,
     required String email,
     required String password,
     required DateTime dateOfBirth,
@@ -79,6 +80,7 @@ class RegisterCubit extends Cubit<AuthFormState> {
         email: email,
         password: password,
         displayName: displayName,
+        nickname: nickname.trim(),
         dateOfBirth: dateOfBirth,
       );
       emit(AuthFormState(status: FormStatus.done, outcome: outcome));

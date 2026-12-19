@@ -29,7 +29,9 @@ export function matchQueueStore(supabase, fail) {
       call('match_join', {
         p_user: userId,
         p_ticket: ticket,
-        p_entry: entry,
+        // Existing SQL copies displayName into pending results. Tag new aliases
+        // so results waiting from before the privacy change stay anonymous.
+        p_entry: {...entry, partner: {...entry.partner, displayName: 'nick:v1:' + entry.partner.nickname}},
         p_target: entry.target.languageId,
         p_speaks: entry.partner.speaks.map((s) => s.languageId),
       }),
@@ -60,7 +62,11 @@ export function matchQueueStore(supabase, fail) {
     sweepMatches: () => call('match_sweep', {}),
 
     /** Finished calls to add to the member's file, or null while it is in use. */
-    openLibrary: (userId, holder) => call('library_open', { p_user: userId, p_holder: holder }),
+    async openLibrary(userId, holder) {
+      const calls = await call('library_open', { p_user: userId, p_holder: holder });
+      return calls?.map(c => ({...c, partner: c.partner?.startsWith('nick:v1:')
+        ? c.partner.slice(8) : 'LinguaLink member'})) ?? null;
+    },
     closeLibrary: (userId, holder, saved) =>
       call('library_close', { p_user: userId, p_holder: holder, p_saved: saved }),
     hasUnsavedCalls: (userId) => call('library_unsaved', { p_user: userId }),

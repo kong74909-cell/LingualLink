@@ -6,6 +6,7 @@ import '../../profile/data/models.dart';
 /// Everything the onboarding steps collect, before it is saved.
 class OnboardingDraft extends Equatable {
   const OnboardingDraft({
+    this.nickname = '',
     this.displayName = '',
     this.dateOfBirth,
     this.country = '',
@@ -19,6 +20,7 @@ class OnboardingDraft extends Equatable {
   });
 
   factory OnboardingDraft.fromProfile(Profile p) => OnboardingDraft(
+    nickname: p.nickname,
     displayName: p.displayName,
     dateOfBirth: p.dateOfBirth,
     country: p.country ?? '',
@@ -37,6 +39,7 @@ class OnboardingDraft extends Equatable {
   static const maxInterests = 10;
   static const weeklyGoalOptions = [15, 30, 60, 120, 180];
 
+  final String nickname;
   final String displayName;
   final DateTime? dateOfBirth;
   final String country;
@@ -53,6 +56,7 @@ class OnboardingDraft extends Equatable {
   final Set<int> interestIds;
 
   OnboardingDraft copyWith({
+    String? nickname,
     String? displayName,
     DateTime? dateOfBirth,
     String? country,
@@ -64,6 +68,7 @@ class OnboardingDraft extends Equatable {
     ExchangeType? exchangeType,
     Set<int>? interestIds,
   }) => OnboardingDraft(
+    nickname: nickname ?? this.nickname,
     displayName: displayName ?? this.displayName,
     dateOfBirth: dateOfBirth ?? this.dateOfBirth,
     country: country ?? this.country,
@@ -117,6 +122,7 @@ class OnboardingDraft extends Equatable {
   String? problemFor(OnboardingStep step) => switch (step) {
     OnboardingStep.aboutYou =>
       Validators.displayName(displayName) ??
+          Validators.nickname(nickname) ??
           Validators.dateOfBirth(dateOfBirth) ??
           (country.trim().isEmpty ? 'Choose your country.' : null) ??
           Validators.bio(bio),
@@ -133,6 +139,7 @@ class OnboardingDraft extends Equatable {
   };
 
   Map<String, dynamic> toJson() => {
+    'nickname': nickname.trim(),
     'displayName': displayName.trim(),
     'dateOfBirth': dateOfBirth == null ? null : isoDate(dateOfBirth!),
     'country': country.trim(),
@@ -151,6 +158,7 @@ class OnboardingDraft extends Equatable {
 
   @override
   List<Object?> get props => [
+    nickname,
     displayName,
     dateOfBirth,
     country,
@@ -165,7 +173,7 @@ class OnboardingDraft extends Equatable {
 }
 
 enum OnboardingStep {
-  aboutYou('About you', 'This is how partners will see you.'),
+  aboutYou('About you', 'Partners see your nickname instead of your name.'),
   speak(
     'Languages you speak',
     'Partners learning these can practise with you.',

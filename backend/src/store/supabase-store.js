@@ -1,3 +1,4 @@
+import { nicknameSchema } from '../validation.js';
 import { libraryStore } from './library.js';
 import { matchQueueStore } from './match-queue.js';
 import { randomUUID } from 'node:crypto';
@@ -56,6 +57,13 @@ const ADMIN_ERRORS = {
 /** Database access for the API, through Supabase with the service-role key. */
 export function createSupabaseStore(supabase, { avatarBucket }) {
   const avatarUrl = (path) => supabase.storage.from(avatarBucket).getPublicUrl(path).data.publicUrl;
+
+  async function readNickname(userId) {
+    const {data, error} = await supabase.auth.admin.getUserById(userId);
+    if (error) fail(error);
+    const parsed = nicknameSchema.safeParse(data.user.user_metadata?.nickname);
+    return parsed.success ? parsed.data : '';
+  }
 
   function toProfile(row, email) {
     const skills = (kind) =>
@@ -169,12 +177,22 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
         if (error) fail(error);
         row = await readProfileRow(userId);
       }
-      return toProfile(row, email);
+      const profile = toProfile(row, email);
+      profile.nickname = await readNickname(userId) || (profile.onboardingCompleted ? 'LinguaLink member' : '');
+      return profile;
     },
 
     async saveOnboarding(userId, input) {
       const { error } = await supabase.rpc('save_onboarding', { p_user: userId, p: input });
-      if (!error) return;
+      if (!error) {
+        if (await readNickname(userId) !== input.nickname) {
+          const updated = await supabase.auth.admin.updateUserById(userId, {
+            user_metadata: { nickname: input.nickname },
+          });
+          if (updated.error) fail(updated.error);
+        }
+        return;
+      }
       if (error.code === '23503' || /level_kind_mismatch/.test(error.message)) {
         throw new HttpError(
           422,
@@ -214,6 +232,19 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
 
     // Safety: practice sessions, blocks and reports (0003_safety.sql) ------
 
+    /** Both accounts still exist, are active, and neither blocked the other. */
+    async canConnect(a,b) {
+      const [members,blocks] = await Promise.all([
+        supabase.from('profiles').select('status, suspended_until').in('id',[a,b]),
+        supabase.from('user_blocks').select('id')
+          .in('blocker_id',[a,b]).in('blocked_id',[a,b]).limit(1),
+      ]);
+      if (members.error) fail(members.error);
+      if (blocks.error) fail(blocks.error);
+      return members.data.length === 2 && !blocks.data.length
+        && members.data.every((m) => effectiveStatus(m) === 'active');
+    },
+
     async getSession(id) {
       const { data, error } = await supabase
         .from('practice_sessions')
@@ -248,15 +279,13 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
     async listBlocks(userId) {
       const { data, error } = await supabase
         .from('user_blocks')
-        .select('id, created_at, profile:profiles!user_blocks_blocked_id_fkey ( display_name, avatar_path )')
+        .select('id, created_at, blocked_id')
         .eq('blocker_id', userId)
         .order('created_at', { ascending: false });
       if (error) fail(error);
-      return data.map((r) => ({
-        id: r.id,
-        displayName: r.profile?.display_name || 'LinguaLink member',
-        avatarUrl: r.profile?.avatar_path ? avatarUrl(r.profile.avatar_path) : null,
-        blockedAt: r.created_at,
+      return Promise.all(data.map(async (r) => {
+        const nickname = await readNickname(r.blocked_id) || 'LinguaLink member';
+        return {id: r.id, nickname, displayName: nickname, avatarUrl: null, blockedAt: r.created_at};
       }));
     },
 
