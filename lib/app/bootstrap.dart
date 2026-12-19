@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/app_config.dart';
@@ -32,7 +33,17 @@ Future<void> runLinguaLink() async {
       localStorage: SecureSessionStorage(),
     ),
   );
-  final auth = SupabaseAuthRepository(Supabase.instance.client.auth);
+  const resetOpen = 'password_reset_open';
+  final prefs = await SharedPreferences.getInstance();
+  final auth = SupabaseAuthRepository(
+    Supabase.instance.client.auth,
+    projectUrl: config.supabaseUrl,
+    recovering: prefs.getBool(resetOpen) ?? false,
+  );
+  // Android may close the app while a new password is being chosen.
+  auth.recovering.addListener(
+    () => prefs.setBool(resetOpen, auth.recovering.value),
+  );
   final api = ApiClient(baseUrl: config.apiBaseUrl, tokens: auth);
   final channel = await FirebasePushChannel.start();
   final push = channel == null

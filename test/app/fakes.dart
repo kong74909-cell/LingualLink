@@ -1,5 +1,6 @@
+import 'package:flutter/foundation.dart';
+
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/features/auth/data/auth_repository.dart';
@@ -43,6 +44,27 @@ class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({this.confirmEmail = false, String? signedInAs})
     : _userId = signedInAs;
 
+  @override
+  final recovering = ValueNotifier(false);
+  @override
+  final linkFailure = ValueNotifier<AuthFailure?>(null);
+  String? resetEmail, updatedPassword;
+  @override
+  Future<void> sendReset(String email) async {
+    resetEmail = email;
+  }
+
+  @override
+  Future<void> verifyReset(String email, String proof) async {
+    recovering.value = true;
+  }
+
+  @override
+  Future<void> changePassword(String password, {String? current}) async {
+    updatedPassword = password;
+    recovering.value = false;
+  }
+
   final bool confirmEmail;
   final _changes = StreamController<String?>.broadcast();
   final accounts = <String, String>{};
@@ -67,13 +89,18 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
     required String password,
     required String displayName,
+    required String nickname,
     required DateTime dateOfBirth,
   }) async {
     if (accounts.containsKey(email)) {
       throw const AuthFailure(AuthFailureKind.emailTaken, 'Email taken.');
     }
     accounts[email] = password;
-    lastSignUp = {'email': email, 'displayName': displayName};
+    lastSignUp = {
+      'email': email,
+      'nickname': nickname,
+      'displayName': displayName,
+    };
     if (confirmEmail) return SignUpOutcome.confirmEmail;
     _setUser('user-1');
     return SignUpOutcome.signedIn;
@@ -127,6 +154,7 @@ class FakeProfileRepository implements ProfileRepository {
         const Profile(
           id: 'user-1',
           email: 'aina@example.com',
+          nickname: 'Mochi',
           displayName: 'Aina',
           onboardingCompleted: false,
         );
@@ -147,6 +175,7 @@ class FakeProfileRepository implements ProfileRepository {
     return profile = Profile(
       id: 'user-1',
       email: 'aina@example.com',
+      nickname: draft.nickname.trim(),
       displayName: draft.displayName.trim(),
       dateOfBirth: draft.dateOfBirth,
       country: draft.country,
@@ -177,6 +206,7 @@ class FakeProfileRepository implements ProfileRepository {
 Profile completedProfile({String status = 'active'}) => Profile(
   id: 'user-1',
   email: 'aina@example.com',
+  nickname: 'Mochi',
   displayName: 'Aina',
   onboardingCompleted: true,
   status: status,

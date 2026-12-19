@@ -46,12 +46,52 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
   @override
   void initState() {
     super.initState();
+    widget.auth.linkFailure.addListener(_onLinkFailure);
+    _onLinkFailure();
     final push = widget.push;
     if (push == null) return;
+    session.recovering.addListener(_recoveryChanged);
     _subscriptions
       ..add(session.stream.listen(_onSession))
       ..add(push.received.listen(_onReceived))
       ..add(push.opened.listen(_onOpened));
+  }
+
+  /// Says why a reset link from an email did not open the reset page.
+  void _onLinkFailure() {
+    final failure = widget.auth.linkFailure.value;
+    if (failure == null) return;
+    widget.auth.linkFailure.value = null;
+    // The same link opened twice: the reset page is already there.
+    if (session.recovering.value) return;
+    // The link may have started the app, before there is a page to show it on.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final pages = router.routerDelegate.currentConfiguration;
+      final asking =
+          pages.isNotEmpty && pages.last.matchedLocation == Routes.forgot;
+      _messenger.currentState?.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 10),
+          persist: false,
+          content: Text(failure.message),
+          action: asking || widget.auth.currentUserId != null
+              ? null
+              : SnackBarAction(
+                  label: 'New link',
+                  onPressed: () => router.push(Routes.forgot),
+                ),
+        ),
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _recoveryChanged() {
+    if (!session.recovering.value && widget.auth.currentUserId != null) {
+      _onSession(session.state);
+    }
   }
 
   /// Registers the phone once per signed-in member.
@@ -62,6 +102,8 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
       push.signedOut();
       return;
     }
+    // Recovery temporarily signs in. Keep the notification prompt off the reset form.
+    if (session.recovering.value) return;
     final id = state.profile?.id;
     if (id != null && id != _registeredUser) {
       _registeredUser = id;
@@ -90,6 +132,8 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     for (final s in _subscriptions) {
       s.cancel();
     }
+    widget.auth.linkFailure.removeListener(_onLinkFailure);
+    session.recovering.removeListener(_recoveryChanged);
     router.dispose();
     session.close();
     super.dispose();

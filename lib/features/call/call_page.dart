@@ -29,7 +29,8 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   late final video = VideoCall(widget.controller);
   late final info = widget.controller.state;
   late final partner = info['partner'] as Json;
-  late final String name = partner['displayName'] as String;
+  late final String name =
+      partner['nickname'] as String? ?? 'LinguaLink member';
   late final StreamSubscription<Json> subscription;
   late final StreamSubscription<Json> states;
   late final int wordsBefore;

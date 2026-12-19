@@ -1,3 +1,6 @@
+import '../features/auth/view/password_page.dart';
+import '../features/profile/view/friends_page.dart';
+
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
@@ -8,6 +11,7 @@ import '../features/auth/view/login_page.dart';
 import '../features/auth/view/register_page.dart';
 import '../features/auth/view/status_pages.dart';
 import '../features/auth/view/welcome_page.dart';
+import '../features/profile/view/profile_editor.dart';
 import '../features/home/home_shell.dart';
 import '../features/onboarding/view/onboarding_page.dart';
 import '../features/safety/privacy_page.dart';
@@ -16,6 +20,9 @@ import '../features/settings/settings_page.dart';
 abstract final class Routes {
   static const splash = '/splash';
   static const welcome = '/welcome';
+  static const forgot = '/forgot-password';
+  static const reset = '/reset-password';
+  static const password = '/home/password';
   static const login = '/login';
   static const register = '/register';
   static const verifyEmail = '/verify-email';
@@ -24,10 +31,13 @@ abstract final class Routes {
   static const onboarding = '/onboarding';
   static const home = '/home';
   static const settings = '/home/settings';
+  static const photo = '/home/profile-photo';
+  static const languages = '/home/language-preferences';
   static const editProfile = '/home/edit-profile';
+  static const friends = '/home/friends';
   static const privacy = '/home/privacy';
 
-  static const signedOutPages = {welcome, login, register, verifyEmail};
+  static const signedOutPages = {welcome, login, register, verifyEmail, forgot};
 }
 
 /// Where the user may be for each session status. Null means "stay".
@@ -52,12 +62,27 @@ String? sessionRedirect(SessionStatus status, String location) {
 
 GoRouter buildRouter(SessionCubit session) => GoRouter(
   initialLocation: Routes.splash,
-  refreshListenable: _StreamListenable(session.stream),
-  redirect: (context, state) =>
-      sessionRedirect(session.state.status, state.matchedLocation),
+  refreshListenable: Listenable.merge([
+    _StreamListenable(session.stream),
+    session.recovering,
+  ]),
+  redirect: (context, state) => session.recovering.value
+      ? (state.matchedLocation == Routes.reset ? null : Routes.reset)
+      : sessionRedirect(session.state.status, state.matchedLocation),
   routes: [
     GoRoute(path: Routes.splash, builder: (_, _) => const SplashPage()),
     GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomePage()),
+    GoRoute(
+      path: Routes.forgot,
+      builder: (_, state) => PasswordPage(
+        PasswordMode.forgot,
+        email: state.extra as String? ?? '',
+      ),
+    ),
+    GoRoute(
+      path: Routes.reset,
+      builder: (_, _) => const PasswordPage(PasswordMode.reset),
+    ),
     GoRoute(path: Routes.login, builder: (_, _) => const LoginPage()),
     GoRoute(path: Routes.register, builder: (_, _) => const RegisterPage()),
     GoRoute(
@@ -72,11 +97,24 @@ GoRouter buildRouter(SessionCubit session) => GoRouter(
       path: Routes.home,
       builder: (_, _) => const HomeShell(),
       routes: [
+        GoRoute(path: 'friends', builder: (_, _) => const FriendsPage()),
+        GoRoute(
+          path: 'password',
+          builder: (_, _) => const PasswordPage(PasswordMode.change),
+        ),
         GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
         GoRoute(path: 'privacy', builder: (_, _) => const PrivacySafetyPage()),
         GoRoute(
           path: 'edit-profile',
-          builder: (_, _) => const OnboardingPage(editing: true),
+          builder: (_, _) => const ProfileEditor(ProfileSection.details),
+        ),
+        GoRoute(
+          path: 'profile-photo',
+          builder: (_, _) => const ProfileEditor(ProfileSection.photo),
+        ),
+        GoRoute(
+          path: 'language-preferences',
+          builder: (_, _) => const ProfileEditor(ProfileSection.languages),
         ),
       ],
     ),

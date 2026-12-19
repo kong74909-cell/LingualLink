@@ -126,6 +126,9 @@ an in-memory store. All use fake tokens.
 | PUT | /match/:ticket/accept | user | Accept the proposed partner |
 | PUT | /match/:ticket/events | user | Send chat and WebRTC signalling to the partner |
 | DELETE | /match/:ticket | user | Leave the queue or end the call |
+| GET | /friends | user | Friends and requests: `received`, `sent` or `friends`; real names only for friends |
+| POST | /friends | user | Send a request to the other person in a call: `sessionId` |
+| PUT | /friends/:id | user | `action`: accept, reject, cancel or remove |
 | POST | /safety/reports | user | Report the other person in a call (optionally block them) |
 | GET | /safety/blocks | user | People you blocked |
 | PUT | /safety/blocks | user | Block the other person in a call |

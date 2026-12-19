@@ -108,7 +108,16 @@ class _LoginViewState extends State<_LoginView> {
                               setState(() => _showPassword = !_showPassword),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => context.push(
+                            Routes.forgot,
+                            extra: _email.text.trim(),
+                          ),
+                          child: const Text('Forgot password?'),
+                        ),
+                      ),
                       if (state.failure != null) ...[
                         ErrorBanner(
                           state.failure!.message,

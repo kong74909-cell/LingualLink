@@ -1,3 +1,4 @@
+import { friendships, friendRoutes } from './routes/friends.js';
 import { progressStore } from './store/progress.js';
 import { learnRoutes } from './routes/learn.js';
 import { createMatching } from './matching.js';
@@ -50,7 +51,9 @@ export function createApp({
   api.use('/reference', referenceRoutes(store));
   api.use('/learn', requireAuth(verifyToken), learnRoutes(store,progress));
   api.use('/match', requireAuth(verifyToken), matchRoutes(store,matching));
-  api.use('/safety', requireAuth(verifyToken), safetyRoutes(store));
+  const friends = friendships(store,progress.contacts);
+  api.use('/friends', requireAuth(verifyToken), friendRoutes(friends));
+  api.use('/safety', requireAuth(verifyToken), safetyRoutes(store, friends));
   api.use('/users', requireAuth(verifyToken), userRoutes(store));
   api.use('/admin', requireAuth(verifyToken), adminRoutes(store, notify));
 

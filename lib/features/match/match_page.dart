@@ -407,12 +407,17 @@ class _SearchPage extends StatelessWidget {
                           child: Column(
                             children: [
                               UserAvatar(
-                                name: partner['displayName'] as String,
+                                name:
+                                    partner['nickname'] as String? ??
+                                    'LinguaLink member',
                                 url: partner['avatarUrl'] as String?,
                                 size: 82,
                               ),
                               _gap,
-                              title(partner['displayName'] as String),
+                              title(
+                                partner['nickname'] as String? ??
+                                    'LinguaLink member',
+                              ),
                               Text(partner['country'] as String? ?? ''),
                               _gap,
                               Row(

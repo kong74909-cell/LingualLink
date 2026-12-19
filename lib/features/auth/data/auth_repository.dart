@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -44,21 +46,107 @@ abstract interface class AuthRepository implements AccessTokenSource {
     required String email,
     required String password,
     required String displayName,
+    required String nickname,
     required DateTime dateOfBirth,
   });
 
   Future<void> signIn({required String email, required String password});
   Future<void> resendConfirmation(String email);
   Future<void> signOut();
+  ValueNotifier<bool> get recovering;
+
+  /// Why the last reset link could not be used, until the app has shown it.
+  ValueNotifier<AuthFailure?> get linkFailure;
+  Future<void> sendReset(String email);
+  Future<void> verifyReset(String email, String proof);
+  Future<void> changePassword(String password, {String? current});
 }
 
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._auth);
+  /// [recovering] is true when the app closed before the new password was
+  /// saved: the reset link has signed the member in by then.
+  SupabaseAuthRepository(
+    this._auth, {
+    required this.projectUrl,
+    bool recovering = false,
+  }) : recovering = ValueNotifier(recovering && _auth.currentSession != null);
+  final String projectUrl;
   final GoTrueClient _auth;
 
   @override
-  Stream<String?> get userChanges =>
-      _auth.onAuthStateChange.map((state) => state.session?.user.id).distinct();
+  final ValueNotifier<bool> recovering;
+  @override
+  final linkFailure = ValueNotifier<AuthFailure?>(null);
+  @override
+  Future<void> sendReset(String email) => _guard(
+    () => _auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: 'lingualink://auth/reset',
+    ),
+  );
+  @override
+  Future<void> verifyReset(String email, String proof) => _guard(() async {
+    final value = proof.trim();
+    if (RegExp(r'^\d{6,10}$').hasMatch(value)) {
+      await _auth.verifyOTP(
+        email: email.trim(),
+        token: value,
+        type: OtpType.recovery,
+      );
+    } else {
+      final uri = Uri.tryParse(value);
+      final token = uri?.queryParameters['token'];
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          uri.host != Uri.parse(projectUrl).host ||
+          uri.path != '/auth/v1/verify' ||
+          uri.queryParameters['type'] != 'recovery' ||
+          token == null ||
+          token.isEmpty) {
+        throw const AuthFailure(
+          AuthFailureKind.unknown,
+          'Enter the code or copy the original reset link from your email.',
+        );
+      }
+      await _auth.verifyOTP(tokenHash: token, type: OtpType.recovery);
+    }
+  });
+  @override
+  Future<void> changePassword(String password, {String? current}) =>
+      _guard(() async {
+        if (current != null) {
+          final email = _auth.currentUser?.email;
+          if (email == null) {
+            throw const AuthFailure(AuthFailureKind.unknown, 'Log in again.');
+          }
+          await _auth.signInWithPassword(email: email, password: current);
+        } else if (!recovering.value) {
+          throw const AuthFailure(
+            AuthFailureKind.unknown,
+            'Request a new reset link.',
+          );
+        }
+        await _auth.updateUser(
+          UserAttributes(password: password, currentPassword: current),
+        );
+        recovering.value = false;
+      });
+  @override
+  Stream<String?> get userChanges => _auth.onAuthStateChange
+      // Links that fail arrive here as errors, and so do lost connections,
+      // which the auth client retries by itself.
+      .handleError((Object e) {
+        final failure = e is AuthException ? describeLinkError(e) : null;
+        if (failure != null) linkFailure.value = failure;
+      })
+      .map((state) {
+        if (state.event == AuthChangeEvent.passwordRecovery) {
+          recovering.value = true;
+        }
+        if (state.session == null) recovering.value = false;
+        return state.session?.user.id;
+      })
+      .distinct();
 
   @override
   String? get currentUserId => _auth.currentUser?.id;
@@ -80,6 +168,7 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
     required String displayName,
+    required String nickname,
     required DateTime dateOfBirth,
   }) => _guard(() async {
     final response = await _auth.signUp(
@@ -87,6 +176,7 @@ class SupabaseAuthRepository implements AuthRepository {
       password: password,
       data: {
         'display_name': displayName.trim(),
+        'nickname': nickname.trim(),
         'date_of_birth': isoDate(dateOfBirth),
       },
     );
@@ -134,9 +224,48 @@ class SupabaseAuthRepository implements AuthRepository {
   );
 }
 
+/// What to tell someone whose reset link did not work, or null when [e] is not
+/// about a link.
+AuthFailure? describeLinkError(AuthException e) {
+  // Errors carried by the link itself have their code in statusCode.
+  final codes = {e.code, e.statusCode};
+  if (e.message.contains('Code verifier') ||
+      codes.contains('bad_code_verifier')) {
+    return const AuthFailure(
+      AuthFailureKind.unknown,
+      'Open the reset link on the phone where you asked for it, or ask for a new one here.',
+    );
+  }
+  const expired = {
+    'otp_expired',
+    'access_denied',
+    'flow_state_expired',
+    'flow_state_not_found',
+  };
+  if (codes.any(expired.contains)) {
+    return const AuthFailure(
+      AuthFailureKind.unknown,
+      'This reset link has expired or was already used. Open the newest email, or ask for a new one.',
+    );
+  }
+  return null;
+}
+
 AuthFailure describeAuthException(AuthException e) {
   final code = e.code ?? '';
   final message = e.message.toLowerCase();
+  if (code == 'otp_expired' || code == 'otp_disabled') {
+    return const AuthFailure(
+      AuthFailureKind.unknown,
+      'The reset code has expired or is invalid. Request another email.',
+    );
+  }
+  if (code == 'same_password') {
+    return const AuthFailure(
+      AuthFailureKind.weakPassword,
+      'Choose a different password.',
+    );
+  }
   if (code == 'invalid_credentials' || message.contains('invalid login')) {
     return const AuthFailure(
       AuthFailureKind.invalidCredentials,

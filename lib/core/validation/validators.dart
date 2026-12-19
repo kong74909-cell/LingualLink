@@ -31,6 +31,15 @@ abstract final class Validators {
   ) =>
       (value) => value == original() ? null : 'The passwords do not match.';
 
+  static String? nickname(String? value) {
+    final name = value?.trim() ?? '';
+    if (!RegExp(r'[\p{L}\p{N}\p{S}]', unicode: true).hasMatch(name)) {
+      return 'Enter a nickname.';
+    }
+    if (name.length > 24) return 'Keep your nickname to 24 characters.';
+    return null;
+  }
+
   static String? displayName(String? value) {
     final v = value?.trim() ?? '';
     if (v.length < 2) return 'Your name needs at least 2 characters.';

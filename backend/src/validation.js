@@ -34,8 +34,11 @@ function hasDuplicates(values) {
   return new Set(values).size !== values.length;
 }
 
+export const nicknameSchema = z.string().trim().max(24).regex(/[\p{L}\p{N}\p{S}]/u, 'Enter a nickname.');
+
 export const onboardingSchema = z
   .object({
+    nickname: nicknameSchema,
     displayName: z
       .string()
       .trim()

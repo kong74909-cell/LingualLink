@@ -222,6 +222,7 @@ void main() {
         profile: Profile(
           id: 'u',
           email: 'a@b.co',
+          nickname: 'Mochi',
           displayName: 'Aina',
           dateOfBirth: DateTime(2000, 5, 17),
           onboardingCompleted: false,
@@ -271,6 +272,7 @@ void main() {
     });
 
     final complete = OnboardingDraft(
+      nickname: 'Mochi',
       displayName: ' Aina ',
       dateOfBirth: DateTime(2000, 5, 17),
       country: 'Malaysia',
@@ -321,6 +323,7 @@ void main() {
         ),
       );
       expect(repo.savedJson, {
+        'nickname': 'Mochi',
         'displayName': 'Aina',
         'dateOfBirth': '2000-05-17',
         'country': 'Malaysia',

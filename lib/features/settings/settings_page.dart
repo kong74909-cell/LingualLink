@@ -1,3 +1,5 @@
+import '../../app/router.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -122,6 +124,16 @@ class SettingsPage extends StatelessWidget {
                           ),
                           title: const Text('Email'),
                           subtitle: Text(profile.email ?? ''),
+                        ),
+                        Divider(height: 1, color: scheme.outline),
+                        ListTile(
+                          leading: Icon(
+                            Icons.lock_outline,
+                            color: scheme.tertiary,
+                          ),
+                          title: const Text('Change password'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push(Routes.password),
                         ),
                         Divider(height: 1, color: scheme.outline),
                         ListTile(

@@ -20,19 +20,24 @@ export function libraryStore(supabase) {
   }
 
   return {
-    async readLibrary(id) {
-      const empty = {words:[],done:[],notes:{}};
+    async readLibrary(id, file='library.json') {
+      const empty = file === 'contacts.json' ? {} : {words:[],done:[],notes:{}};
       if (!await available(false)) return empty;
-      const listed = await files.list(id,{limit:1,search:'library.json'});
+      const listed = await files.list(id,{limit:1,search:file});
       if (listed.error) throw listed.error;
-      if (!listed.data.some(item=>item.name==='library.json')) return empty;
-      const {data,error} = await files.download(id+'/library.json');
+      if (!listed.data.some(item=>item.name===file)) return empty;
+      const {data,error} = await files.download(id+'/'+file);
       if (error) throw error;
-      return JSON.parse(await data.text());
+      const book = JSON.parse(await data.text());
+      if (!book.nicknameHistory) {
+        for (const call of book.history ?? []) call.partner = 'LinguaLink member';
+      }
+      delete book.nicknameHistory;
+      return book;
     },
-    async writeLibrary(id, book) {
+    async writeLibrary(id, book, file='library.json') {
       await available(true);
-      const {error} = await files.upload(id+'/library.json',Buffer.from(JSON.stringify(book)),{
+      const {error} = await files.upload(id+'/'+file,Buffer.from(JSON.stringify(file === 'contacts.json' ? book : {...book, nicknameHistory: true})),{
         contentType:'application/json', cacheControl:'0', upsert:true,
       });
       if (error) throw error;

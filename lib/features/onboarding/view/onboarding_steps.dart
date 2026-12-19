@@ -28,7 +28,7 @@ class OnboardingStepView extends StatelessWidget {
   Widget build(BuildContext context) {
     void change(OnboardingDraft d) =>
         context.read<OnboardingBloc>().add(OnboardingDraftChanged(d));
-    final reference = state.reference!;
+    late final reference = state.reference!;
     return switch (step) {
       OnboardingStep.aboutYou => _AboutYou(
         draft: state.draft,
@@ -73,6 +73,7 @@ class _AboutYou extends StatefulWidget {
 }
 
 class _AboutYouState extends State<_AboutYou> {
+  late final _nickname = TextEditingController(text: widget.draft.nickname);
   late final _name = TextEditingController(text: widget.draft.displayName);
   late final _bio = TextEditingController(text: widget.draft.bio);
   late final _birth = TextEditingController(
@@ -85,6 +86,9 @@ class _AboutYouState extends State<_AboutYou> {
   @override
   void initState() {
     super.initState();
+    _nickname.addListener(
+      () => widget.onChanged(widget.draft.copyWith(nickname: _nickname.text)),
+    );
     _name.addListener(
       () => widget.onChanged(widget.draft.copyWith(displayName: _name.text)),
     );
@@ -95,7 +99,7 @@ class _AboutYouState extends State<_AboutYou> {
 
   @override
   void dispose() {
-    for (final c in [_name, _bio, _birth, _country]) {
+    for (final c in [_nickname, _name, _bio, _birth, _country]) {
       c.dispose();
     }
     super.dispose();
@@ -137,10 +141,20 @@ class _AboutYouState extends State<_AboutYou> {
         label: 'Name',
         fieldKey: const ValueKey('about-name'),
         controller: _name,
-        hint: 'What partners will call you',
+        hint: 'Your private name',
         textCapitalization: TextCapitalization.words,
         maxLength: 40,
         validator: Validators.displayName,
+      ),
+      const SizedBox(height: 18),
+      LabeledField(
+        label: 'Nickname',
+        fieldKey: const ValueKey('about-nickname'),
+        controller: _nickname,
+        hint: 'Shown to people you haven’t added',
+        maxLength: 24,
+        validator: Validators.nickname,
+        textInputAction: TextInputAction.next,
       ),
       const SizedBox(height: 18),
       LabeledField(
@@ -518,7 +532,7 @@ class _Photo extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final draft = state.draft;
-    final reference = state.reference!;
+    late final reference = state.reference!;
     final hasPhoto = state.photo != null || state.avatarUrl != null;
     String names(Map<int, String> skills) => [
       for (final e in skills.entries)
@@ -561,46 +575,51 @@ class _Photo extends StatelessWidget {
           ),
         const SizedBox(height: 8),
         Text(
-          'Optional. Partners see it when you match.',
+          'Optional. You can change it at any time.',
           textAlign: TextAlign.center,
           style: TextStyle(color: scheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 24),
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                editing ? 'Your profile' : 'Ready when you are',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 10),
-              _SummaryLine('Speaks', names(draft.speaks)),
-              _SummaryLine('Learning', names(draft.learning)),
-              _SummaryLine(
-                'Weekly goal',
-                '${_Goals.minutesLabel(draft.weeklyGoalMinutes)} · '
-                    '${draft.exchangeType.label}',
-              ),
-              _SummaryLine('Interests', '${draft.interestIds.length} chosen'),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Icon(Icons.shield_outlined, size: 18, color: scheme.tertiary),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'You can leave, block or report anyone at any time.',
-                    ),
+        if (!editing) const SizedBox(height: 24),
+        if (!editing)
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ready when you are',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 10),
+                _SummaryLine('Speaks', names(draft.speaks)),
+                _SummaryLine('Learning', names(draft.learning)),
+                _SummaryLine(
+                  'Weekly goal',
+                  '${_Goals.minutesLabel(draft.weeklyGoalMinutes)} · '
+                      '${draft.exchangeType.label}',
+                ),
+                _SummaryLine('Interests', '${draft.interestIds.length} chosen'),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.shield_outlined,
+                      size: 18,
+                      color: scheme.tertiary,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'You can leave, block or report anyone at any time.',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

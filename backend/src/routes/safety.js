@@ -33,7 +33,12 @@ const blockBody = z.strictObject({ sessionId: z.uuid() });
  * looks up who the other person in that call was, so the app never learns
  * another user's id and nobody can report someone they have not met.
  */
-export function safetyRoutes(store) {
+export function safetyRoutes(store, friends) {
+  async function block(me,peer,sessionId) {
+    const id = await store.addBlock(me,peer,sessionId);
+    if (store.canConnect) await friends.disconnect(me,peer);
+    return id;
+  }
   const router = Router();
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
@@ -62,7 +67,7 @@ export function safetyRoutes(store) {
         details: input.details || null,
         priority: HIGH_PRIORITY.has(input.reason) ? 'high' : 'medium',
       });
-      if (input.block) await store.addBlock(req.user.id, reported, input.sessionId);
+      if (input.block) await block(req.user.id, reported, input.sessionId);
       res.status(201).json({ id, blocked: input.block === true });
     },
   );
@@ -74,7 +79,7 @@ export function safetyRoutes(store) {
   router.put('/blocks', async (req, res) => {
     const { sessionId } = parseBody(blockBody, req.body);
     const blocked = await partnerIn(sessionId, req.user.id);
-    res.json({ id: await store.addBlock(req.user.id, blocked, sessionId) });
+    res.json({ id: await block(req.user.id, blocked, sessionId) });
   });
 
   router.delete('/blocks/:id', async (req, res) => {

@@ -28,6 +28,7 @@ class _RegisterView extends StatefulWidget {
 
 class _RegisterViewState extends State<_RegisterView> {
   final _form = GlobalKey<FormState>();
+  final _nickname = TextEditingController();
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -40,7 +41,7 @@ class _RegisterViewState extends State<_RegisterView> {
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _password, _confirm, _birth]) {
+    for (final c in [_nickname, _name, _email, _password, _confirm, _birth]) {
       c.dispose();
     }
     super.dispose();
@@ -69,6 +70,7 @@ class _RegisterViewState extends State<_RegisterView> {
     setState(() => _showAgreementError = !_agreed);
     if (!valid || !_agreed) return;
     context.read<RegisterCubit>().submit(
+      nickname: _nickname.text,
       displayName: _name.text,
       email: _email.text,
       password: _password.text,
@@ -115,12 +117,22 @@ class _RegisterViewState extends State<_RegisterView> {
                           label: 'Your name',
                           fieldKey: const ValueKey('register-name'),
                           controller: _name,
-                          hint: 'What partners will call you',
+                          hint: 'Your private name',
                           textCapitalization: TextCapitalization.words,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.givenName],
                           maxLength: 40,
                           validator: Validators.displayName,
+                        ),
+                        const SizedBox(height: 18),
+                        LabeledField(
+                          label: 'Nickname',
+                          fieldKey: const ValueKey('register-nickname'),
+                          controller: _nickname,
+                          hint: 'Shown to people you haven’t added',
+                          maxLength: 24,
+                          validator: Validators.nickname,
+                          textInputAction: TextInputAction.next,
                         ),
                         const SizedBox(height: 18),
                         LabeledField(

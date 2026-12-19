@@ -70,6 +70,8 @@ test('private storage adapter creates only on save, reloads and refuses public a
  assert.equal(bucket.public,false);
  assert.deepEqual(await api.readLibrary('a'),book);
  assert.deepEqual((await api.readLibrary('b')).words,[]);
+ files.set('b/library.json',JSON.stringify({history:[{partner:'Private',ms:500}]}));
+ assert.deepEqual((await api.readLibrary('b')).history,[{partner:'LinguaLink member',ms:500}]);
  bucket.public=true;
  await assert.rejects(api.readLibrary('a'),/private/);
 });

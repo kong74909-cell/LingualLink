@@ -1,3 +1,6 @@
+import '../profile/view/friends_page.dart';
+import '../safety/safety_repository.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -310,6 +313,15 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                     ),
                   for (final item in book.history.take(limit))
                     ListTile(
+                      onTap:
+                          item['id'] is String &&
+                              context.read<SafetyRepository?>() != null
+                          ? () => requestFriend(
+                              context,
+                              item['id'] as String,
+                              item['partner'] as String,
+                            )
+                          : null,
                       contentPadding: EdgeInsets.zero,
                       leading: UserAvatar(
                         name: item['partner'] as String,

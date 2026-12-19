@@ -168,6 +168,7 @@ class Profile extends Equatable {
   const Profile({
     required this.id,
     required this.email,
+    this.nickname = '',
     required this.displayName,
     required this.onboardingCompleted,
     this.dateOfBirth,
@@ -188,6 +189,7 @@ class Profile extends Equatable {
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
     id: j['id'] as String,
     email: j['email'] as String?,
+    nickname: j['nickname'] as String? ?? '',
     displayName: (j['displayName'] as String?) ?? '',
     dateOfBirth: parseIsoDate(j['dateOfBirth'] as String?),
     country: j['country'] as String?,
@@ -216,6 +218,7 @@ class Profile extends Equatable {
 
   final String id;
   final String? email;
+  final String nickname;
   final String displayName;
   final DateTime? dateOfBirth;
   final String? country;
@@ -239,6 +242,7 @@ class Profile extends Equatable {
   Profile withAvatar(String? url) => Profile(
     id: id,
     email: email,
+    nickname: nickname,
     displayName: displayName,
     dateOfBirth: dateOfBirth,
     country: country,
@@ -260,6 +264,7 @@ class Profile extends Equatable {
   List<Object?> get props => [
     id,
     email,
+    nickname,
     displayName,
     dateOfBirth,
     country,

@@ -57,7 +57,7 @@ class ProfileTab extends StatelessWidget {
                   _AvatarWithBadge(
                     name: profile.displayName,
                     url: profile.avatarUrl,
-                    onTap: () => context.push(Routes.editProfile),
+                    onTap: () => context.push(Routes.photo),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -70,6 +70,15 @@ class ProfileTab extends StatelessWidget {
                             fontSize: 25,
                             letterSpacing: -1,
                             fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          profile.nickname.isEmpty
+                              ? 'Set your nickname'
+                              : 'Nickname · ${profile.nickname}',
+                          style: TextStyle(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         if (place.isNotEmpty)
@@ -124,25 +133,11 @@ class ProfileTab extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Panel(
-                child: Row(
-                  children: [
-                    Glyph(
-                      'User12266',
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'No connections yet. Partners you practise with will '
-                        'appear here once matching opens.',
-                        style: TextStyle(
-                          height: 1.4,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
+                padding: EdgeInsets.zero,
+                child: _SettingsRow(
+                  icon: 'User12266',
+                  label: 'Friends & requests',
+                  onTap: () => context.push(Routes.friends),
                 ),
               ),
               const SizedBox(height: 22),
@@ -151,9 +146,15 @@ class ProfileTab extends StatelessWidget {
                 child: Column(
                   children: [
                     _SettingsRow(
+                      icon: 'User2266',
+                      label: 'Edit profile',
+                      onTap: () => context.push(Routes.editProfile),
+                    ),
+                    Divider(height: 1, color: scheme.outline),
+                    _SettingsRow(
                       icon: 'Languages2266',
                       label: 'Language preferences',
-                      onTap: () => context.push(Routes.editProfile),
+                      onTap: () => context.push(Routes.languages),
                     ),
                     Divider(height: 1, color: scheme.outline),
                     _SettingsRow(
@@ -193,7 +194,7 @@ class _AvatarWithBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Edit profile photo and details',
+    label: 'Edit profile photo',
     excludeSemantics: true,
     child: InkResponse(
       onTap: onTap,
