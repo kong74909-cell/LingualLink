@@ -8,6 +8,7 @@ import '../../../core/validation/validators.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../widgets/avatar_camera.dart';
+import '../../learn/course.dart';
 import '../../profile/data/models.dart';
 import '../bloc/onboarding_bloc.dart';
 import '../bloc/onboarding_draft.dart';
@@ -269,10 +270,17 @@ class _Languages extends StatelessWidget {
     final max = learning
         ? OnboardingDraft.maxLearning
         : OnboardingDraft.maxSpoken;
-    // Languages the user speaks are not offered for learning.
-    final languages = learning
-        ? reference.languages.where((l) => !draft.speaks.containsKey(l.id))
-        : reference.languages;
+    // Only languages with practice in Learn are offered for learning, and not
+    // the ones the user speaks. One chosen before this rule stays until the
+    // user removes it.
+    bool practised(Language l) => Course.languages.containsKey(l.code);
+    final languages = [
+      for (final l in reference.languages)
+        if (!learning ||
+            !draft.speaks.containsKey(l.id) &&
+                (practised(l) || chosen.containsKey(l.id)))
+          l,
+    ];
 
     void toggle(Language language) => onChanged(
       learning
@@ -326,12 +334,26 @@ class _Languages extends StatelessWidget {
                     ),
                 ],
               ),
-              if (!learning && draft.learning.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
+              for (final note in [
+                if (!learning && draft.learning.isNotEmpty)
                   tr(
                     'Picking a language from your learning list moves it here.',
                   ),
+                if (learning && languages.isEmpty)
+                  tr(
+                    'You speak every language that has practice in Learn. To learn one of them, remove it from the languages you speak.',
+                  ),
+                if (learning)
+                  for (final l in languages)
+                    if (!practised(l))
+                      tr(
+                        '{language} has no practice in Learn. Once you remove it, you cannot choose it again.',
+                        {'language': tr(l.name)},
+                      ),
+              ]) ...[
+                const SizedBox(height: 12),
+                Text(
+                  note,
                   style: TextStyle(
                     fontSize: 12,
                     color: scheme.onSurfaceVariant,

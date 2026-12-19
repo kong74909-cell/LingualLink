@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -14,6 +15,7 @@ class VideoCall extends ChangeNotifier {
   var remote = RTCVideoRenderer();
   final _pending = <RTCIceCandidate>[];
   RTCPeerConnection? _pc;
+  RTCDataChannel? _mediaChannel;
   MediaStream? _media;
   Future<void> _chain = Future.value();
   bool _ended = false,
@@ -26,6 +28,7 @@ class VideoCall extends ChangeNotifier {
       mic = true,
       camera = true,
       front = true;
+  bool peerMic = true, peerCamera = true;
   String? error;
   Timer? _timeout;
   int _sequence = 0;
@@ -98,6 +101,17 @@ class VideoCall extends ChangeNotifier {
         return;
       }
       _pc = pc;
+      pc.onDataChannel = _attachMediaChannel;
+      if (host) {
+        // A reliable, ordered WebRTC channel carries the live mic and camera
+        // state directly to the other participant.
+        final channel = await pc.createDataChannel(
+          'media-state',
+          RTCDataChannelInit(),
+        );
+        _attachMediaChannel(channel);
+      }
+      if (_ended) return;
       pc.onTrack = (event) {
         if (_ended || event.streams.isEmpty) return;
         remote.srcObject = event.streams.first;
@@ -240,12 +254,59 @@ class VideoCall extends ChangeNotifier {
     }
   }
 
+  void _attachMediaChannel(RTCDataChannel channel) {
+    if (_ended || channel.label != 'media-state') {
+      unawaited(channel.close());
+      return;
+    }
+    _mediaChannel = channel;
+    channel.onMessage = (message) {
+      if (_ended || message.isBinary) return;
+      try {
+        final state = jsonDecode(message.text);
+        if (state is! Map<String, dynamic> ||
+            state['mic'] is! bool ||
+            state['camera'] is! bool) {
+          return;
+        }
+        peerMic = state['mic'] as bool;
+        peerCamera = state['camera'] as bool;
+        _changed();
+      } on FormatException {
+        // Ignore malformed messages from an incompatible client.
+      }
+    };
+    channel.onDataChannelState = (state) {
+      if (state == RTCDataChannelState.RTCDataChannelOpen) {
+        unawaited(_sendMediaState());
+      }
+    };
+    // The incoming channel may already be open when it is delivered to Dart.
+    unawaited(_sendMediaState());
+  }
+
+  Future<void> _sendMediaState() async {
+    final channel = _mediaChannel;
+    if (_ended || channel?.state != RTCDataChannelState.RTCDataChannelOpen) {
+      return;
+    }
+    try {
+      await channel!.send(
+        RTCDataChannelMessage(jsonEncode({'mic': mic, 'camera': camera})),
+      );
+    } catch (_) {
+      // A channel that has closed cannot deliver state. Media controls still
+      // affect the actual local tracks.
+    }
+  }
+
   void toggleMic() {
     mic = !mic;
     for (final t in _media!.getAudioTracks()) {
       t.enabled = mic;
     }
     _changed();
+    unawaited(_sendMediaState());
   }
 
   void toggleCamera() {
@@ -254,6 +315,7 @@ class VideoCall extends ChangeNotifier {
       t.enabled = camera;
     }
     _changed();
+    unawaited(_sendMediaState());
   }
 
   Future<void> flip() async {
@@ -291,6 +353,17 @@ class VideoCall extends ChangeNotifier {
     if (media != null) {
       for (final track in media.getTracks()) {
         track.enabled = false;
+      }
+    }
+    final channel = _mediaChannel;
+    _mediaChannel = null;
+    if (channel != null) {
+      channel.onMessage = null;
+      channel.onDataChannelState = null;
+      try {
+        await channel.close();
+      } catch (_) {
+        // The peer connection may already be closed.
       }
     }
     if (media != null) await _stop(media);

@@ -5,6 +5,7 @@ export const reference = {
     { id: 1, code: 'en', name: 'English', nativeName: 'English' },
     { id: 2, code: 'ms', name: 'Malay', nativeName: 'Bahasa Melayu' },
     { id: 5, code: 'ja', name: 'Japanese', nativeName: '日本語' },
+    { id: 6, code: 'ko', name: 'Korean', nativeName: '한국어' },
   ],
   levels: [
     { code: 'beginner', label: 'Beginner', rank: 1, kind: 'learning' },
@@ -58,6 +59,9 @@ export function fakeStore({ status = 'active' } = {}) {
     async getReference() {
       return reference;
     },
+    async listLanguageIds(codes) {
+      return reference.languages.filter((l) => codes.includes(l.code)).map((l) => l.id);
+    },
     async getAccountStatus() {
       return status;
     },
@@ -68,6 +72,7 @@ export function fakeStore({ status = 'active' } = {}) {
         nickname: saved.onboarding?.nickname ?? '',displayName: saved.onboarding?.displayName ?? '',
         status,
         onboardingCompleted: saved.onboarding !== null,
+        learning: saved.onboarding?.learning ?? [],
       };
     },
     async saveOnboarding(userId, input) {

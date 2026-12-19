@@ -151,13 +151,56 @@ void main() {
     });
     await settle(t);
     expect(find.text('Join video'), findsOneWidget);
+    final otherVideo = find.byKey(const ValueKey('partnerVideo'));
+    final myVideo = find.byKey(const ValueKey('localVideo'));
+    final chatPanel = find.byKey(const ValueKey('liveChat'));
+
+    void expectSplitLayout() {
+      final other = t.getRect(otherVideo);
+      final local = t.getRect(myVideo);
+      final chat = t.getRect(chatPanel);
+      final controls = t.getRect(find.byTooltip('End call'));
+      expect(other.top, closeTo(local.top, 1));
+      expect(other.width, closeTo(local.width, 1));
+      expect(other.height, closeTo(local.height, 1));
+      expect(other.right, lessThanOrEqualTo(local.left));
+      expect(chat.top, greaterThanOrEqualTo(other.bottom));
+      expect(chat.left, closeTo(other.left, 1));
+      expect(chat.right, closeTo(local.right, 1));
+      expect(chat.bottom, lessThanOrEqualTo(controls.top));
+    }
+
+    expectSplitLayout();
+    // Both videos and chat fit on a horizontal phone as well.
+    t.view.physicalSize = const Size(844, 390);
+    await settle(t);
+    expectSplitLayout();
+    // Narrow phone layout keeps the composer operable.
+    t.view.physicalSize = const Size(320, 568);
+    await settle(t);
+    expectSplitLayout();
+    expect(find.byType(TextField), findsOneWidget);
+    // The keyboard takes priority on a very short viewport.
+    t.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await settle(t);
+    expect(otherVideo, findsNothing);
+    expect(myVideo, findsNothing);
+    expect(chatPanel, findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    t.view.resetViewInsets();
+    await settle(t);
+    expectSplitLayout();
+    t.view.physicalSize = const Size(390, 844);
+    await settle(t);
     await tapAndSettle(t, find.text('View mission'));
     expect(find.text('Asking for Directions'), findsOneWidget);
     await tapAndSettle(t, find.text('Return to call'));
     await t.enterText(find.byType(TextField), 'Hello');
     await tapAndSettle(t, find.text('Send'));
     expect(repo.outgoing, {'type': 'chat', 'text': 'Hello'});
-    await tapAndSettle(t, find.text('Close'));
+    expect(find.byTooltip('Chat'), findsNothing);
+    expect(find.text('Close'), findsNothing);
+    expect(chatPanel, findsOneWidget);
     repo.incoming.complete({
       ...offer,
       'state': 'confirmed',
@@ -169,7 +212,7 @@ void main() {
       ],
     });
     await settle(t);
-    await tapAndSettle(t, find.text('Chat (1)'));
+    expect(chatPanel, findsOneWidget);
     expect(find.text('こんにちは'), findsOneWidget);
     expect(find.text('Hello'), findsOneWidget);
     await t.longPress(find.text('こんにちは'));

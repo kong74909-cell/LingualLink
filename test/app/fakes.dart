@@ -15,6 +15,8 @@ const reference = ReferenceData(
     Language(id: 1, code: 'en', name: 'English', nativeName: 'English'),
     Language(id: 2, code: 'ms', name: 'Malay', nativeName: 'Bahasa Melayu'),
     Language(id: 5, code: 'ja', name: 'Japanese', nativeName: '日本語'),
+    // Can be spoken, but has no practice lessons.
+    Language(id: 6, code: 'ko', name: 'Korean', nativeName: '한국어'),
   ],
   levels: [
     Level(code: 'beginner', label: 'Beginner', rank: 1, forSpeaking: false),
