@@ -148,6 +148,19 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                     ),
                     const SizedBox(height: 12),
                     Panel(
+                      child: Text(
+                        tr(
+                          'When you practise saying a word, the speech service '
+                          'of your phone (Google on most phones) turns your '
+                          'voice into text, and may do so online. LinguaLink '
+                          'only keeps which words you said correctly, never a '
+                          'recording.',
+                        ),
+                        style: muted,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Panel(
                       padding: EdgeInsets.zero,
                       child: ListTile(
                         leading: Glyph('Shield2266', color: scheme.primary),

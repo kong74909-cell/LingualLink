@@ -274,6 +274,43 @@ const zh = {
   'Saved to My words': '已存到“我的单词”',
 
   // Lessons
+  'Tap a microphone, listen to the word, then say it. A word is done when your phone understands you.':
+      '点麦克风，先听单词，再跟着说。手机听懂了，这个单词就算完成。',
+  '{done} of {total} words said': '已说对 {done}/{total} 个单词',
+  'Practise saying {words}': '练习说：{words}',
+  'Said correctly': '已说对',
+  'Leave practice': '离开练习',
+  'Word {n} of {total}': '第 {n} 个单词，共 {total} 个',
+  'Say it in {language}': '用{language}说出来',
+  'Listen': '听一遍',
+  'Slowly': '慢速',
+  'This phone has no voice for {language}. You can still say the word.':
+      '这部手机没有{language}的语音，但你还是可以说出单词。',
+  'Tap the microphone, then say the word.': '点麦克风，然后说出单词。',
+  'Listening… say the word now.': '正在听……请说出单词。',
+  'Well said!': '说得好！',
+  'No words heard': '没有听到单词',
+  'Try again, a little louder and closer to the phone.': '再试一次，说大声一点，靠近手机一点。',
+  'It sounded like “{text}”': '听起来像“{text}”',
+  'Listen to the word once more, then try again.': '再听一遍，然后再试一次。',
+  'Stop listening': '停止聆听',
+  'Say the word': '说出单词',
+  'Skip for now': '先跳过',
+  'Nothing said yet': '还没说出单词',
+  'Good practice!': '练得不错！',
+  'You said every word.': '每个单词都说对了。',
+  'The other words wait for you here.': '其他单词在这里等你。',
+  'These words are not saved yet. {error}': '这些单词还没有保存。{error}',
+  'Practise the other words': '练习其他单词',
+  'Allow the microphone, so that the app can hear you.': '请允许使用麦克风，这样应用才能听到你。',
+  'This phone has no speech recognition. Install or turn on "Speech Recognition & Synthesis" by Google, then try again.':
+      '这部手机没有语音识别功能。请安装或启用 Google 的 “Speech Recognition & Synthesis”，然后再试。',
+  "This phone cannot understand {language} yet. Add the language in the settings of your phone's speech service.":
+      '这部手机还听不懂{language}。请在手机语音服务的设置里添加这个语言。',
+  'Speech recognition needs the internet. Check your connection, then try again.':
+      '语音识别需要网络。请检查网络，然后再试。',
+  'The microphone is not ready. Wait a moment, then try again.':
+      '麦克风还没准备好。请稍等一下再试。',
   'Words 1': '单词 1',
   'Words 2': '单词 2',
   'Sentences': '句子',
@@ -303,8 +340,6 @@ const zh = {
   'Show that you know the whole unit:': '测试整个单元的内容：',
   'Finish the lesson before this one first': '请先完成上一课',
   '{n} of 3 stars': '{n} 颗星，共 3 颗',
-  '{done} of {total} words learned': '已学 {done}/{total} 个单词',
-  'Learned': '已学会',
   'Remove from My words': '从“我的单词”移除',
   'Keep in My words': '存到“我的单词”',
   'New words': '新单词',
@@ -361,6 +396,16 @@ const zh = {
   'Ideas and discussion': '想法和讨论',
 
   // Progress
+  'Lessons done': '完成的课程',
+  'Total XP': '总 XP',
+  'Words said': '说对的单词',
+  '{level} lessons': '{level}课程',
+  'Mission objectives': '任务目标',
+  '{n} word saved': '已存 {n} 个单词',
+  '{n} words saved': '已存 {n} 个单词',
+  'Speaking time': '对话时间',
+  'Finish a lesson or a call, say a course word, check off an objective or save a word to check in automatically.':
+      '完成一课或一次通话、说对一个课程单词、勾选一个目标或保存一个单词，都会自动打卡。',
   'Your progress': '你的进度',
   'Total speaking': '总对话时间',
   'Missions done': '完成的任务',
@@ -370,15 +415,9 @@ const zh = {
   'no check-in': '未打卡',
   'Checked in today': '今天已打卡',
   'Check in today': '今天打卡',
-  'Finish a call, check off an objective or save a word to check in automatically.':
-      '完成一次通话、勾选一个目标或保存一个单词，都会自动打卡。',
   'History': '通话记录',
   'Your connected calls will appear here.': '接通过的通话会显示在这里。',
   'Show more': '显示更多',
-  '{count}/{total} objectives · {percent}% · {n} word saved':
-      '{count}/{total} 个目标 · {percent}% · 已存 {n} 个单词',
-  '{count}/{total} objectives · {percent}% · {n} words saved':
-      '{count}/{total} 个目标 · {percent}% · 已存 {n} 个单词',
   'This week': '本周',
   'Previous week': '上一周',
   'Next week': '下一周',
@@ -426,6 +465,7 @@ const zh = {
   'Sent requests': '已发送的请求',
 
   // Privacy and safety
+  'When you practise saying a word, the speech service of your phone (Google on most phones) turns your voice into text, and may do so online. LinguaLink only keeps which words you said correctly, never a recording.': '练习发音时，手机的语音服务（大部分手机是 Google）会把你的声音变成文字，过程可能需要联网。LinguaLink 只记录你说对了哪些单词，不会保存录音。',
   'Unblock {name}?': '取消屏蔽 {name}？',
   'You may be matched with each other again.': '你们之后可能会再次配对。',
   'Unblock': '取消屏蔽',

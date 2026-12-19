@@ -104,8 +104,9 @@ void main() {
       expect(find.text('Checked in today'), findsOneWidget);
       expect(repo.checks, 1);
       expect(find.text('Nao'), findsOneWidget);
-      expect(find.textContaining('3/15 objectives'), findsOneWidget);
-      expect(find.textContaining('· 1 word saved'), findsOneWidget);
+      expect(find.text('Mission objectives'), findsOneWidget);
+      expect(find.text('3/15'), findsOneWidget);
+      expect(find.text('0 XP · 1 word saved'), findsOneWidget);
     },
   );
 }

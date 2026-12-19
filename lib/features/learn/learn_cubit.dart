@@ -53,6 +53,17 @@ class LearnCubit extends Cubit<int> {
   /// Stars by lesson ("ja:food:2"), XP by language, and totals by day.
   Map<String, int> lessons = {}, xp = {};
   Map<String, DayTotals> study = {};
+
+  /// Course words said correctly, by language and unit ("ja:food").
+  Map<String, Set<String>> spoken = {};
+  bool said(CourseUnit unit, CourseWord word) =>
+      spoken['${target.code}:${unit.id}']?.contains(word.term(target.code)) ??
+      false;
+
+  /// How many course words of a language were said correctly.
+  int saidIn(String code) => spoken.entries
+      .where((e) => e.key.startsWith('$code:'))
+      .fold(0, (n, e) => n + e.value.length);
   bool get hasCourse => Course.languages.containsKey(target.code);
 
   static const meaningsKey = 'lingualink.meanings';
@@ -99,6 +110,15 @@ class LearnCubit extends Cubit<int> {
     'mistakes': mistakes,
     'attempt': attempt,
   });
+
+  /// Saves words of [unit] that were said correctly. Each counts once, so
+  /// sending them again is safe.
+  Future<bool> speak(String code, CourseUnit unit, List<CourseWord> words) =>
+      sync({
+        'type': 'spoken',
+        'unit': '$code:${unit.id}',
+        'words': [for (final w in words) w.term(code)],
+      });
 
   /// Reloads everything, the lessons included.
   Future<bool> refresh() {
@@ -159,6 +179,11 @@ class LearnCubit extends Cubit<int> {
             lessons: value['lessons'] as int,
             perfect: value['perfect'] as int,
           ),
+      };
+      spoken = {
+        for (final MapEntry(:key, :value)
+            in (result['spoken'] as Map? ?? {}).entries)
+          key as String: (value as List).cast<String>().toSet(),
       };
       loaded = true;
       _retry = null;

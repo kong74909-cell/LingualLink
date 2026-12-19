@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 
 import { createApp } from '../src/app.js';
-import { COURSE_LANGUAGES, finishLesson, lessonOpen, LESSONS_PER_UNIT } from '../src/course.js';
+import { addSpoken, COURSE_LANGUAGES, finishLesson, lessonOpen, LESSONS_PER_UNIT } from '../src/course.js';
 import { testDatabase, unsharedLibrary } from './database.js';
 
 const UNITS = [
@@ -25,6 +25,7 @@ function fixture({ levels = { a: { ja: 'beginner' } } } = {}) {
     async listCourseUnits() { return UNITS; },
     async getCourse() { return UNITS.map((u) => ({ ...u, words: [], sentences: [] })); },
     async getLearningLevel(id, code) { return levels[id]?.[code] ?? null; },
+    async listUnitWords(unit, code) { return unit === 'food' && code === 'ja' ? ['水', 'お茶', '卵'] : []; },
   };
   const api = request(createApp({ store, verifyToken: async (id) => ({ id }) }));
   let attempts = 0;
@@ -34,6 +35,8 @@ function fixture({ levels = { a: { ja: 'beginner' } } } = {}) {
     finish: (lesson, { mistakes = 0, id = 'a', attempt = `attempt${attempts++}`, offset = 0 } = {}) =>
       api.put(`/api/v1/learn?offset=${offset}`).set('Authorization', `Bearer ${id}`)
         .send({ type: 'lesson', lesson, mistakes, attempt }),
+    say: (unit, words, id = 'a') =>
+      api.put('/api/v1/learn').set('Authorization', `Bearer ${id}`).send({ type: 'spoken', unit, words }),
   };
 }
 
@@ -117,6 +120,55 @@ test('the daily totals follow the day on the phone', () => {
     '2026-12-19': { xp: 15, lessons: 1, perfect: 1 },
     '2026-12-20': { xp: 10, lessons: 1, perfect: 0 },
   });
+});
+
+test('a word said correctly counts once and gives 1 XP', async () => {
+  const { say, finish, saved } = fixture();
+  let { body } = await say('ja:food', ['卵', '水']).expect(200);
+  const day = Object.keys(body.study)[0];
+  // In the order of the course, whatever order they were said in.
+  assert.deepEqual(body.spoken, { 'ja:food': ['水', '卵'] });
+  assert.deepEqual(body.xp, { ja: 2 });
+  assert.deepEqual(body.study[day], { xp: 2, lessons: 0, perfect: 0 });
+  assert.equal(body.days[day], 0, 'the day counts towards the streak');
+
+  // Sent twice, or said again: no more XP.
+  ({ body } = await say('ja:food', ['卵', '水']).expect(200));
+  assert.equal(body.xp.ja, 2);
+  ({ body } = await say('ja:food', ['水', 'お茶']).expect(200));
+  assert.deepEqual(body.spoken, { 'ja:food': ['水', 'お茶', '卵'] });
+  assert.equal(body.xp.ja, 3);
+
+  // Lessons add to the same totals, and neither forgets the other.
+  ({ body } = await finish('ja:hello:1').expect(200));
+  assert.equal(body.xp.ja, 18);
+  assert.equal(body.spoken['ja:food'].length, 3);
+  assert.deepEqual(body.study[day], { xp: 18, lessons: 1, perfect: 1 });
+  assert.deepEqual(saved.get('a').words, [], 'saved cards are not touched');
+});
+
+test('only words of the course in a language being learned are recorded', async () => {
+  const { say, saved } = fixture();
+  assert.equal((await say('ms:food', ['air']).expect(409)).body.error.code, 'not_learning');
+  assert.equal((await say('ja:food', ['テレビ']).expect(409)).body.error.code, 'words_changed');
+  assert.equal((await say('ja:missing', ['水']).expect(409)).body.error.code, 'words_changed');
+  await say('ko:food', ['물']).expect(422);
+  await say('ja:food', []).expect(422);
+  await say('ja:food', Array(21).fill('水')).expect(422);
+  assert.equal(saved.size, 0);
+  // A word that is no longer in the course is skipped, the others count.
+  const { body } = await say('ja:food', ['テレビ', '水']).expect(200);
+  assert.deepEqual(body.spoken, { 'ja:food': ['水'] });
+  assert.equal(body.xp.ja, 1);
+});
+
+test('a word changed in the course has to be said again', () => {
+  const book = {};
+  const day = '2026-12-19';
+  addSpoken(book, { unit: 'ja:food', words: ['水', '卵'] }, { course: ['水', '卵'], day });
+  addSpoken(book, { unit: 'ja:food', words: ['玉子'] }, { course: ['水', '玉子'], day });
+  assert.deepEqual(book.spoken, { 'ja:food': ['水', '玉子'] });
+  assert.equal(book.xp.ja, 3);
 });
 
 test('the course needs an account', async () => {

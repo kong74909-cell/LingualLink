@@ -281,6 +281,44 @@ const ms = {
   'Saved to My words': 'Disimpan dalam Perkataan saya',
 
   // Lessons
+  'Tap a microphone, listen to the word, then say it. A word is done when your phone understands you.': 'Ketik mikrofon, dengar perkataan itu, kemudian sebutkannya. Perkataan selesai apabila telefon anda memahami anda.',
+  '{done} of {total} words said': '{done} daripada {total} perkataan disebut',
+  'Practise saying {words}': 'Latih menyebut {words}',
+  'Said correctly': 'Disebut dengan betul',
+  'Leave practice': 'Tinggalkan latihan',
+  'Word {n} of {total}': 'Perkataan {n} daripada {total}',
+  'Say it in {language}': 'Sebut dalam {language}',
+  'Listen': 'Dengar',
+  'Slowly': 'Perlahan',
+  'This phone has no voice for {language}. You can still say the word.': 'Telefon ini tiada suara untuk {language}. Anda masih boleh menyebut perkataan itu.',
+  'Tap the microphone, then say the word.':
+      'Ketik mikrofon, kemudian sebut perkataan itu.',
+  'Listening… say the word now.':
+      'Sedang mendengar… sebut perkataan itu sekarang.',
+  'Well said!': 'Sebutan yang bagus!',
+  'No words heard': 'Tiada perkataan didengari',
+  'Try again, a little louder and closer to the phone.':
+      'Cuba lagi dengan lebih kuat dan lebih dekat dengan telefon.',
+  'It sounded like “{text}”': 'Kedengaran seperti “{text}”',
+  'Listen to the word once more, then try again.':
+      'Dengar perkataan itu sekali lagi, kemudian cuba lagi.',
+  'Stop listening': 'Berhenti mendengar',
+  'Say the word': 'Sebut perkataan',
+  'Skip for now': 'Langkau dahulu',
+  'Nothing said yet': 'Belum ada yang disebut',
+  'Good practice!': 'Latihan yang bagus!',
+  'You said every word.': 'Anda menyebut setiap perkataan.',
+  'The other words wait for you here.': 'Perkataan lain menunggu anda di sini.',
+  'These words are not saved yet. {error}':
+      'Perkataan ini belum disimpan. {error}',
+  'Practise the other words': 'Latih perkataan lain',
+  'Allow the microphone, so that the app can hear you.':
+      'Benarkan mikrofon supaya aplikasi dapat mendengar anda.',
+  'This phone has no speech recognition. Install or turn on "Speech Recognition & Synthesis" by Google, then try again.': 'Telefon ini tiada pengecaman pertuturan. Pasang atau hidupkan "Speech Recognition & Synthesis" oleh Google, kemudian cuba lagi.',
+  "This phone cannot understand {language} yet. Add the language in the settings of your phone's speech service.": 'Telefon ini belum memahami {language}. Tambah bahasa itu dalam tetapan perkhidmatan pertuturan telefon anda.',
+  'Speech recognition needs the internet. Check your connection, then try again.': 'Pengecaman pertuturan memerlukan internet. Semak sambungan anda, kemudian cuba lagi.',
+  'The microphone is not ready. Wait a moment, then try again.':
+      'Mikrofon belum bersedia. Tunggu sebentar, kemudian cuba lagi.',
   'Words 1': 'Perkataan 1',
   'Words 2': 'Perkataan 2',
   'Sentences': 'Ayat',
@@ -313,9 +351,6 @@ const ms = {
   'Finish the lesson before this one first':
       'Selesaikan pelajaran sebelum ini dahulu',
   '{n} of 3 stars': '{n} daripada 3 bintang',
-  '{done} of {total} words learned':
-      '{done} daripada {total} perkataan dipelajari',
-  'Learned': 'Telah dipelajari',
   'Remove from My words': 'Buang daripada Perkataan saya',
   'Keep in My words': 'Simpan dalam Perkataan saya',
   'New words': 'Perkataan baharu',
@@ -375,6 +410,15 @@ const ms = {
   'Ideas and discussion': 'Idea dan perbincangan',
 
   // Progress
+  'Lessons done': 'Pelajaran selesai',
+  'Total XP': 'Jumlah XP',
+  'Words said': 'Perkataan disebut',
+  '{level} lessons': 'Pelajaran {level}',
+  'Mission objectives': 'Objektif misi',
+  '{n} word saved': '{n} perkataan disimpan',
+  '{n} words saved': '{n} perkataan disimpan',
+  'Speaking time': 'Masa bertutur',
+  'Finish a lesson or a call, say a course word, check off an objective or save a word to check in automatically.': 'Tamatkan pelajaran atau panggilan, sebut perkataan kursus, tandakan objektif atau simpan perkataan untuk daftar masuk secara automatik.',
   'Your progress': 'Kemajuan anda',
   'Total speaking': 'Jumlah bertutur',
   'Missions done': 'Misi selesai',
@@ -384,15 +428,10 @@ const ms = {
   'no check-in': 'belum daftar masuk',
   'Checked in today': 'Sudah daftar masuk hari ini',
   'Check in today': 'Daftar masuk hari ini',
-  'Finish a call, check off an objective or save a word to check in automatically.': 'Tamatkan panggilan, tandakan objektif atau simpan perkataan untuk daftar masuk secara automatik.',
   'History': 'Sejarah',
   'Your connected calls will appear here.':
       'Panggilan anda yang bersambung akan dipaparkan di sini.',
   'Show more': 'Papar lagi',
-  '{count}/{total} objectives · {percent}% · {n} word saved':
-      '{count}/{total} objektif · {percent}% · {n} perkataan disimpan',
-  '{count}/{total} objectives · {percent}% · {n} words saved':
-      '{count}/{total} objektif · {percent}% · {n} perkataan disimpan',
   'This week': 'Minggu ini',
   'Previous week': 'Minggu sebelumnya',
   'Next week': 'Minggu berikutnya',
@@ -441,6 +480,7 @@ const ms = {
   'Sent requests': 'Permintaan dihantar',
 
   // Privacy and safety
+  'When you practise saying a word, the speech service of your phone (Google on most phones) turns your voice into text, and may do so online. LinguaLink only keeps which words you said correctly, never a recording.': 'Apabila anda berlatih menyebut perkataan, perkhidmatan pertuturan telefon anda (Google pada kebanyakan telefon) menukar suara anda kepada teks dan mungkin melakukannya dalam talian. LinguaLink hanya menyimpan perkataan yang anda sebut dengan betul, bukan rakaman.',
   'Unblock {name}?': 'Nyahsekat {name}?',
   'You may be matched with each other again.':
       'Anda berdua mungkin dipadankan semula.',

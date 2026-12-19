@@ -1,7 +1,7 @@
 import { dayKey } from '../store/progress.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { finishLesson, LESSON_KEY } from '../course.js';
+import { addSpoken, finishLesson, LESSON_KEY, UNIT_KEY } from '../course.js';
 import { HttpError } from '../errors.js';
 import { MISSION_ID, OBJECTIVES } from '../missions.js';
 import { parseBody } from '../validation.js';
@@ -20,6 +20,8 @@ const action = z.discriminatedUnion('type', [
   // A finished practice lesson. The id of the attempt makes a repeated request harmless.
   z.strictObject({type:z.literal('lesson'), lesson:z.string().regex(LESSON_KEY), mistakes:z.int().min(0).max(200),
     attempt:z.string().regex(/^[a-z0-9]{8,40}$/)}),
+  // Course words said correctly in pronunciation practice. Only the words are sent, never a recording.
+  z.strictObject({type:z.literal('spoken'), unit:z.string().regex(UNIT_KEY), words:z.array(term).min(1).max(20)}),
 ]);
 
 function update(book, change, day) {
@@ -81,6 +83,19 @@ export function learnRoutes(store,progress) {
       ]);
       if (!ownLevel) throw new HttpError(409,'not_learning','Add this language to your learning languages first.');
       res.json(await progress.change(req.user.id,book=>finishLesson(book,change,{units,ownLevel,day})));
+      return;
+    }
+    if (change.type === 'spoken') {
+      const [,code,unit] = UNIT_KEY.exec(change.unit);
+      const [course,ownLevel] = await Promise.all([
+        store.listUnitWords(unit,code),
+        store.getLearningLevel(req.user.id,code),
+      ]);
+      if (!ownLevel) throw new HttpError(409,'not_learning','Add this language to your learning languages first.');
+      if (!change.words.some(word=>course.includes(word))) {
+        throw new HttpError(409,'words_changed','These words have changed. Pull down to refresh, then try again.');
+      }
+      res.json(await progress.change(req.user.id,book=>addSpoken(book,change,{course,day})));
       return;
     }
     res.json(await progress.change(req.user.id,book=>update(book,change,day)));

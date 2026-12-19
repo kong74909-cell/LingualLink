@@ -419,6 +419,17 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       return data;
     },
 
+    /** A unit's words in one course language ("en", "zh", "ms" or "ja"). */
+    async listUnitWords(unitId, code) {
+      const { data, error } = await supabase
+        .from('course_words')
+        .select(code)
+        .eq('unit_id', unitId)
+        .order('position');
+      if (error) fail(error);
+      return data.map((row) => row[code]);
+    },
+
     /** The member's level in a language they are learning, or null. */
     async getLearningLevel(userId, code) {
       const { data, error } = await supabase

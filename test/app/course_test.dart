@@ -10,6 +10,7 @@ import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/features/learn/course.dart';
 import 'package:lingual_link/features/learn/exercise_views.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
+import 'package:lingual_link/features/learn/speech.dart';
 import 'package:lingual_link/features/match/match_controller.dart';
 import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:material_ui/material_ui.dart';
@@ -113,6 +114,7 @@ Future<FakeLearnRepository> pumpLearn(
   WidgetTester t, {
   Profile? profile,
   FakeLearnRepository? repo,
+  Speech? speech,
   Size size = const Size(390, 844),
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -125,6 +127,7 @@ Future<FakeLearnRepository> pumpLearn(
       providers: [
         RepositoryProvider<LearnRepository>.value(value: learn),
         RepositoryProvider<MatchRepository>.value(value: TestMatch()),
+        RepositoryProvider<Speech>.value(value: speech ?? FakeSpeech()),
       ],
       child: LinguaLinkApp(
         auth: FakeAuthRepository(signedInAs: 'user-1'),
@@ -417,12 +420,12 @@ void main() {
     expect(repo.attempts.single['mistakes'], 1);
     await tapAndSettle(t, find.text('Continue'));
 
-    // The path, the quests and the word list all know about it.
+    // The path and the quests know about it. Course words have to be said.
     expect(find.text('Start · Words 2'), findsOneWidget);
     expect(find.text('10/30'), findsOneWidget);
     expect(find.text('1/2'), findsOneWidget);
     await tapAndSettle(t, find.text('Vocabulary'));
-    expect(find.text('2 of 4 words learned'), findsOneWidget);
+    expect(find.text('0 of 4 words said'), findsNWidgets(2));
     await tapAndSettle(t, find.text('Food'));
     await tapAndSettle(t, find.byTooltip('Keep in My words'));
     expect(find.text('My words (1)'), findsOneWidget);

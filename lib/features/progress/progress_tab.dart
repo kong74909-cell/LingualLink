@@ -13,6 +13,7 @@ import '../../core/theme/lingua_theme.dart';
 import '../../core/validation/validators.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
+import '../learn/course.dart';
 import '../learn/learn_cubit.dart';
 import '../profile/data/models.dart';
 
@@ -75,6 +76,9 @@ class ProgressTab extends StatefulWidget {
 
 class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
   int back = 0, limit = 5;
+
+  /// The chart shows XP instead of speaking time.
+  bool showXp = false;
   int? selected;
   Timer? midnight;
   @override
@@ -141,7 +145,13 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final lessonsDone = lessonsCompleted(book.done);
-    Widget metric(String asset, String value, String label) => Expanded(
+    Widget drawn(String asset) => SvgPicture.asset(
+      'assets/design/$asset.svg',
+      width: 17,
+      height: 17,
+      colorFilter: ColorFilter.mode(scheme.tertiary, BlendMode.srcIn),
+    );
+    Widget metric(Widget icon, String value, String label) => Expanded(
       child: Panel(
         color: scheme.surfaceContainerLow,
         padding: const EdgeInsets.all(12),
@@ -149,12 +159,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SvgPicture.asset(
-              'assets/design/$asset.svg',
-              width: 17,
-              height: 17,
-              colorFilter: ColorFilter.mode(scheme.tertiary, BlendMode.srcIn),
-            ),
+            icon,
             const SizedBox(height: 5),
             Text(
               value,
@@ -199,7 +204,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                   Row(
                     children: [
                       metric(
-                        '952486ddfa9c03cc',
+                        drawn('952486ddfa9c03cc'),
                         stats.total >= 60000
                             ? tr('{n}m', {'n': stats.total ~/ 60000})
                             : _duration(stats.total),
@@ -207,14 +212,34 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                       ),
                       const SizedBox(width: 8),
                       metric(
-                        'fc73fba857509a88',
+                        drawn('fc73fba857509a88'),
                         '${lessonsDone.length}',
                         tr('Missions done'),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      metric(
+                        Icon(
+                          Icons.menu_book_outlined,
+                          size: 17,
+                          color: scheme.tertiary,
+                        ),
+                        '${book.lessons.length}',
+                        tr('Lessons done'),
+                      ),
+                      const SizedBox(width: 8),
+                      metric(
+                        Icon(Icons.bolt, size: 17, color: scheme.tertiary),
+                        '${book.xp.values.fold(0, (a, b) => a + b)}',
+                        tr('Total XP'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 14),
-                  _chart(context, stats, book.profile.weeklyGoalMinutes ?? 0),
+                  _chart(context, stats, book),
                   const SizedBox(height: 14),
                   Panel(
                     child: Column(
@@ -297,7 +322,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                         const SizedBox(height: 8),
                         Text(
                           tr(
-                            'Finish a call, check off an objective or save a word to check in automatically.',
+                            'Finish a lesson or a call, say a course word, check off an objective or save a word to check in automatically.',
                           ),
                           style: theme.textTheme.bodySmall,
                         ),
@@ -376,48 +401,109 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
       0,
       (n, m) => n + book.count('${skill.code}:${m.id}'),
     );
-    final fraction = total == 0 ? 0.0 : count / total;
     final words = book.words.where((w) => w['code'] == skill.code).length;
+    final code = skill.code, course = book.course;
+    final hasCourse = Course.languages.containsKey(code);
+    final theme = Theme.of(context);
+
+    /// A number with its bar. Without a [total] there is only the number.
+    Widget row(String label, int done, int total) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(label, style: theme.textTheme.bodySmall)),
+                const SizedBox(width: 8),
+                Text(
+                  total == 0 ? '$done' : '$done/$total',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            if (total > 0) ...[
+              const SizedBox(height: 6),
+              ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  value: done / total,
+                  minHeight: 8,
+                  borderRadius: BorderRadius.circular(10),
+                  color: Palette.darkViolet,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    // The same numbers as on the Learn page.
+    final List<Widget> practice;
+    if (!hasCourse) {
+      practice = const [];
+    } else if (course == null) {
+      int mine(Iterable<String> keys) =>
+          keys.where((k) => k.startsWith('$code:')).length;
+      practice = [
+        row(tr('Lessons done'), mine(book.lessons.keys), 0),
+        row(tr('Words said'), book.saidIn(code), 0),
+      ];
+    } else {
+      final level = course.currentLevel(book.lessons, skill.level, code);
+      practice = [
+        row(
+          tr('{level} lessons', {'level': levelName(level)}),
+          course.doneIn(book.lessons, code, level),
+          course.level(level).length * lessonsPerUnit,
+        ),
+        row(
+          tr('Words said'),
+          book.saidIn(code),
+          course.units.fold(0, (n, u) => n + u.words.length),
+        ),
+      ];
+    }
     return Panel(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             '${tr(skill.name)} · ${levelName(skill.level)}',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: theme.textTheme.titleMedium,
           ),
-          const SizedBox(height: 12),
-          LinearProgressIndicator(
-            value: fraction,
-            minHeight: 8,
-            borderRadius: BorderRadius.circular(10),
-            color: Palette.darkViolet,
-          ),
-          const SizedBox(height: 8),
+          ...practice,
+          row(tr('Mission objectives'), count, total),
+          const SizedBox(height: 10),
           Text(
-            tr(
-              words == 1
-                  ? '{count}/{total} objectives · {percent}% · {n} word saved'
-                  : '{count}/{total} objectives · {percent}% · {n} words saved',
-              {
-                'count': count,
-                'total': total,
-                'percent': (fraction * 100).round(),
+            [
+              if (hasCourse) '${book.xp[code] ?? 0} XP',
+              tr(words == 1 ? '{n} word saved' : '{n} words saved', {
                 'n': words,
-              },
-            ),
-            style: Theme.of(context).textTheme.bodySmall,
+              }),
+            ].join(' · '),
+            style: theme.textTheme.bodySmall,
           ),
         ],
       ),
     );
   }
 
-  Widget _chart(BuildContext context, PracticeStats stats, int goal) {
+  Widget _chart(BuildContext context, PracticeStats stats, LearnCubit book) {
+    final goal = showXp ? 0 : book.profile.weeklyGoalMinutes ?? 0;
+    String amount(int value) => showXp ? '$value XP' : _duration(value);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dates = stats.week(back);
-    final values = [for (final date in dates) stats.days[dateKey(date)] ?? 0];
+    final values = [
+      for (final date in dates)
+        (showXp ? book.study[dateKey(date)]?.xp : stats.days[dateKey(date)]) ??
+            0,
+    ];
     final peak = values.reduce(math.max);
     final total = values.reduce((a, b) => a + b);
     final ratio = goal > 0 ? total / (goal * 60000) : 0.0;
@@ -436,7 +522,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
             children: [
               Expanded(
                 child: Text(
-                  '$title · ${_duration(total)}',
+                  '$title · ${amount(total)}',
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -460,6 +546,19 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
               ),
             ],
           ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final v in [false, true])
+                SelectChip(
+                  label: v ? 'XP' : tr('Speaking time'),
+                  selected: showXp == v,
+                  onTap: () => setState(() => showXp = v),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -467,7 +566,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                 Expanded(
                   child: Semantics(
                     button: true,
-                    label: '${displayDay(dates[i])} · ${_duration(values[i])}',
+                    label: '${displayDay(dates[i])} · ${amount(values[i])}',
                     child: InkWell(
                       onTap: () =>
                           setState(() => selected = selected == i ? null : i),
@@ -519,7 +618,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(
-                '${displayDay(dates[selected!])} · ${_duration(values[selected!])}',
+                '${displayDay(dates[selected!])} · ${amount(values[selected!])}',
                 textAlign: TextAlign.center,
               ),
             ),

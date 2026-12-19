@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/features/auth/data/auth_repository.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
+import 'package:lingual_link/features/learn/speech.dart';
 import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
 import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:lingual_link/features/profile/data/profile_repository.dart';
@@ -399,6 +400,68 @@ void finishTestLesson(LibraryData data, LibraryData event) {
   ((data['days'] ??= <String, int>{}) as Map)[today] ??= 0;
 }
 
+/// Records words that were said as the API does (backend/src/course.js).
+void sayTestWords(LibraryData data, LibraryData event) {
+  final unit = event['unit'] as String;
+  final spoken = (data['spoken'] ??= <String, dynamic>{}) as Map;
+  final before = (spoken[unit] ?? const []) as List;
+  final fresh = [
+    for (final w in event['words'] as List)
+      if (!before.contains(w)) w,
+  ];
+  spoken[unit] = [...before, ...fresh];
+  final xp = (data['xp'] ??= <String, int>{}) as Map;
+  final code = unit.split(':').first;
+  xp[code] = (xp[code] ?? 0) + fresh.length;
+  final today = DateTime.now().toIso8601String().substring(0, 10);
+  final day = ((data['study'] ??= <String, dynamic>{}) as Map)[today] ??= {
+    'xp': 0,
+    'lessons': 0,
+    'perfect': 0,
+  };
+  day['xp'] += fresh.length;
+  ((data['days'] ??= <String, int>{}) as Map)[today] ??= 0;
+}
+
+/// A phone that hears what the test puts in [hears]: a list of texts, or a
+/// [SpeechProblem]. It hears nothing when the list is empty.
+class FakeSpeech implements Speech {
+  final said = <({String text, String code, bool slowly})>[];
+  final hears = <Object>[];
+  bool hasVoice = true;
+  int listens = 0;
+
+  /// Set to keep listening until it completes.
+  Completer<void>? hold;
+
+  @override
+  Future<bool> say(String text, String code, {bool slowly = false}) async {
+    said.add((text: text, code: code, slowly: slowly));
+    return hasVoice;
+  }
+
+  @override
+  Future<List<String>> listen(
+    String code, {
+    void Function(double)? onLevel,
+  }) async {
+    listens++;
+    onLevel?.call(.5);
+    if (hold != null) await hold!.future;
+    final next = hears.isEmpty ? const <String>[] : hears.removeAt(0);
+    if (next is SpeechProblem) throw SpeechException(next);
+    return next as List<String>;
+  }
+
+  @override
+  Future<void> finish() async {
+    if (hold?.isCompleted == false) hold!.complete();
+  }
+
+  @override
+  Future<void> stop() async {}
+}
+
 /// The Learn API in memory: the library plus [testCatalog].
 class FakeLearnRepository implements LearnRepository {
   bool fail = false;
@@ -443,6 +506,8 @@ class FakeLearnRepository implements LearnRepository {
         data['words'].removeWhere((w) => w['term'] == event['term']);
       case 'lesson':
         finishTestLesson(data, event);
+      case 'spoken':
+        sayTestWords(data, event);
     }
     return data;
   }
