@@ -13,6 +13,7 @@ import 'package:lingual_link/core/validation/validators.dart';
 import 'package:lingual_link/core/widgets/widgets.dart';
 import 'package:lingual_link/features/learn/course.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
+import 'package:lingual_link/features/learn/speech.dart';
 import 'package:lingual_link/features/match/match_controller.dart';
 import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
 import 'package:lingual_link/features/onboarding/data/countries.dart';
@@ -33,6 +34,7 @@ Future<void> pumpApp(
   String? member = 'user-1',
   FakeAuthRepository? auth,
   TestMatch? match,
+  Speech? speech,
   Size size = const Size(390, 844),
 }) async {
   t.view.physicalSize = size;
@@ -46,6 +48,7 @@ Future<void> pumpApp(
       providers: [
         RepositoryProvider<LearnRepository>.value(value: FakeLearnRepository()),
         RepositoryProvider<MatchRepository>.value(value: match ?? TestMatch()),
+        RepositoryProvider<Speech>.value(value: speech ?? FakeSpeech()),
         RepositoryProvider<SafetyRepository>.value(
           value: FakeSafetyRepository(
             blocked: [
@@ -330,7 +333,8 @@ void main() {
     testWidgets('every page is in ${language.label} at $size', (t) async {
       t.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-      await pumpApp(t, size: size);
+      final speech = FakeSpeech();
+      await pumpApp(t, size: size, speech: speech);
       await choose(t, language);
       final left = <String, Set<String>>{};
       void check(String page, {Set<String> own = const {}}) {
@@ -376,6 +380,10 @@ void main() {
       for (final tab in ['Home', 'Progress', 'Match']) {
         await tapAndSettle(t, key('tab-$tab'));
         check(tab);
+        if (tab == 'Progress') {
+          await tapAndSettle(t, find.text('XP'));
+          check('Progress, XP');
+        }
       }
       await tapAndSettle(t, find.text(texts['Preference Match']!));
       check('Matching preferences');
@@ -396,6 +404,27 @@ void main() {
       await tapAndSettle(t, find.text(texts['Continue']!));
       await tapAndSettle(t, find.text(texts['Vocabulary']!));
       check('Vocabulary');
+      speech.hasVoice = false;
+      await tapAndSettle(t, key('speak-food'));
+      check('Pronunciation');
+      for (final heard in [
+        ...SpeechProblem.values,
+        <String>[],
+        ['another word'],
+        ['water'],
+        ['mizu', '水'],
+      ]) {
+        speech.hears.add(heard);
+        await tapAndSettle(t, key('microphone'));
+        check('Pronunciation, $heard');
+        if (key('microphone').evaluate().isEmpty) break;
+      }
+      await tapAndSettle(t, find.text(texts['Continue']!));
+      await tapAndSettle(t, find.byTooltip(texts['Leave practice']!));
+      check('Pronunciation result');
+      await tapAndSettle(t, find.text(texts['Continue']!));
+      await tapAndSettle(t, find.text(texts['Food']!));
+      check('Course words');
       await tapAndSettle(t, find.textContaining('(0)'));
       check('My words');
       await tapAndSettle(t, find.byTooltip(texts['Add word']!));

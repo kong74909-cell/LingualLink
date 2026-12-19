@@ -28,6 +28,8 @@ and deployment are tracked separately. Prototype screens do not count.
 
 - [x] Practice lessons in English, Mandarin, Malay and Japanese: three levels, 18 units, 180 words and 72 sentences per language
 - [x] Daily quests, XP, stars and levels that open in order
+- [x] Pronunciation practice for every course word, completed by voice
+- [ ] Try the pronunciation practice in all four languages on a physical phone
 - [x] Five conversation missions, objectives and private notes
 - [x] Partner practice from a mission and in-call mission access
 - [x] Vocabulary deck and word lists for 16 languages
@@ -36,7 +38,7 @@ and deployment are tracked separately. Prototype screens do not count.
 - [x] Light, dark and system themes
 - [x] App language: English by default, 中文 or Bahasa Melayu from Settings after logging in
 - [x] Saved connected call duration and recent practice history
-- [x] Progress dashboard with weekly goals, completed missions and streaks
+- [x] Progress dashboard with weekly goals, completed missions and streaks, and the same lessons, XP and words as Learn
 - [x] Dedicated post-call summary screen
 - [x] Reporting and blocking with enforcement in matching
 - [x] Nicknames for partners, and friend requests that reveal real names once accepted
@@ -127,9 +129,21 @@ real Supabase backend:
     streak going.
   - Meanings are shown in the first of the four languages the learner speaks,
     and can be changed above the path.
-- **Learn → Vocabulary** lists the course words by level and unit, with the
-  learned ones ticked, and the admins' vocabulary decks. **My words** keeps
-  the learner's own cards: bookmarked words, words added by hand and chat
+- **Learn → Vocabulary → Course words** is pronunciation practice for the 180
+  words of each course language. The microphone of a unit or of a single word
+  opens it:
+  - The app says the word, at normal speed or slowly, and the learner says it
+    back. A word is done only when the phone understood it; it can be skipped,
+    and comes back next time. What the phone heard instead is shown.
+  - Speech is recognised by the phone's own service (Google on most phones),
+    which may use the internet. The app receives only text. LinguaLink keeps
+    which words were said correctly, never a recording.
+  - Words that sound the same count as the same ("two" and "too", 是 and 事,
+    雨 and 飴), but a wrong Mandarin tone does not (买 and 卖). It checks whether
+    a word can be understood; it does not grade an accent.
+  - Every word gives 1 XP, once.
+- Vocabulary also has the admins' vocabulary decks. **My words** keeps the
+  learner's own cards: bookmarked words, words added by hand and chat
   messages, with search, reveal, edit and removal.
 - Under the lessons, **Speak with a partner** offers conversation missions
   with objectives, discussion prompts, private notes and vocabulary for all 16
@@ -144,12 +158,15 @@ real Supabase backend:
   Writes are serialized per account within one API process.
 
 - **Progress** shows total connected practice time, completed missions,
-  weekly charts, streaks, language objectives and the latest 100 calls.
-  Tap a bar for the exact duration and use the arrows to compare weeks.
+  finished lessons, XP, a weekly chart, streaks and the latest 100 calls.
+  Each learning language has the same numbers as Learn, because both pages
+  read the same record: lessons of the current level, words said, mission
+  objectives, XP and saved words. The chart switches between speaking time and
+  XP; tap a bar for the exact amount and use the arrows to compare weeks.
   The goal uses the current profile setting. Task completion reflects all
   three checked objectives per language, independent of proficiency level.
-  Manual check-in, checking an objective, saving a word or a connected call
-  marks a day once. A missed full calendar day breaks the current streak.
+  Manual check-in, a lesson, a course word said correctly, checking an
+  objective, saving a word or a connected call marks a day once. A missed full calendar day breaks the current streak.
   Dates use the device offset at the time of check-in or call connection.
   Calls count only overlapping WebRTC connectivity, including silent time.
   The API stores the totals when a match ends. Older undated activity cannot
@@ -232,6 +249,7 @@ deleted once delivered, so there is nothing for admins to read.
 | Notifications | Firebase Cloud Messaging (`firebase_messaging` in the app; the API calls FCM's HTTP v1 API directly) |
 | Call relay | Cloudflare Realtime TURN (1,000 GB a month free), or a self-hosted coturn server |
 | Admin panel | React 19 with Vite, `@supabase/supabase-js` for sign-in only, `lucide-react` icons ([admin/](admin/)) |
+| Pronunciation | `flutter_tts` plays a word and `speech_to_text` hears the learner, both with the phone's own free services; no account or key |
 | Planned | SQLite offline cache, `flutter_map` with OpenStreetMap |
 
 All services above have free tiers; the project is designed to run at no cost.
@@ -366,6 +384,9 @@ the project:
 | Learn shows "LinguaLink had a problem. Try again in a moment." above the missions, and the admin Missions page says "The LinguaLink database needs an update." | The missions migration has not been run | Run `supabase/migrations/0005_missions.sql` in the Supabase SQL Editor |
 | Quick Match and saving in Learn fail, and the API log says `Could not clear old matches` or `Could not look for finished calls` | The shared matchmaking migration has not been run | Run `supabase/migrations/0007_match_queue.sql` in the Supabase SQL Editor |
 | Learn says "The practice lessons could not be loaded." | The courses migration has not been run | Run `supabase/migrations/0008_courses.sql` in the Supabase SQL Editor, then press **Retry** |
+| The build fails with `Plugin directory does not exist: ...\flutter_tts-...` | The packages are missing from your Pub cache, or were downloaded by a program that keeps its own copy of it | Run `flutter pub get` in your own terminal, then build again |
+| Pronunciation practice always says "No words heard" on an emulator | The emulator does not use the computer's microphone by default | Turn on **Extended controls (⋮) → Microphone → Virtual microphone uses host audio input**, or use a real phone |
+| Pronunciation practice says the phone has no speech recognition, voice or language | Google's speech service is off, missing or without that language | Install or update *Speech Recognition & Synthesis* by Google from the Play Store and download the language in its settings |
 | No notifications arrive, and the API log says `Push notifications are off` | `FIREBASE_SERVICE_ACCOUNT_FILE` is not set in `backend/.env` | Set it (step 5 above); the API restarts by itself |
 | No notifications arrive, and `npm run push:test` says the member has no phone registered | The notifications migration has not been run, notifications are off in *Account settings*, or Android blocked them | Run `supabase/migrations/0006_push_tokens.sql`, then check the switch in *Account settings* and the app's notification permission |
 | Calls never connect on some Wi-Fi or mobile networks, and the API log says `No call relay` | No relay is set up, and that network blocks direct calls | Set up the call relay (step 6 above) |
@@ -467,6 +488,10 @@ npm test              # admin panel tests; no API or Supabase needed
   They are deleted once delivered, at the latest when the call ends, and
   their tables stay out of the database's change log and physical backups.
   This is not end-to-end encryption: the API itself handles the messages.
+- Pronunciation practice uses the phone's speech service, which may send the
+  voice to its maker (Google on most phones) to turn it into text. The app
+  sends LinguaLink only the course words that were said correctly, and the API
+  accepts nothing else. *Privacy & safety* tells members this.
 - For safety reports the database keeps only who practised with whom and when
   (`practice_sessions`), so admins can review a report without access to the
   private conversation.

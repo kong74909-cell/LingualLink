@@ -10,7 +10,10 @@ export const LESSONS_PER_UNIT = 4;
 /** "<language>:<unit id>:<lesson 1-4>", for example "ja:food:2". */
 export const LESSON_KEY = new RegExp(`^(${COURSE_LANGUAGES.join('|')}):([a-z][a-z0-9-]{1,30}):([1-${LESSONS_PER_UNIT}])$`);
 
-export const XP = { lesson: 10, checkpoint: 20, perfect: 5, again: 5 };
+/** "<language>:<unit id>", for example "ja:food". */
+export const UNIT_KEY = new RegExp(`^(${COURSE_LANGUAGES.join('|')}):([a-z][a-z0-9-]{1,30})$`);
+
+export const XP = { lesson: 10, checkpoint: 20, perfect: 5, again: 5, word: 1 };
 
 /**
  * Whether a lesson may be taken. Levels below the member's own are open for
@@ -43,15 +46,35 @@ export function finishLesson(book, { lesson, mistakes, attempt }, { units, ownLe
   const base = Number(number) === LESSONS_PER_UNIT ? XP.checkpoint : XP.lesson;
   const xp = lesson in lessons ? XP.again : base + (mistakes === 0 ? XP.perfect : 0);
   lessons[lesson] = Math.max(lessons[lesson] ?? 0, starsFor(mistakes));
-  book.xp ??= {};
-  book.xp[code] = (book.xp[code] ?? 0) + xp;
-  // Today's totals, for the daily quests.
-  const today = ((book.study ??= {})[day] ??= { xp: 0, lessons: 0, perfect: 0 });
-  today.xp += xp;
+  const today = earn(book, code, xp, day);
   today.lessons += 1;
   if (mistakes === 0) today.perfect += 1;
-  // A day with a lesson counts towards the streak.
+  book.attempt = attempt;
+}
+
+/**
+ * Records words of a unit that were said correctly in pronunciation practice.
+ * Each word counts once, so sending the same words again changes nothing.
+ * `course` is the unit's words in that language as they are now.
+ */
+export function addSpoken(book, { unit, words }, { course, day }) {
+  const before = new Set(book.spoken?.[unit]);
+  const said = new Set([...before, ...words]);
+  // Also forgets words that have since been changed in the course.
+  const kept = course.filter((word) => said.has(word));
+  const fresh = kept.filter((word) => !before.has(word)).length;
+  (book.spoken ??= {})[unit] = kept;
+  earn(book, unit.slice(0, 2), fresh * XP.word, day);
+}
+
+/** Adds XP, and returns the totals of that day (the daily quests use them). */
+function earn(book, code, xp, day) {
+  book.xp ??= {};
+  book.xp[code] = (book.xp[code] ?? 0) + xp;
+  // A day with practice counts towards the streak.
   book.days ??= {};
   book.days[day] ??= 0;
-  book.attempt = attempt;
+  const today = ((book.study ??= {})[day] ??= { xp: 0, lessons: 0, perfect: 0 });
+  today.xp += xp;
+  return today;
 }

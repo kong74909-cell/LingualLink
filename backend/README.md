@@ -119,7 +119,7 @@ an in-memory store. All use fake tokens.
 | DELETE | /users/me/avatar | user | Remove the photo |
 | PUT | /users/me/push-token | user | Register this phone for notifications: `token`, `platform?` (android, ios) |
 | DELETE | /users/me/push-token | user | Stop notifications to this phone: `token` |
-| GET, PUT | /learn | user | Learning records: lessons, XP, missions, notes, words, progress. A finished lesson is `type: lesson` with `lesson` (`ja:food:2`), `mistakes` and an `attempt` id; a locked one answers 409 |
+| GET, PUT | /learn | user | Learning records: lessons, XP, missions, notes, words, progress. A finished lesson is `type: lesson` with `lesson` (`ja:food:2`), `mistakes` and an `attempt` id; a locked one answers 409. Course words said correctly are `type: spoken` with `unit` (`ja:food`) and `words`; each gives 1 XP once. Recordings are never sent |
 | GET | /learn/missions | user | Published missions and vocabulary decks |
 | GET | /learn/course | user | Units, words and sentences of the practice lessons |
 | PUT | /match | user | Join Quick Match or Preference Match; returns a ticket |
