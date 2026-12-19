@@ -1,6 +1,7 @@
 import { dayKey } from '../store/progress.js';
 import { Router } from 'express';
 import { z } from 'zod';
+import { finishLesson, LESSON_KEY } from '../course.js';
 import { HttpError } from '../errors.js';
 import { MISSION_ID, OBJECTIVES } from '../missions.js';
 import { parseBody } from '../validation.js';
@@ -16,6 +17,9 @@ const action = z.discriminatedUnion('type', [
   z.strictObject({type:z.literal('remove'), code, term}),
   z.strictObject({type:z.literal('save'), code, term, meaning:z.string().trim().min(1).max(500),
     reading:z.string().trim().max(150), source:z.string().trim().max(120)}),
+  // A finished practice lesson. The id of the attempt makes a repeated request harmless.
+  z.strictObject({type:z.literal('lesson'), lesson:z.string().regex(LESSON_KEY), mistakes:z.int().min(0).max(200),
+    attempt:z.string().regex(/^[a-z0-9]{8,40}$/)}),
 ]);
 
 function update(book, change, day) {
@@ -57,6 +61,11 @@ export function learnRoutes(store,progress) {
     res.json(await store.listMissions());
   });
 
+  // Units, words and sentences of the practice lessons, in every course language.
+  router.get('/course',async (_req,res) => {
+    res.json({units:await store.getCourse()});
+  });
+
   router.get('/',async (req,res) => {
     res.json(await progress.read(req.user.id));
   });
@@ -65,6 +74,15 @@ export function learnRoutes(store,progress) {
     const change = parseBody(action,req.body);
     const offset = parseBody(z.coerce.number().int().min(-720).max(840),req.query.offset ?? 0);
     const day = dayKey(Date.now(),offset);
+    if (change.type === 'lesson') {
+      const [units,ownLevel] = await Promise.all([
+        store.listCourseUnits(),
+        store.getLearningLevel(req.user.id,change.lesson.slice(0,2)),
+      ]);
+      if (!ownLevel) throw new HttpError(409,'not_learning','Add this language to your learning languages first.');
+      res.json(await progress.change(req.user.id,book=>finishLesson(book,change,{units,ownLevel,day})));
+      return;
+    }
     res.json(await progress.change(req.user.id,book=>update(book,change,day)));
   });
   return router;

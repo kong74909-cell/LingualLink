@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../core/language/language.dart';
 import '../../../core/validation/validators.dart';
 
 class Language extends Equatable {
@@ -115,9 +116,10 @@ class ReferenceData extends Equatable {
   List<Object?> get props => [languages, levels, interests, goals];
 }
 
-/// "beginner" -> "Beginner". Level codes match their labels.
+/// "beginner" -> "Beginner", in the app's language. Level codes match their
+/// labels.
 String levelName(String code) =>
-    code.isEmpty ? code : code[0].toUpperCase() + code.substring(1);
+    code.isEmpty ? code : tr(code[0].toUpperCase() + code.substring(1));
 
 class LanguageSkill extends Equatable {
   const LanguageSkill({
@@ -155,10 +157,11 @@ enum ExchangeType {
   fellow('fellow', 'Fellow learner', 'Practise with someone learning too.'),
   any('any', 'Open to all', 'Match me with whoever is available.');
 
-  const ExchangeType(this.code, this.label, this.description);
+  const ExchangeType(this.code, this._label, this._description);
   final String code;
-  final String label;
-  final String description;
+  final String _label, _description;
+  String get label => tr(_label);
+  String get description => tr(_description);
 
   static ExchangeType? fromCode(String? code) =>
       values.where((t) => t.code == code).firstOrNull;

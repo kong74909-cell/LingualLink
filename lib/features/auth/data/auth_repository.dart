@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/language/language.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/validation/validators.dart';
 
@@ -20,9 +21,12 @@ enum AuthFailureKind {
 }
 
 class AuthFailure implements Exception {
-  const AuthFailure(this.kind, this.message);
+  const AuthFailure(this.kind, this._message);
   final AuthFailureKind kind;
-  final String message;
+  final String _message;
+
+  /// What to tell the member, in the app's language.
+  String get message => tr(_message);
 
   @override
   String toString() => 'AuthFailure($kind): $message';

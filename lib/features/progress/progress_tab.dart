@@ -1,3 +1,4 @@
+import '../../core/language/language.dart';
 import '../profile/view/friends_page.dart';
 import '../safety/safety_repository.dart';
 
@@ -9,6 +10,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/lingua_theme.dart';
+import '../../core/validation/validators.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../learn/learn_cubit.dart';
@@ -58,14 +60,11 @@ class PracticeStats {
 
 String _duration(int ms) {
   final seconds = ms ~/ 1000;
-  if (ms == 0) return '0 min';
-  if (seconds == 0) return '<1 sec';
-  if (seconds < 60) return '$seconds sec';
-  return '${seconds ~/ 60} min${seconds % 60 == 0 ? '' : ' ${seconds % 60}s'}';
+  if (ms > 0 && seconds == 0) return tr('<1 sec');
+  if (seconds % 60 == 0) return tr('{n} min', {'n': seconds ~/ 60});
+  if (seconds < 60) return tr('{n} sec', {'n': seconds});
+  return tr('{m} min {s}s', {'m': seconds ~/ 60, 's': seconds % 60});
 }
-
-String _date(DateTime d) =>
-    '${d.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month - 1]}';
 
 class ProgressTab extends StatefulWidget {
   const ProgressTab({super.key, required this.active});
@@ -180,7 +179,10 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Your progress', style: theme.textTheme.headlineMedium),
+                Text(
+                  tr('Your progress'),
+                  style: theme.textTheme.headlineMedium,
+                ),
                 const SizedBox(height: 14),
                 if (book.busy) const LinearProgressIndicator(minHeight: 2),
                 if (book.error != null)
@@ -189,7 +191,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                       Expanded(child: Text(book.error!)),
                       TextButton(
                         onPressed: book.busy ? null : book.retry,
-                        child: const Text('Retry'),
+                        child: Text(tr('Retry')),
                       ),
                     ],
                   ),
@@ -199,15 +201,15 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                       metric(
                         '952486ddfa9c03cc',
                         stats.total >= 60000
-                            ? '${stats.total ~/ 60000}m'
+                            ? tr('{n}m', {'n': stats.total ~/ 60000})
                             : _duration(stats.total),
-                        'Total speaking',
+                        tr('Total speaking'),
                       ),
                       const SizedBox(width: 8),
                       metric(
                         'fc73fba857509a88',
                         '${lessonsDone.length}',
-                        'Missions done',
+                        tr('Missions done'),
                       ),
                     ],
                   ),
@@ -224,12 +226,12 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '${stats.streak}-day streak',
+                                tr('{n}-day streak', {'n': stats.streak}),
                                 style: theme.textTheme.titleMedium,
                               ),
                             ),
                             Text(
-                              'Best · ${stats.best}',
+                              tr('Best · {n}', {'n': stats.best}),
                               style: theme.textTheme.bodySmall,
                             ),
                           ],
@@ -242,13 +244,13 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                                 child: Column(
                                   children: [
                                     Text(
-                                      'MTWTFSS'[d.weekday - 1],
+                                      tr('MTWTFSS')[d.weekday - 1],
                                       style: theme.textTheme.bodySmall,
                                     ),
                                     const SizedBox(height: 6),
                                     Semantics(
                                       label:
-                                          '${_date(d)} ${book.days.containsKey(dateKey(d)) ? 'checked in' : 'no check-in'}',
+                                          '${displayDay(d)} ${book.days.containsKey(dateKey(d)) ? tr('checked in') : tr('no check-in')}',
                                       child: CircleAvatar(
                                         radius: 14,
                                         backgroundColor:
@@ -280,7 +282,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                         const SizedBox(height: 14),
                         if (stats.checked)
                           Text(
-                            'Checked in today',
+                            tr('Checked in today'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: scheme.tertiary,
@@ -289,12 +291,14 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                           )
                         else
                           PrimaryButton(
-                            label: 'Check in today',
+                            label: tr('Check in today'),
                             onPressed: book.busy ? null : book.checkIn,
                           ),
                         const SizedBox(height: 8),
                         Text(
-                          'Finish a call, check off an objective or save a word to check in automatically.',
+                          tr(
+                            'Finish a call, check off an objective or save a word to check in automatically.',
+                          ),
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
@@ -305,11 +309,11 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                     _language(context, skill, book),
                   ],
                   const SizedBox(height: 20),
-                  Text('History', style: theme.textTheme.titleMedium),
+                  Text(tr('History'), style: theme.textTheme.titleMedium),
                   if (book.history.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 14),
-                      child: Text('Your connected calls will appear here.'),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(tr('Your connected calls will appear here.')),
                     ),
                   for (final item in book.history.take(limit))
                     ListTile(
@@ -332,7 +336,11 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      subtitle: Text((item['languages'] as List).join(' ↔ ')),
+                      subtitle: Text(
+                        (item['languages'] as List)
+                            .map((l) => tr(l as String))
+                            .join(' ↔ '),
+                      ),
                       trailing: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -340,7 +348,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                           Text(_duration(item['ms'] as int)),
                           Text(
                             item['day'] == dateKey(stats.today)
-                                ? 'Today'
+                                ? tr('Today')
                                 : item['day'] as String,
                             style: theme.textTheme.bodySmall,
                           ),
@@ -350,7 +358,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                   if (limit < book.history.length)
                     TextButton(
                       onPressed: () => setState(() => limit += 10),
-                      child: const Text('Show more'),
+                      child: Text(tr('Show more')),
                     ),
                 ],
               ],
@@ -375,7 +383,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${skill.name} · ${levelName(skill.level)}',
+            '${tr(skill.name)} · ${levelName(skill.level)}',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
@@ -387,7 +395,17 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 8),
           Text(
-            '$count/$total objectives · ${(fraction * 100).round()}% · $words ${words == 1 ? 'word' : 'words'} saved',
+            tr(
+              words == 1
+                  ? '{count}/{total} objectives · {percent}% · {n} word saved'
+                  : '{count}/{total} objectives · {percent}% · {n} words saved',
+              {
+                'count': count,
+                'total': total,
+                'percent': (fraction * 100).round(),
+                'n': words,
+              },
+            ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -404,8 +422,12 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
     final total = values.reduce((a, b) => a + b);
     final ratio = goal > 0 ? total / (goal * 60000) : 0.0;
     final title = back == 0
-        ? 'This week'
-        : '${_date(dates.first)} – ${_date(dates.last)}, ${dates.last.year}';
+        ? tr('This week')
+        : tr('{from} – {to}, {year}', {
+            'from': displayDay(dates.first),
+            'to': displayDay(dates.last),
+            'year': dates.last.year,
+          });
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -419,7 +441,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                 ),
               ),
               IconButton(
-                tooltip: 'Previous week',
+                tooltip: tr('Previous week'),
                 onPressed: () => setState(() {
                   back++;
                   selected = null;
@@ -427,7 +449,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                 icon: const Icon(Icons.chevron_left),
               ),
               IconButton(
-                tooltip: 'Next week',
+                tooltip: tr('Next week'),
                 onPressed: back == 0
                     ? null
                     : () => setState(() {
@@ -445,7 +467,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                 Expanded(
                   child: Semantics(
                     button: true,
-                    label: '${_date(dates[i])} · ${_duration(values[i])}',
+                    label: '${displayDay(dates[i])} · ${_duration(values[i])}',
                     child: InkWell(
                       onTap: () =>
                           setState(() => selected = selected == i ? null : i),
@@ -477,7 +499,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'MTWTFSS'[i],
+                            tr('MTWTFSS')[i],
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -497,7 +519,7 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(
-                '${_date(dates[selected!])} · ${_duration(values[selected!])}',
+                '${displayDay(dates[selected!])} · ${_duration(values[selected!])}',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -511,7 +533,10 @@ class _ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 6),
             Text(
-              'Weekly goal · $goal min · ${(ratio * 100).floor()}%',
+              tr('Weekly goal · {goal} min · {percent}%', {
+                'goal': goal,
+                'percent': (ratio * 100).floor(),
+              }),
               style: theme.textTheme.bodySmall,
             ),
           ],

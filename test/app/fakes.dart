@@ -322,6 +322,83 @@ LibraryData testCatalog() => {
   ],
 };
 
+/// Two small units, one in each of the first two levels.
+LibraryData testCourse() {
+  LibraryData unit(String id, String level, List<List<String>> words) => {
+    'id': id,
+    'level': level,
+    'title': id == 'food' ? 'Food' : 'Travel',
+    'emoji': '🍜',
+    'words': [
+      for (final [en, zh, pinyin, ms, ja, romaji] in words)
+        {
+          'emoji': '🍵',
+          'en': en,
+          'zh': zh,
+          'zh_reading': pinyin,
+          'ms': ms,
+          'ja': ja,
+          'ja_reading': romaji,
+        },
+    ],
+    'sentences': [
+      {
+        'question': false,
+        'en': 'please give me water / give me water please',
+        'zh': '请 给 我 水',
+        'zh_reading': 'qǐng gěi wǒ shuǐ',
+        'ms': 'tolong beri saya air',
+        'ja': '水 を ください',
+        'ja_reading': 'mizu o kudasai',
+      },
+    ],
+  };
+  return {
+    'units': [
+      unit('food', 'beginner', [
+        ['water', '水', 'shuǐ', 'air', '水', 'mizu'],
+        ['rice', '米饭', 'mǐfàn', 'nasi', 'ご飯', 'gohan'],
+        ['bread', '面包', 'miànbāo', 'roti', 'パン', 'pan'],
+        ['egg', '鸡蛋', 'jīdàn', 'telur', '卵', 'tamago'],
+      ]),
+      unit('travel', 'intermediate', [
+        ['train', '火车', 'huǒchē', 'kereta api', '電車', 'densha'],
+        ['map', '地图', 'dìtú', 'peta', '地図', 'chizu'],
+        ['ticket', '票', 'piào', 'tiket', '切符', 'kippu'],
+        ['bus', '巴士', 'bāshì', 'bas', 'バス', 'basu'],
+      ]),
+    ],
+  };
+}
+
+/// Records a lesson as the API does (backend/src/course.js).
+void finishTestLesson(LibraryData data, LibraryData event) {
+  final key = event['lesson'] as String;
+  final mistakes = event['mistakes'] as int;
+  final [code, _, number] = key.split(':');
+  final lessons = data['lessons'] ??= <String, int>{};
+  final again = (lessons as Map).containsKey(key);
+  final xp = again ? 5 : (number == '4' ? 20 : 10) + (mistakes == 0 ? 5 : 0);
+  lessons[key] = mistakes == 0 ? 3 : (mistakes <= 2 ? 2 : 1);
+  final total = (data['xp'] ??= <String, int>{}) as Map;
+  total[code] = (total[code] ?? 0) + xp;
+  final now = DateTime.now();
+  final today = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).toIso8601String().substring(0, 10);
+  final day = ((data['study'] ??= <String, dynamic>{}) as Map)[today] ??= {
+    'xp': 0,
+    'lessons': 0,
+    'perfect': 0,
+  };
+  day['xp'] += xp;
+  day['lessons'] += 1;
+  if (mistakes == 0) day['perfect'] += 1;
+  ((data['days'] ??= <String, int>{}) as Map)[today] ??= 0;
+}
+
 /// The Learn API in memory: the library plus [testCatalog].
 class FakeLearnRepository implements LearnRepository {
   bool fail = false;
@@ -340,8 +417,20 @@ class FakeLearnRepository implements LearnRepository {
   @override
   Future<LibraryData> missions() async => testCatalog();
 
+  /// Set to make only the practice lessons fail to load.
+  bool failCourse = false;
+  @override
+  Future<LibraryData> course() async {
+    if (failCourse) throw const ApiException(ApiErrorKind.server, 'No lessons');
+    return testCourse();
+  }
+
+  /// Every finished lesson that was sent, the failed ones included.
+  final attempts = <LibraryData>[];
+
   @override
   Future<LibraryData> update(LibraryData event) async {
+    if (event['type'] == 'lesson') attempts.add(event);
     if (fail) throw const ApiException(ApiErrorKind.network, 'Offline');
     switch (event['type']) {
       case 'save':
@@ -350,6 +439,10 @@ class FakeLearnRepository implements LearnRepository {
         data['notes'][event['mission']] = event['text'];
       case 'objective':
         data['done'].add("${event['mission']}:${event['index']}");
+      case 'remove':
+        data['words'].removeWhere((w) => w['term'] == event['term']);
+      case 'lesson':
+        finishTestLesson(data, event);
     }
     return data;
   }

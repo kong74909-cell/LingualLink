@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
+import '../../core/language/language.dart';
 import '../match/match_controller.dart';
 
 class VideoCall extends ChangeNotifier {
@@ -49,12 +50,12 @@ class VideoCall extends ChangeNotifier {
   String get status =>
       error ??
       (joining
-          ? 'Opening camera…'
+          ? tr('Opening camera…')
           : !joined
-          ? (_peerReady ? 'Video invitation' : 'Match confirmed')
+          ? (_peerReady ? tr('Video invitation') : tr('Match confirmed'))
           : !_peerReady
-          ? 'Waiting for your partner…'
-          : 'Connecting…');
+          ? tr('Waiting for your partner…')
+          : tr('Connecting…'));
 
   void _changed() {
     if (!_ended) notifyListeners();
@@ -153,7 +154,7 @@ class VideoCall extends ChangeNotifier {
     } catch (_) {
       if (_ended) return;
       if (_media == null) {
-        error = 'Allow camera and microphone access to join video.';
+        error = tr('Allow camera and microphone access to join video.');
       } else {
         await _release();
         if (_ended) return;
@@ -272,7 +273,7 @@ class VideoCall extends ChangeNotifier {
 
   void _failed() {
     if (_ended) return;
-    error = 'Video unavailable. Keep chatting or start a new match.';
+    error = tr('Video unavailable. Keep chatting or start a new match.');
     pause();
     _changed();
   }

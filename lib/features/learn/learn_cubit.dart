@@ -1,8 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/network/api_client.dart';
 import '../profile/data/models.dart';
 import 'catalog.dart';
+import 'course.dart';
 
 typedef LibraryData = Map<String, dynamic>;
 
@@ -14,6 +16,10 @@ class LearnRepository {
   /// Published missions and decks: {missions: [...], decks: [...]}.
   Future<LibraryData> missions() async =>
       await api.get('learn/missions') as LibraryData;
+
+  /// The practice lessons in every course language: {units: [...]}.
+  Future<LibraryData> course() async =>
+      await api.get('learn/course') as LibraryData;
   Future<LibraryData> update(LibraryData change) async => await api.put(
     'learn?offset=${DateTime.now().timeZoneOffset.inMinutes}',
     change,
@@ -38,6 +44,81 @@ class LearnCubit extends Cubit<int> {
   Lesson? mission(String? id) =>
       missions.where((m) => m.id == id).firstOrNull ?? missions.firstOrNull;
   Future<bool> checkIn() => sync({'type': 'checkin'});
+
+  /// The practice lessons. They rarely change, so they are loaded once and
+  /// again on pull to refresh. [courseError] says why they are missing.
+  Course? course;
+  String? courseError;
+
+  /// Stars by lesson ("ja:food:2"), XP by language, and totals by day.
+  Map<String, int> lessons = {}, xp = {};
+  Map<String, DayTotals> study = {};
+  bool get hasCourse => Course.languages.containsKey(target.code);
+
+  static const meaningsKey = 'lingualink.meanings';
+  String? _meanings;
+
+  /// The language that meanings are shown in: the learner's choice, or the
+  /// first course language they speak.
+  String get meanings {
+    bool fits(String code) =>
+        code != target.code && Course.languages.containsKey(code);
+    return [
+      ?_meanings,
+      for (final s in profile.speaks) s.code,
+      'en',
+      'ms',
+    ].firstWhere(fits);
+  }
+
+  Future<void> showMeaningsIn(String code) async {
+    _meanings = code;
+    emit(state + 1);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(meaningsKey, code);
+    } catch (_) {
+      // The choice still applies until the app closes.
+    }
+  }
+
+  Future<void> _loadMeanings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _meanings ??= prefs.getString(meaningsKey);
+    } catch (_) {
+      // Without storage the profile decides.
+    }
+  }
+
+  /// Saves a finished lesson. [attempt] stays the same when it is sent again,
+  /// so that a lost answer cannot count the lesson twice.
+  Future<bool> finish(String lesson, int mistakes, String attempt) => sync({
+    'type': 'lesson',
+    'lesson': lesson,
+    'mistakes': mistakes,
+    'attempt': attempt,
+  });
+
+  /// Reloads everything, the lessons included.
+  Future<bool> refresh() {
+    _courseDue = true;
+    return sync();
+  }
+
+  bool _courseDue = true;
+  Future<void> _loadCourse() async {
+    if (!_courseDue) return;
+    try {
+      course = Course.fromJson(await repo!.course());
+      courseError = null;
+      _courseDue = false;
+    } on ApiException catch (e) {
+      // Missions and saved words work without the lessons.
+      courseError = e.message;
+    }
+  }
+
   Map<String, String> notes = {};
   bool busy = false, loaded = false;
   String? error;
@@ -68,10 +149,27 @@ class LearnCubit extends Cubit<int> {
       done = (result['done'] as List).cast<String>().toSet();
       days = Map<String, int>.from(result['days'] as Map? ?? {});
       history = (result['history'] as List? ?? []).cast<LibraryData>();
+      lessons = Map<String, int>.from(result['lessons'] as Map? ?? {});
+      xp = Map<String, int>.from(result['xp'] as Map? ?? {});
+      study = {
+        for (final MapEntry(:key, :value)
+            in (result['study'] as Map? ?? {}).entries)
+          key as String: (
+            xp: value['xp'] as int,
+            lessons: value['lessons'] as int,
+            perfect: value['perfect'] as int,
+          ),
+      };
       loaded = true;
       _retry = null;
       if (change == null) {
-        final catalog = await repo!.missions();
+        final others = Future.wait([_loadCourse(), _loadMeanings()]);
+        final LibraryData catalog;
+        try {
+          catalog = await repo!.missions();
+        } finally {
+          await others;
+        }
         if (isClosed) return false;
         List<Lesson> read(String key) => [
           for (final m in catalog[key] as List)

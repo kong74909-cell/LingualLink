@@ -1,3 +1,4 @@
+import '../../core/language/language.dart';
 import '../../core/network/api_client.dart';
 
 /// Report reasons. The codes match the API and the admin "Feedback & Reports"
@@ -24,7 +25,7 @@ class BlockedPerson {
 
   factory BlockedPerson.fromJson(Map<String, dynamic> j) => BlockedPerson(
     id: j['id'] as String,
-    displayName: j['nickname'] as String? ?? 'LinguaLink member',
+    displayName: j['nickname'] as String? ?? tr('LinguaLink member'),
     avatarUrl: j['avatarUrl'] as String?,
     blockedAt: DateTime.tryParse(j['blockedAt'] as String? ?? '')?.toLocal(),
   );

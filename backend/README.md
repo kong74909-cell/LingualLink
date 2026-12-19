@@ -8,7 +8,7 @@ its access token to this API as `Authorization: Bearer <token>`.
 
 1. In Supabase, open **SQL Editor** and run `../supabase/migrations/0001_accounts.sql`,
    then `../supabase/seed.sql`, then the other files in `../supabase/migrations`
-   in number order (0002 to 0007).
+   in number order (0002 to 0008).
 2. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`.
 3. Install and run (Node 20 or later):
@@ -119,8 +119,9 @@ an in-memory store. All use fake tokens.
 | DELETE | /users/me/avatar | user | Remove the photo |
 | PUT | /users/me/push-token | user | Register this phone for notifications: `token`, `platform?` (android, ios) |
 | DELETE | /users/me/push-token | user | Stop notifications to this phone: `token` |
-| GET, PUT | /learn | user | Learning records: missions, notes, words, progress |
+| GET, PUT | /learn | user | Learning records: lessons, XP, missions, notes, words, progress. A finished lesson is `type: lesson` with `lesson` (`ja:food:2`), `mistakes` and an `attempt` id; a locked one answers 409 |
 | GET | /learn/missions | user | Published missions and vocabulary decks |
+| GET | /learn/course | user | Units, words and sentences of the practice lessons |
 | PUT | /match | user | Join Quick Match or Preference Match; returns a ticket |
 | GET | /match/:ticket | user | Long-poll for a partner, invitations and call events |
 | PUT | /match/:ticket/accept | user | Accept the proposed partner |

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/language/language.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/widgets.dart';
 import '../data/auth_repository.dart';
@@ -52,8 +53,8 @@ class _SplashPageState extends State<SplashPage> {
               liveRegion: true,
               child: Text(
                 _slow
-                    ? 'Waking up the server. This can take up to a minute.'
-                    : 'Loading your profile…',
+                    ? tr('Waking up the server. This can take up to a minute.')
+                    : tr('Loading your profile…'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -165,14 +166,13 @@ class OfflinePage extends StatelessWidget {
               child: LoadFailure(
                 message:
                     session.state.message ??
-                    "Can't reach LinguaLink. Check your internet connection.",
+                    tr(
+                      "Can't reach LinguaLink. Check your internet connection.",
+                    ),
                 onRetry: session.loadProfile,
               ),
             ),
-            TextButton(
-              onPressed: session.signOut,
-              child: const Text('Log out'),
-            ),
+            TextButton(onPressed: session.signOut, child: Text(tr('Log out'))),
             const SizedBox(height: 16),
           ],
         ),
@@ -197,22 +197,24 @@ class SuspendedPage extends StatelessWidget {
                 Icon(Icons.block_rounded, size: 52, color: scheme.error),
                 const SizedBox(height: 16),
                 Text(
-                  'Your account is suspended',
+                  tr('Your account is suspended'),
                   style: Theme.of(context).textTheme.headlineMedium,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'A moderator suspended this account for breaking the '
-                  'community guidelines. You cannot match or chat until the '
-                  'suspension ends.',
+                  tr(
+                    'A moderator suspended this account for breaking the '
+                    'community guidelines. You cannot match or chat until the '
+                    'suspension ends.',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 24),
                 OutlinedButton(
                   onPressed: context.read<SessionCubit>().signOut,
-                  child: const Text('Log out'),
+                  child: Text(tr('Log out')),
                 ),
               ],
             ),

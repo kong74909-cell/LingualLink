@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../language/language.dart';
 import '../theme/lingua_theme.dart';
 
 /// Centres content and caps its width so pages read well on tablets too.
@@ -150,8 +151,8 @@ class PasswordToggle extends StatelessWidget {
     child: TextButton(
       onPressed: onPressed,
       child: Text(
-        visible ? 'Hide' : 'Show',
-        semanticsLabel: visible ? 'Hide password' : 'Show password',
+        visible ? tr('Hide') : tr('Show'),
+        semanticsLabel: visible ? tr('Hide password') : tr('Show password'),
       ),
     ),
   );
@@ -387,7 +388,7 @@ class UserAvatar extends StatelessWidget {
           )
         : fallback;
     return Semantics(
-      label: 'Profile photo of $name',
+      label: tr('Profile photo of {name}', {'name': name}),
       image: true,
       child: SizedBox.square(
         dimension: size,
@@ -438,7 +439,7 @@ class LoadFailure extends StatelessWidget {
           const SizedBox(height: 16),
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 20),
-          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+          OutlinedButton(onPressed: onRetry, child: Text(tr('Try again'))),
         ],
       ),
     ),
@@ -457,14 +458,14 @@ Future<void> showGuidelines(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   builder: (context) => SafeArea(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Community guidelines',
+            tr('Community guidelines'),
             style: Theme.of(context).textTheme.titleLarge
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
@@ -480,7 +481,7 @@ Future<void> showGuidelines(BuildContext context) => showModalBottomSheet<void>(
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(rule)),
+                  Expanded(child: Text(tr(rule))),
                 ],
               ),
             ),

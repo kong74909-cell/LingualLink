@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/language/language.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/widgets.dart';
 import '../learn/learn_cubit.dart';
@@ -30,7 +31,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   late final info = widget.controller.state;
   late final partner = info['partner'] as Json;
   late final String name =
-      partner['nickname'] as String? ?? 'LinguaLink member';
+      partner['nickname'] as String? ?? tr('LinguaLink member');
   late final StreamSubscription<Json> subscription;
   late final StreamSubscription<Json> states;
   late final int wordsBefore;
@@ -103,7 +104,9 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
       await widget.controller.send({'type': 'chat', 'text': text});
       if (mounted && draft.text.trim() == text) draft.clear();
     } catch (_) {
-      if (mounted) setState(() => sendError = 'Message not sent. Try again.');
+      if (mounted) {
+        setState(() => sendError = tr('Message not sent. Try again.'));
+      }
     } finally {
       if (mounted) setState(() => sending = false);
     }
@@ -282,7 +285,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                                       setState(() => chat = false);
                                     }
                                   },
-                            child: const Text('Join video'),
+                            child: Text(tr('Join video')),
                           ),
                         ],
                       ],
@@ -299,7 +302,14 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                 children: [
                   Flexible(child: badge('$name · $time', false)),
                   const SizedBox(width: 6),
-                  Flexible(child: badge('Now: $language', true)),
+                  Flexible(
+                    child: badge(
+                      tr('Now: {language}', {
+                        'language': tr(language as String),
+                      }),
+                      true,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -319,10 +329,10 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                             mirror: video.front,
                             objectFit: fit,
                           )
-                        : const Center(
+                        : Center(
                             child: Text(
-                              'You',
-                              style: TextStyle(color: Colors.white),
+                              tr('You'),
+                              style: const TextStyle(color: Colors.white),
                             ),
                           ),
                   ),
@@ -338,7 +348,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                     foregroundColor: Colors.white,
                   ),
                   onPressed: mission,
-                  child: const Text('View mission'),
+                  child: Text(tr('View mission')),
                 ),
               ),
           ],
@@ -365,10 +375,10 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
             ),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'LIVE CHAT',
-                    style: TextStyle(
+                    tr('LIVE CHAT'),
+                    style: const TextStyle(
                       color: Color(0xffdab5ff),
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
@@ -378,16 +388,16 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                 ),
                 TextButton(
                   onPressed: mission,
-                  child: const Text(
-                    'View mission',
-                    style: TextStyle(color: Palette.lime),
+                  child: Text(
+                    tr('View mission'),
+                    style: const TextStyle(color: Palette.lime),
                   ),
                 ),
                 TextButton(
                   onPressed: toggleChat,
-                  child: const Text(
-                    'Close',
-                    style: TextStyle(color: Palette.lime),
+                  child: Text(
+                    tr('Close'),
+                    style: const TextStyle(color: Palette.lime),
                   ),
                 ),
               ],
@@ -396,7 +406,10 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
               child: messages.isEmpty
                   ? Center(
                       child: Text(
-                        'Say hello to $name!\nLong press a message to save a word.',
+                        tr(
+                          'Say hello to {name}!\nLong press a message to save a word.',
+                          {'name': name},
+                        ),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: Palette.darkMuted,
@@ -475,8 +488,8 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                     maxLength: 1000,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => send(),
-                    decoration: const InputDecoration(
-                      hintText: 'Message…',
+                    decoration: InputDecoration(
+                      hintText: tr('Message…'),
                       counterText: '',
                       isDense: true,
                     ),
@@ -486,7 +499,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                 TextButton(
                   onPressed: sending ? null : send,
                   child: Text(
-                    sending ? '…' : 'Send',
+                    sending ? '…' : tr('Send'),
                     style: const TextStyle(color: Palette.lime),
                   ),
                 ),
@@ -554,26 +567,26 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
       child: Row(
         children: [
           control(
-            video.mic ? 'Mic' : 'Muted',
+            video.mic ? tr('Mic') : tr('Muted'),
             '2993294b7b05e583',
             video.joined ? video.toggleMic : null,
             off: !video.mic,
           ),
           control(
-            video.camera ? 'Camera' : 'Cam off',
+            video.camera ? tr('Camera') : tr('Cam off'),
             '1e46dd5c14cd1933',
             video.joined ? video.toggleCamera : null,
             off: !video.camera,
           ),
-          control('End call', 'f0d4deda2a0e5324', end, end: true),
+          control(tr('End call'), 'f0d4deda2a0e5324', end, end: true),
           control(
-            unread > 0 ? 'Chat ($unread)' : 'Chat',
+            unread > 0 ? tr('Chat ({n})', {'n': unread}) : tr('Chat'),
             '59fd865deeb0b784',
             toggleChat,
             off: chat,
           ),
           control(
-            'Flip',
+            tr('Flip'),
             null,
             video.joined && video.camera ? video.flip : null,
           ),

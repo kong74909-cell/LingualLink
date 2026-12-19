@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/app/app.dart';
+import 'package:lingual_link/core/language/language.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/features/learn/catalog.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
@@ -73,12 +74,15 @@ void main() {
             auth: FakeAuthRepository(signedInAs: 'user-1'),
             profiles: FakeProfileRepository(profile: completedProfile()),
             theme: ThemeCubit(),
+            language: LanguageCubit(),
           ),
         ),
       );
       await settle(t);
       await tapAndSettle(t, find.byKey(const ValueKey('tab-Learn')));
-      expect(find.text('Restaurant essentials'), findsOneWidget);
+      expect(find.text('Speak with a partner'), findsOneWidget);
+      // Only the missions of the chosen level are beside its lessons.
+      expect(find.text('Planning a Trip'), findsNothing);
       await tapAndSettle(t, find.text('Ordering Food at a Restaurant'));
       await tapAndSettle(t, find.text('Ask for a recommendation'));
       expect(repo.data['done'], ['ja:food:0']);
@@ -93,7 +97,9 @@ void main() {
       await tapAndSettle(t, find.text('Cancel'));
       await t.pageBack();
       await settle(t);
-      await tapAndSettle(t, find.text('My vocabulary'));
+      await tapAndSettle(t, find.text('Vocabulary'));
+      expect(find.text('Restaurant essentials'), findsOneWidget);
+      await tapAndSettle(t, find.text('My words (1)'));
       await tapAndSettle(t, find.text('Reveal'));
       expect(find.text('order'), findsOneWidget);
       await tapAndSettle(t, find.text('Hide'));

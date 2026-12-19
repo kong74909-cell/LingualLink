@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app.dart' show pushSnackBar;
+import '../../core/language/language.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
@@ -89,7 +90,7 @@ class _HomeShellState extends State<HomeShell> {
       pushSnackBar(
         message,
         action: SnackBarAction(
-          label: 'View',
+          label: tr('View'),
           onPressed: () => _select(AppTab.learn),
         ),
       ),
@@ -169,9 +170,9 @@ class HomeTab extends StatelessWidget {
                           style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
-                          'Ready to talk today?',
-                          style: TextStyle(
+                        Text(
+                          tr('Ready to talk today?'),
+                          style: const TextStyle(
                             fontSize: 23,
                             letterSpacing: -.9,
                             fontWeight: FontWeight.w700,
@@ -181,7 +182,7 @@ class HomeTab extends StatelessWidget {
                     ),
                   ),
                   Tooltip(
-                    message: 'Your profile',
+                    message: tr('Your profile'),
                     child: InkResponse(
                       radius: 28,
                       onTap: () => onOpenTab(AppTab.profile),
@@ -198,7 +199,7 @@ class HomeTab extends StatelessWidget {
                 compact: true,
                 bubble: SpeechBubble(
                   title: hello.phrase,
-                  subtitle: hello.meaning,
+                  subtitle: tr(hello.meaning),
                 ),
               ),
               const SizedBox(height: 8),
@@ -212,25 +213,25 @@ class HomeTab extends StatelessWidget {
                   _StatTile(
                     icon: 'Clock507',
                     value: _minutes(profile.weeklyGoalMinutes),
-                    label: 'Weekly goal',
+                    label: tr('Weekly goal'),
                   ),
                   const SizedBox(width: 8),
                   _StatTile(
                     icon: 'Languages2266',
                     value: '${profile.learning.length}',
-                    label: 'Learning',
+                    label: tr('Learning'),
                   ),
                   const SizedBox(width: 8),
                   _StatTile(
                     icon: 'Star1659',
                     value: '${profile.interests.length}',
-                    label: 'Interests',
+                    label: tr('Interests'),
                   ),
                 ],
               ),
               const SizedBox(height: 22),
               Text(
-                'Your languages',
+                tr('Your languages'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 10),
@@ -246,7 +247,7 @@ class HomeTab extends StatelessWidget {
               if (profile.interests.isNotEmpty) ...[
                 const SizedBox(height: 22),
                 Text(
-                  'Your interests',
+                  tr('Your interests'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 10),
@@ -255,7 +256,7 @@ class HomeTab extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     for (final i in profile.interests)
-                      Pill(i.label, color: scheme.secondary),
+                      Pill(tr(i.label), color: scheme.secondary),
                   ],
                 ),
               ],
@@ -268,7 +269,7 @@ class HomeTab extends StatelessWidget {
 
   static String _minutes(int? m) {
     if (m == null) return '–';
-    return m < 60 ? '${m}m' : '${m ~/ 60}h';
+    return m < 60 ? tr('{n}m', {'n': m}) : tr('{n}h', {'n': m ~/ 60});
   }
 }
 
@@ -323,13 +324,16 @@ class _MatchCard extends StatelessWidget {
         children: [
           if (learning != null)
             Text(
-              'Learning ${learning!.name} · ${levelName(learning!.level)}',
+              tr('Learning {language} · {level}', {
+                'language': tr(learning!.name),
+                'level': levelName(learning!.level),
+              }),
               style: const TextStyle(fontSize: 13, color: ink),
             ),
           const SizedBox(height: 8),
-          const Text(
-            'Find a speaking partner now',
-            style: TextStyle(
+          Text(
+            tr('Find a speaking partner now'),
+            style: const TextStyle(
               fontSize: 22,
               height: 1.2,
               letterSpacing: -.6,
@@ -338,9 +342,9 @@ class _MatchCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Practise your target language or help another learner.',
-            style: TextStyle(fontSize: 13, color: ink),
+          Text(
+            tr('Practise your target language or help another learner.'),
+            style: const TextStyle(fontSize: 13, color: ink),
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
@@ -351,7 +355,7 @@ class _MatchCard extends StatelessWidget {
             ),
             onPressed: onQuickMatch,
             icon: const Glyph('Zap507', size: 17, color: Colors.white),
-            label: const Text('Quick Match'),
+            label: Text(tr('Quick Match')),
           ),
         ],
       ),
@@ -423,13 +427,13 @@ class _SkillRow extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              skill.name,
+              tr(skill.name),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
           Pill(
             learning
-                ? 'Learning · ${levelName(skill.level)}'
+                ? tr('Learning · {level}', {'level': levelName(skill.level)})
                 : levelName(skill.level),
             color: learning ? scheme.tertiary : scheme.onSurfaceVariant,
           ),
