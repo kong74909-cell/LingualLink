@@ -97,11 +97,17 @@ real Supabase backend:
 - Suspended accounts are blocked, and a friendly screen explains missing
   settings or an unreachable server.
 
-- **Quick Match** searches with your first learning language and also lets you
-  help a learner of a language you speak. **Preference Match** supports mutual
-  exchange, one-way practice with an open Quick Match speaker, or a fellow
-  learner. Selected topics require at least one overlap. Both partners must
-  accept within 24 seconds. Either person can leave.
+- **Quick Match** searches with every language you are learning and also lets
+  you help a learner of a language you speak. **Preference Match** is for one
+  language, with a mutual exchange, one-way practice with an open Quick Match
+  speaker, or a fellow learner.
+- The exchange type you choose comes first, but does not keep apart two people
+  learning the same language: without a better partner they meet as fellow
+  learners. To meet fluent speakers only, choose *Fluent* as the partner level.
+  Someone who asks for a fellow learner always gets one. Selected topics
+  require at least one overlap.
+- Both partners see how they would practise and must accept within 24 seconds.
+  Either person can leave.
 - For local testing, point two signed-in devices at the same API, or at two
   APIs that use the same Supabase project. Try two learners of the same
   language, or two users who speak each other's target language.

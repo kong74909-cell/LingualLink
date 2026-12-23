@@ -9,6 +9,8 @@ import 'package:lingual_link/features/call/session_summary.dart';
 import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
 import 'package:lingual_link/features/match/match_controller.dart';
+import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
+import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:lingual_link/features/safety/safety_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,7 +108,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
-  Future<void> home(WidgetTester t) async {
+  Future<void> home(WidgetTester t, {Profile? profile}) async {
     repo = TestMatch();
     safety = FakeSafetyRepository();
     t.view.physicalSize = const Size(390, 844);
@@ -123,7 +125,9 @@ void main() {
         ],
         child: LinguaLinkApp(
           auth: FakeAuthRepository(signedInAs: 'user-1'),
-          profiles: FakeProfileRepository(profile: completedProfile()),
+          profiles: FakeProfileRepository(
+            profile: profile ?? completedProfile(),
+          ),
           theme: ThemeCubit(),
           language: LanguageCubit(),
         ),
@@ -131,6 +135,33 @@ void main() {
     );
     await settle(t);
   }
+
+  testWidgets('Quick Match names every language it looks in', (t) async {
+    final profiles = FakeProfileRepository(profile: completedProfile());
+    await profiles.saveOnboarding(
+      OnboardingDraft.fromProfile(profiles.profile!)
+          .copyWith(learning: {5: 'beginner', 2: 'beginner'}),
+    );
+    await home(t, profile: profiles.profile);
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Match')));
+    expect(find.textContaining('Practise Japanese, Malay or'), findsOneWidget);
+    await tapAndSettle(t, find.text('Quick Match'));
+    expect(find.text('Quick Match · Japanese, Malay'), findsOneWidget);
+    expect(repo.sent, {'mode': 'quick', 'languageId': 5});
+    await tapAndSettle(t, find.text('Cancel'));
+  });
+
+  testWidgets('Preference Match says how to meet fluent speakers only', (
+    t,
+  ) async {
+    await home(t);
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Match')));
+    await tapAndSettle(t, find.text('Preference Match'));
+    final note = find.textContaining('Choose Fluent to meet fluent speakers');
+    expect(note, findsOneWidget);
+    await tapAndSettle(t, find.text('Fellow learner'));
+    expect(note, findsNothing);
+  });
 
   testWidgets('Home Quick Match waits for the second acceptance', (t) async {
     await home(t);

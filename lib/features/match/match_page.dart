@@ -14,6 +14,10 @@ import 'match_controller.dart';
 
 const _gap = SizedBox(height: 18);
 
+/// Quick Match looks for a partner in all of these at once.
+String _learning(Profile profile) =>
+    profile.learning.map((s) => tr(s.name)).join(', ');
+
 void quickMatch(BuildContext context, Profile profile) {
   _search(
     context,
@@ -22,7 +26,7 @@ void quickMatch(BuildContext context, Profile profile) {
       if (profile.learning.isNotEmpty)
         'languageId': profile.learning.first.languageId,
     },
-    '${tr('Quick Match')} · ${tr(profile.learning.firstOrNull?.name ?? 'Open practice')}',
+    '${tr('Quick Match')} · ${profile.learning.isEmpty ? tr('Open practice') : _learning(profile)}',
   );
 }
 
@@ -58,7 +62,6 @@ class MatchTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final profile = context.select((SessionCubit c) => c.state.profile);
     if (profile == null) return const SizedBox.shrink();
-    final target = profile.learning.firstOrNull;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     Widget card(bool quick, String title, String body, VoidCallback tap) =>
@@ -121,13 +124,13 @@ class MatchTab extends StatelessWidget {
               card(
                 true,
                 tr('Quick Match'),
-                target == null
+                profile.learning.isEmpty
                     ? tr(
                         'Practise together or help someone in a language you speak.',
                       )
                     : tr(
                         'Practise {language} or help someone in a language you speak.',
-                        {'language': tr(target.name)},
+                        {'language': _learning(profile)},
                       ),
                 () => quickMatch(context, profile),
               ),
@@ -251,6 +254,13 @@ class _PreferencesState extends State<_Preferences> {
                               selected: level == value,
                               violet: true,
                               onTap: () => setState(() => level = value),
+                            ),
+                          if (!fellow)
+                            Text(
+                              tr(
+                                'With Any, you can also meet someone who is learning the same language. Choose Fluent to meet fluent speakers only.',
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                         ]),
                         group(tr('Topics · optional'), [

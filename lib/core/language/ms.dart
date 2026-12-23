@@ -149,6 +149,7 @@ const ms = {
   'Target language': 'Bahasa sasaran',
   'Partner level': 'Tahap rakan',
   'Topics · optional': 'Topik · pilihan',
+  'With Any, you can also meet someone who is learning the same language. Choose Fluent to meet fluent speakers only.': 'Dengan Mana-mana, anda juga boleh bertemu seseorang yang mempelajari bahasa yang sama. Pilih Fasih untuk bertemu penutur fasih sahaja.',
   'Start matching': 'Mula mencari',
   'Looking for a partner…': 'Sedang mencari rakan…',
   'Your partner declined': 'Rakan anda menolak',

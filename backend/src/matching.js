@@ -22,6 +22,9 @@ export function searchEntry(profile, input) {
   }
   return {
     target, topics, lesson: input.lesson, exchange: input.exchange, level: input.level,
+    // Quick Match without a mission: any language they learn, or helping
+    // someone in one they speak.
+    open: input.mode === 'quick' && !input.lesson,
     partner: publicPartner({ nickname: profile.nickname, learning, speaks, interests }),
   };
 }
@@ -37,28 +40,49 @@ function accepts(a, b) {
   return !a.topics.length || a.topics.some(t => choices.includes(t));
 }
 
-function speaks(a, b) {
-  return a.partner.speaks.some(s => s.languageId === b.target.languageId);
+/** The languages someone would practise, the one they would rather have first. */
+function wanted({ open, target, partner }) {
+  return open ? [target, ...partner.learning.filter(s => s.languageId !== target.languageId)] : [target];
 }
 
+const speaks = (entry, skill) => entry.partner.speaks.some(s => s.languageId === skill.languageId);
+const levelFits = (entry, skill) => !entry.level || entry.level === 'any' || entry.level === skill.level;
+const wantsFellow = entry => entry.exchange === 'fellow';
+
+// Whether a practising x and b practising y work together, and the languages
+// they would use. Someone who asked for a fellow learner only gets one, and
+// someone who asked for a fluent partner never does (levelFits).
+const EXCHANGES = {
+  mutual: (a, x, b, y) => !wantsFellow(a) && !wantsFellow(b) &&
+    speaks(a, y) && speaks(b, x) && [x.name, y.name],
+  fellow: (a, x, b, y) => x.languageId === y.languageId &&
+    levelFits(a, y) && levelFits(b, x) && [x.name],
+  // Only an open Quick Match volunteers as the fluent side.
+  one_way: (a, x, b, y) =>
+    (b.open && !wantsFellow(a) && speaks(b, x) && [x.name]) ||
+    (a.open && !wantsFellow(b) && speaks(a, y) && [y.name]),
+};
+
+/**
+ * The exchange type they asked for comes first, but is no reason to keep
+ * apart two people who can practise together: both still decide whether to
+ * accept, and see how they would practise.
+ */
 function exchangeFor(a, b) {
   if (!accepts(a, b) || !accepts(b, a)) return;
-  const allows = mode => (!a.exchange || a.exchange === mode) && (!b.exchange || b.exchange === mode);
-  if (allows('mutual') && speaks(a,b) && speaks(b,a)) {
-    return { exchange: 'mutual', languages: [a.target.name, b.target.name] };
-  }
-  const levelFits = (x,y) => !x.level || x.level === 'any' || x.level === y.target.level;
-  if (allows('fellow') && a.target.languageId === b.target.languageId &&
-      levelFits(a,b) && levelFits(b,a)) {
-    return { exchange: 'fellow', languages: [a.target.name] };
-  }
-  // Only an open Quick Match can volunteer as the fluent side of one-way practice.
-  for (const [student, helper] of [[a,b],[b,a]]) {
-    if (student.exchange === 'one_way' && !helper.exchange && !helper.lesson && speaks(helper,student)) {
-      return { exchange: 'one_way', languages: [student.target.name] };
+  const asked = [a.exchange, b.exchange].filter(Boolean);
+  for (const exchange of new Set([...asked, 'mutual', 'fellow', 'one_way'])) {
+    for (const x of wanted(a)) {
+      for (const y of wanted(b)) {
+        const languages = EXCHANGES[exchange](a, x, b, y);
+        if (languages) return { exchange, languages };
+      }
     }
   }
 }
+
+/** Whether a plan is what someone asked for, not only something that fits. */
+const suits = (entry, plan) => !entry.exchange || entry.exchange === plan.exchange;
 
 /** How two people would practise together, or undefined if they do not fit. */
 export function planFor(a, b) {
@@ -119,16 +143,19 @@ export function createMatching({ store, progress, notify, relay, sealer, watch: 
       wrapUp(ended);
       const choices = candidates.flatMap((c) => {
         const plan = planFor(entry, c.entry);
-        return plan ? [{ ...c, plan }] : [];
+        return plan ? [{ ...c, plan, exact: suits(entry, plan) && suits(c.entry, plan) }] : [];
       });
+      // Whoever has waited longest, after anyone who is exactly what both asked for.
+      choices.sort((a, b) => b.exact - a.exact);
       if (!choices.length) return { ticket, state: 'searching' };
       const partnerId = await store.pairMatch(userId, ticket, choices);
       if (partnerId) {
         watch.nudge([partnerId]);
         // The newcomer sees the partner in this response; the one who was
         // waiting may have put the app aside, so their phone is told too.
-        const { entry: theirs } = choices.find((c) => c.userId === partnerId);
-        notify.partnerFound(partnerId, theirs.target.name, ACCEPT_MS);
+        // A mutual plan has the newcomer's language first, then theirs.
+        const { plan } = choices.find((c) => c.userId === partnerId);
+        notify.partnerFound(partnerId, plan.languages.at(-1), ACCEPT_MS);
       }
       // Someone on another server may have paired this member meanwhile.
       return view(ticket, await read(userId, ticket));

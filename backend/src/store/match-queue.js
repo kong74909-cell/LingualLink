@@ -32,8 +32,12 @@ export function matchQueueStore(supabase, fail) {
         // Existing SQL copies displayName into pending results. Tag new aliases
         // so results waiting from before the privacy change stay anonymous.
         p_entry: {...entry, partner: {...entry.partner, displayName: 'nick:v1:' + entry.partner.nickname}},
-        p_target: entry.target.languageId,
-        p_speaks: entry.partner.speaks.map((s) => s.languageId),
+        // The database only narrows the queue down; planFor decides. An open
+        // search has no single language: 0 finds every other open search, and
+        // the list everyone who wants a language they speak or learn.
+        p_target: entry.open ? 0 : entry.target.languageId,
+        p_speaks: [...entry.partner.speaks, ...(entry.open ? entry.partner.learning : [])]
+          .map((s) => s.languageId),
       }),
     /** Pairs you with the first of `choices` still free. Resolves to their id, or null. */
     pairMatch: (userId, ticket, choices) =>
