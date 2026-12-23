@@ -34,6 +34,8 @@ export const ACTIONS = {
   report_resolved: { label: 'Report resolved', pill: ['Resolved', 'lime'] },
   report_dismissed: { label: 'Report dismissed', pill: ['Dismissed', 'grey'] },
   report_reopened: { label: 'Report reopened', pill: ['Open', 'purple'] },
+  appeal_approved: { label: 'Appeal approved', pill: ['Approved', 'lime'] },
+  appeal_rejected: { label: 'Appeal rejected', pill: ['Rejected', 'grey'] },
   mission_created: { label: 'Mission created', pill: ['Draft', 'grey'] },
   mission_updated: { label: 'Mission edited', pill: ['Edited', 'purple'] },
   mission_published: { label: 'Mission published', pill: ['Published', 'lime'] },
@@ -58,6 +60,20 @@ export const REPORT_STATUS = {
   reviewing: ['In review', 'purple'],
   resolved: ['Resolved', 'lime'],
   dismissed: ['Dismissed', 'grey'],
+};
+
+export const SANCTION_STATE = {
+  active: ['Suspended', 'danger'],
+  expired: ['Expired', 'grey'],
+  lifted: ['Lifted', 'lime'],
+};
+
+/** "Closed": the suspension was over before anyone decided. */
+export const APPEAL_STATE = {
+  pending: ['Pending', 'purple'],
+  approved: ['Approved', 'lime'],
+  rejected: ['Rejected', 'grey'],
+  closed: ['Closed', 'grey'],
 };
 
 export const PRIORITY = {
@@ -87,6 +103,20 @@ export function when(iso, now = new Date()) {
 /** "15 Dec 2026". */
 export const date = (iso) => (iso ? day.format(new Date(iso)) : '—');
 
+// The API's calendar days ("2026-12-23") are the same day in every time zone.
+const utc = (options) => {
+  const format = new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' });
+  return (isoDay) => format.format(new Date(`${isoDay}T00:00:00Z`));
+};
+
+/** "23 Dec". */
+export const dayMonth = utc({ day: 'numeric', month: 'short' });
+const fullDay = utc({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const plainDay = utc({ day: 'numeric', month: 'short', year: 'numeric' });
+
+/** "Wed, 23 Dec 2026", or "17 Dec – 23 Dec 2026" for more than one day. */
+export const dayRange = (from, to) => (from === to ? fullDay(from) : `${dayMonth(from)} – ${plainDay(to)}`);
+
 /** "12 min" or "1 h 5 min" between two times. */
 export function duration(start, end) {
   if (!start || !end) return null;
@@ -95,11 +125,11 @@ export function duration(start, end) {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-/** "+3 vs last week" style change between two counts. */
-export function change(now, before) {
+/** "↑ 3 vs last week" style change between two counts. */
+export function change(now, before, than = 'last week') {
   const diff = (now ?? 0) - (before ?? 0);
-  if (diff === 0) return { text: 'Same as last week', tone: 'muted' };
-  return { text: `${diff > 0 ? '↑' : '↓'} ${Math.abs(diff)} vs last week`, tone: diff > 0 ? 'up' : 'down' };
+  if (diff === 0) return { text: `Same as ${than}`, tone: 'muted' };
+  return { text: `${diff > 0 ? '↑' : '↓'} ${number(Math.abs(diff))} vs ${than}`, tone: diff > 0 ? 'up' : 'down' };
 }
 
 export const number = (n) => new Intl.NumberFormat('en-GB').format(n ?? 0);

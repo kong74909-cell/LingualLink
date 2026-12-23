@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../../core/network/api_client.dart';
+import '../../location/member_location.dart';
 import '../../onboarding/bloc/onboarding_draft.dart';
 import 'models.dart';
 
@@ -12,6 +13,10 @@ abstract interface class ProfileRepository {
   /// Uploads a PNG profile photo and returns its public URL.
   Future<String> uploadAvatar(Uint8List png);
   Future<void> removeAvatar();
+
+  /// Shows [location] to partners, and returns it as it was saved.
+  Future<MemberLocation?> saveLocation(MemberLocation location);
+  Future<void> removeLocation();
 }
 
 class ApiProfileRepository implements ProfileRepository {
@@ -50,4 +55,13 @@ class ApiProfileRepository implements ProfileRepository {
 
   @override
   Future<void> removeAvatar() => _api.delete('users/me/avatar');
+
+  @override
+  Future<MemberLocation?> saveLocation(MemberLocation location) async {
+    final body = await _api.put('users/me/location', location.toJson());
+    return MemberLocation.fromJson((body as Map<String, dynamic>)['location']);
+  }
+
+  @override
+  Future<void> removeLocation() => _api.delete('users/me/location');
 }

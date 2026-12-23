@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { learningStats } from '../course.js';
 import { HttpError } from '../errors.js';
 
 const DAY = 86400000;
@@ -30,6 +31,15 @@ export function addCall(book, {sessionId, partner, languages, offset, segments})
 }
 
 /**
+ * Keeps the numbers of the admin Statistics page in step with a member's file.
+ * Learning never fails because of them: the next lesson writes them again.
+ */
+async function countLessons(store, id, stats) {
+  try { await store.saveLearningStats?.(id, stats); }
+  catch (error) { console.error(`Could not count a finished lesson: ${error.message}`); }
+}
+
+/**
  * One writer per account for both Learn changes and finished calls: a queue
  * inside this process, and a lock in the database between API servers.
  */
@@ -53,12 +63,16 @@ export function progressStore(store, {retryMs = 150, giveUpMs = 25000} = {}) {
     try {
       const book = await store.readLibrary(id);
       for (const call of calls) addCall(book, call);
+      const before = JSON.stringify(learningStats(book));
       apply(book);
       if (Buffer.byteLength(JSON.stringify(book)) > 2097152) {
         throw new HttpError(422,'library_full','Remove some cards before saving more.');
       }
       await store.writeLibrary(id,book);
       saved = calls.map(c=>c.sessionId);
+      const stats = learningStats(book);
+      // Before the lock is released, so an older file never overwrites a newer one.
+      if (JSON.stringify(stats) !== before) await countLessons(store,id,stats);
       return book;
     } finally {
       // If this fails the lock runs out by itself, and a call added twice counts once.

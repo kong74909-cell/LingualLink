@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { LiftDialog, SuspendDialog } from '../components/moderation.jsx';
 import { Avatar, Dialog, ErrorNotice, Pager, Person, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
-import { PRIORITY, REPORT_STATUS, date, durationLabel, reasonLabel, when } from '../lib/format.js';
+import { PRIORITY, REPORT_STATUS, SANCTION_STATE, date, durationLabel, reasonLabel, when } from '../lib/format.js';
 
 const FILTERS = [
   { value: 'all', label: 'All' },
@@ -10,12 +10,6 @@ const FILTERS = [
   { value: 'suspended', label: 'Suspended' },
   { value: 'admins', label: 'Admins' },
 ];
-
-const SANCTION_STATE = {
-  active: ['Suspended', 'danger'],
-  expired: ['Expired', 'grey'],
-  lifted: ['Lifted', 'lime'],
-};
 
 export function StatusPill({ user }) {
   if (user.status === 'suspended') {

@@ -15,6 +15,9 @@ import '../match/match_controller.dart';
 import '../profile/data/models.dart';
 import 'session_summary.dart';
 import 'video_call.dart';
+import '../auth/session/session_cubit.dart';
+import '../location/member_location.dart';
+import '../location/partner_place.dart';
 
 class CallPage extends StatefulWidget {
   const CallPage({super.key, required this.controller, required this.onEnd});
@@ -32,6 +35,13 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   late final partner = info['partner'] as Json;
   late final String name =
       partner['nickname'] as String? ?? tr('LinguaLink member');
+  late final place = PartnerPlace(partner).label ?? '';
+
+  /// The member's own place, as the partner sees it.
+  late final myPlace = switch (context.read<SessionCubit?>()?.state.profile) {
+    final me? => me.location?.label ?? countryLabel(me.country ?? '').trim(),
+    null => '',
+  };
   late final StreamSubscription<Json> subscription;
   late final StreamSubscription<Json> states;
   late final int wordsBefore;
@@ -264,6 +274,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
           child: _videoPanel(
             key: const ValueKey('partnerVideo'),
             label: name,
+            place: place,
             muted: !video.peerMic,
             cameraOff: !video.peerCamera,
             child: remoteReady
@@ -282,6 +293,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
           child: _videoPanel(
             key: const ValueKey('localVideo'),
             label: tr('You'),
+            place: myPlace,
             muted: video.joined && !video.mic,
             cameraOff: video.joined && !video.camera,
             child: localReady
@@ -300,6 +312,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   Widget _videoPanel({
     required Key key,
     required String label,
+    required String place,
     required bool muted,
     required bool cameraOff,
     required Widget child,
@@ -317,15 +330,30 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Palette.darkText,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Palette.darkText,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      // Also when it is empty: both videos stay equally big.
+                      Text(
+                        place,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Palette.darkMuted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 if (muted) _mediaBadge(Icons.mic_off_rounded, tr('Muted')),

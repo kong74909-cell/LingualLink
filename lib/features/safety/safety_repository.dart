@@ -35,6 +35,68 @@ class BlockedPerson {
   final DateTime? blockedAt;
 }
 
+/// Why this account is suspended and what became of the appeal against it.
+class Suspension {
+  const Suspension({
+    this.reason,
+    this.since,
+    this.endsAt,
+    this.canAppeal = false,
+    this.appeal,
+  });
+
+  factory Suspension.fromJson(Map<String, dynamic> j) => Suspension(
+    reason: j['reason'] as String?,
+    since: _time(j['since']),
+    endsAt: _time(j['endsAt']),
+    canAppeal: j['canAppeal'] == true,
+    appeal: switch (j['appeal']) {
+      final Map<String, dynamic> appeal => Appeal.fromJson(appeal),
+      _ => null,
+    },
+  );
+
+  /// One of the codes in [reportReasons], if a reason was given.
+  final String? reason;
+  final DateTime? since;
+
+  /// Null if the suspension is permanent.
+  final DateTime? endsAt;
+  final bool canAppeal;
+  final Appeal? appeal;
+}
+
+class Appeal {
+  const Appeal({
+    required this.message,
+    required this.sentAt,
+    this.rejected = false,
+    this.reviewedAt,
+    this.reply,
+  });
+
+  factory Appeal.fromJson(Map<String, dynamic> j) => Appeal(
+    message: j['message'] as String,
+    sentAt: _time(j['sentAt'])!,
+    rejected: j['status'] == 'rejected',
+    reviewedAt: _time(j['reviewedAt']),
+    reply: j['reply'] as String?,
+  );
+
+  final String message;
+  final DateTime sentAt;
+
+  /// An approved appeal ends the suspension, so it is never shown.
+  final bool rejected;
+  final DateTime? reviewedAt;
+
+  /// What the moderators wrote back.
+  final String? reply;
+}
+
+DateTime? _time(Object? value) =>
+    DateTime.tryParse(value as String? ?? '')?.toLocal();
+
 /// Reports and blocks always name a call (its session id). The API works out
 /// who the other person was.
 class SafetyRepository {
@@ -71,4 +133,19 @@ class SafetyRepository {
   Future<void> unblock(String id) async {
     await api.delete('safety/blocks/$id');
   }
+
+  /// The suspension this account is under, or null when there is none.
+  Future<Suspension?> suspension() async =>
+      _suspension(await api.get('users/me/suspension'));
+
+  /// Asks the moderators to look at the suspension again.
+  Future<Suspension?> appeal(String message) async => _suspension(
+    await api.post('users/me/suspension/appeal', {'message': message}),
+  );
+
+  static Suspension? _suspension(Object? body) =>
+      switch ((body as Map<String, dynamic>)['suspension']) {
+        final Map<String, dynamic> j => Suspension.fromJson(j),
+        _ => null,
+      };
 }

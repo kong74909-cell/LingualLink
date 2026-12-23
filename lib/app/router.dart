@@ -17,6 +17,7 @@ import '../features/profile/view/profile_editor.dart';
 import '../features/home/home_shell.dart';
 import '../features/onboarding/view/onboarding_page.dart';
 import '../features/safety/privacy_page.dart';
+import '../features/safety/suspended_page.dart';
 import '../features/settings/settings_page.dart';
 
 abstract final class Routes {

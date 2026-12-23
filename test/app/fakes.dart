@@ -6,6 +6,7 @@ import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/features/auth/data/auth_repository.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
 import 'package:lingual_link/features/learn/speech.dart';
+import 'package:lingual_link/features/location/member_location.dart';
 import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
 import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:lingual_link/features/profile/data/profile_repository.dart';
@@ -204,6 +205,27 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<void> removeAvatar() async => removed++;
+
+  /// What was sent to show to partners. Null after it was taken back.
+  MemberLocation? shown;
+  ApiException? locationError;
+
+  @override
+  Future<MemberLocation?> saveLocation(MemberLocation location) async {
+    if (locationError != null) throw locationError!;
+    return shown = MemberLocation(
+      city: location.city,
+      country: location.country,
+      at: location.at,
+      updatedAt: DateTime(2026, 12, 23),
+    );
+  }
+
+  @override
+  Future<void> removeLocation() async {
+    if (locationError != null) throw locationError!;
+    shown = null;
+  }
 }
 
 Profile completedProfile({String status = 'active'}) => Profile(

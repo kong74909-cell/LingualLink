@@ -1,19 +1,23 @@
-import { Ban, BookOpen, ChartColumn, Flag, LogOut, Search, User } from 'lucide-react';
+import { Ban, BookOpen, ChartColumn, Flag, LogOut, Search, Shield, TrendingUp, User } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Avatar, ErrorNotice, Logo, useLoad } from './components/ui.jsx';
 import { createApi } from './lib/api.js';
+import { Appeals } from './pages/Appeals.jsx';
 import { Missions } from './pages/Missions.jsx';
 import { Overview } from './pages/Overview.jsx';
 import { Reports } from './pages/Reports.jsx';
+import { Statistics } from './pages/Statistics.jsx';
 import { Suspensions } from './pages/Suspensions.jsx';
 import { Users } from './pages/Users.jsx';
 
 const PAGES = {
   overview: { title: 'Overview', icon: ChartColumn, group: 'Admin portal' },
+  statistics: { title: 'Statistics', icon: TrendingUp, group: 'Admin portal' },
   users: { title: 'Manage Users', icon: User, group: 'Admin portal' },
   reports: { title: 'Feedback & Reports', icon: Flag, group: 'Admin portal' },
   suspensions: { title: 'Suspensions', icon: Ban, group: 'Admin portal' },
+  appeals: { title: 'Appeals', icon: Shield, group: 'Admin portal' },
   missions: { title: 'Missions', icon: BookOpen, group: 'Workspace' },
 };
 const GROUPS = [...new Set(Object.values(PAGES).map((p) => p.group))];
@@ -92,7 +96,7 @@ function SignIn({ auth }) {
         <div>
           <h1>Admin sign in</h1>
           <p className="muted" style={{ margin: '6px 0 0' }}>
-            Manage members, reports and suspensions.
+            Manage members, reports, suspensions and appeals.
           </p>
         </div>
         <label className="field">
@@ -182,10 +186,15 @@ function Admin({ api, auth }) {
 
 function Shell({ api, auth, admin }) {
   const [route, go] = useRoute();
-  const counts = useLoad(() => api.reports({ status: 'open' }).then((r) => r.counts), [route.page, route.id]);
+  // Counted apart, so one still shows when the other cannot be loaded.
+  const reports = useLoad(() => api.reports({ status: 'open' }).then((r) => r.counts), [route.page, route.id]);
+  const appeals = useLoad(() => api.appeals({ filter: 'pending' }).then((r) => r.counts), [route.page, route.id]);
   const [search, setSearch] = useState('');
   const page = PAGES[route.page];
-  const open = counts.data?.open ?? 0;
+  const waiting = {
+    reports: [reports.data?.open ?? 0, 'open'],
+    appeals: [appeals.data?.pending ?? 0, 'pending'],
+  };
 
   function onSearch(e) {
     e.preventDefault();
@@ -215,9 +224,9 @@ function Shell({ api, auth, admin }) {
             >
               <p.icon size={20} aria-hidden="true" />
               <span className="label">{p.title}</span>
-              {key === 'reports' && open ? (
-                <span className="count" aria-label={`${open} open`}>
-                  {open}
+              {waiting[key]?.[0] ? (
+                <span className="count" aria-label={waiting[key].join(' ')}>
+                  {waiting[key][0]}
                 </span>
               ) : null}
             </a>
@@ -252,11 +261,13 @@ function Shell({ api, auth, admin }) {
         </header>
         <main className="page">
           {route.page === 'overview' ? <Overview api={api} go={go} /> : null}
+          {route.page === 'statistics' ? <Statistics api={api} /> : null}
           {route.page === 'users' ? (
             <Users key={route.query} api={api} query={route.query} userId={route.id} go={go} />
           ) : null}
           {route.page === 'reports' ? <Reports api={api} reportId={route.id} go={go} /> : null}
           {route.page === 'suspensions' ? <Suspensions api={api} go={go} /> : null}
+          {route.page === 'appeals' ? <Appeals api={api} appealId={route.id} go={go} /> : null}
           {route.page === 'missions' ? <Missions api={api} missionId={route.id} go={go} /> : null}
         </main>
       </div>

@@ -160,7 +160,7 @@ void main() {
     await tapAndSettle(t, find.byKey(const ValueKey('tab-Profile')));
     expect(find.bySemanticsLabel('English\nNative'), findsOneWidget);
     expect(find.bySemanticsLabel('Japanese\nIntermediate'), findsOneWidget);
-    expect(find.text('Malaysia · Joined Dec 2026'), findsOneWidget);
+    expect(find.text('🇲🇾 Malaysia · Joined Dec 2026'), findsOneWidget);
 
     // Account settings holds the appearance choice.
     await tapAndSettle(t, find.text('Account settings'));

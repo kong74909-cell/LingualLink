@@ -36,6 +36,23 @@ function hasDuplicates(values) {
 
 export const nicknameSchema = z.string().trim().max(24).regex(/[\p{L}\p{N}\p{S}]/u, 'Enter a nickname.');
 
+// A name on a map, such as "Kuala Lumpur" or "St. John's". No digits and no web
+// addresses: strangers see it.
+const placeName = z.string().trim().min(2).max(60)
+  .regex(/^\p{L}[\p{L}\p{M} .,'’()/-]*$/u, 'This is not the name of a place.')
+  .refine((name) => !/\.\p{L}{2}/u.test(name) && !name.includes('//'), 'This is not the name of a place.');
+
+// One decimal is about 11 km. The database cannot hold more either.
+const degrees = (limit) => z.number().min(-limit).max(limit).transform((n) => Math.round(n * 10) / 10);
+
+export const locationSchema = z.strictObject({
+  // An unusual name is left out, so the country still shows.
+  city: placeName.nullish().transform((name) => name ?? null).catch(null),
+  country: placeName,
+  lat: degrees(90),
+  lon: degrees(180),
+});
+
 export const onboardingSchema = z
   .object({
     nickname: nicknameSchema,

@@ -13,6 +13,7 @@ import '../match/match_controller.dart';
 import '../profile/data/models.dart';
 import '../safety/safety_repository.dart';
 import '../safety/safety_sheets.dart';
+import '../location/partner_place.dart';
 
 /// What happened during one call, collected when it ends.
 class CallSummary {
@@ -104,7 +105,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
         : '${s.skill!.code}:${s.lesson!.id}';
     final objectives = key == null ? 0 : book.count(key);
     final spoke = s.connected.inSeconds > 0;
-    final country = s.partner['country'] as String?;
+    final place = PartnerPlace(s.partner).label;
 
     return Scaffold(
       // Pinned, so messages such as "Report sent" appear above it.
@@ -156,7 +157,7 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                                 : tr('You practised with {name}', {
                                     'name': s.partnerName,
                                   }),
-                            if (country != null) tr(country),
+                            ?place,
                           ].join(' · '),
                           style: TextStyle(
                             fontSize: 15,

@@ -1,11 +1,12 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import multer from 'multer';
 
 import { z } from 'zod';
 
 import { COURSE_LANGUAGES } from '../course.js';
 import { HttpError } from '../errors.js';
-import { onboardingSchema, parseBody } from '../validation.js';
+import { locationSchema, onboardingSchema, parseBody } from '../validation.js';
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -49,15 +50,24 @@ const pushTokenBody = z.strictObject({
   platform: z.enum(['android', 'ios']).default('android'),
 });
 
+const appealBody = z.strictObject({
+  message: z
+    .string()
+    .trim()
+    .min(1, 'Write why you are appealing.')
+    .max(1000, 'Keep your appeal to 1000 characters.'),
+});
+
 export function userRoutes(store) {
   const router = Router();
 
-  // Suspended accounts can read their profile (to see why) but change nothing.
+  // Suspended accounts can read their profile and suspension, and appeal it,
+  // but change nothing.
   async function requireActive(req, _res, next) {
     const status = await store.getAccountStatus(req.user.id);
     if (status === 'suspended') {
       return next(
-        new HttpError(403, 'account_suspended', 'Your account is suspended. Contact support.'),
+        new HttpError(403, 'account_suspended', 'Your account is suspended.'),
       );
     }
     return next();
@@ -80,6 +90,21 @@ export function userRoutes(store) {
     res.json(await store.getProfile(req.user.id, req.user.email));
   });
 
+  // Never says who reported the member or what the admins noted.
+  router.get('/me/suspension', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ suspension: await store.getSuspension(req.user.id) });
+  });
+
+  router.post(
+    '/me/suspension/appeal',
+    rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false }),
+    async (req, res) => {
+      const { message } = parseBody(appealBody, req.body);
+      res.status(201).json({ suspension: await store.appealSuspension(req.user.id, message) });
+    },
+  );
+
   router.put('/me/onboarding', requireActive, async (req, res) => {
     const input = parseBody(onboardingSchema, req.body);
     await requirePractice(req.user, input.learning);
@@ -97,6 +122,20 @@ export function userRoutes(store) {
     }
     const avatarUrl = await store.setAvatar(req.user.id, req.file.buffer, type);
     res.status(201).json({ avatarUrl });
+  });
+
+  // The city a member shows to partners. Only ever sent when they press the
+  // button in Profile, and rounded to about 11 km.
+  router.put('/me/location', requireActive, async (req, res) => {
+    const location = parseBody(locationSchema, req.body);
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ location: await store.saveLocation(req.user.id, location) });
+  });
+
+  // Suspended members may take it back too.
+  router.delete('/me/location', async (req, res) => {
+    await store.removeLocation(req.user.id);
+    res.status(204).end();
   });
 
   // The phone the app runs on, for push notifications. Suspended accounts may

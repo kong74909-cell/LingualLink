@@ -162,6 +162,24 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                     ),
                     const SizedBox(height: 12),
                     Panel(
+                      child: Text(
+                        tr(
+                          'Partners see the country of your profile when you '
+                          'match and in calls. They see your city only after '
+                          'you press Show my city in Profile, and you can stop '
+                          'that there at any time. LinguaLink saves the city '
+                          'and an area about 11 km wide, never your exact '
+                          'position and not where you were before. Android '
+                          'asks Google for the name of your city, with your '
+                          'position rounded to about 1 km. The map pictures '
+                          'come from OpenStreetMap, which can tell what part '
+                          'of the map is open.',
+                        ),
+                        style: muted,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Panel(
                       padding: EdgeInsets.zero,
                       child: ListTile(
                         leading: Glyph('Shield2266', color: scheme.primary),

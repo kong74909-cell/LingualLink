@@ -11,7 +11,7 @@ export function searchEntry(profile, input) {
   if (profile.status !== 'active' || !profile.onboardingCompleted) {
     throw new HttpError(403, 'inactive', 'An active, complete profile is required.');
   }
-  const { learning, speaks, interests } = profile;
+  const { nickname, learning, speaks, interests, country, location } = profile;
   const target = input.languageId === undefined ? learning[0] :
     learning.find(s => s.languageId === input.languageId);
   const topics = input.topics ?? [];
@@ -25,14 +25,19 @@ export function searchEntry(profile, input) {
     // Quick Match without a mission: any language they learn, or helping
     // someone in one they speak.
     open: input.mode === 'quick' && !input.lesson,
-    partner: publicPartner({ nickname: profile.nickname, learning, speaks, interests }),
+    partner: publicPartner({ nickname, learning, speaks, interests, country, location }),
   };
 }
 
 // Allowlist both new and previously queued partners. Never trust legacy displayName.
-function publicPartner({nickname, learning, speaks, interests}) {
+function publicPartner({nickname, learning, speaks, interests, country, location}) {
   const alias = nickname?.trim() || 'LinguaLink member';
-  return {nickname: alias, displayName: alias, learning, speaks, interests};
+  return {
+    nickname: alias, displayName: alias, learning, speaks, interests,
+    country: country || undefined,
+    // Only what a member chose to show. The point is about 11 km wide.
+    location: location ? { city: location.city, country: location.country, lat: location.lat, lon: location.lon } : undefined,
+  };
 }
 
 function accepts(a, b) {

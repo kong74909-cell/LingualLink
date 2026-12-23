@@ -13,6 +13,7 @@ import '../learn/learn_page.dart';
 import '../profile/data/models.dart';
 import '../progress/progress_tab.dart';
 import 'match_controller.dart';
+import '../location/partner_place.dart';
 
 const _gap = SizedBox(height: 18);
 
@@ -659,7 +660,12 @@ class _SearchPage extends StatelessWidget {
                                 partner['nickname'] as String? ??
                                     tr('LinguaLink member'),
                               ),
-                              Text(tr(partner['country'] as String? ?? '')),
+                              PartnerPlaceView(
+                                PartnerPlace(partner),
+                                me: context.select(
+                                  (SessionCubit c) => c.state.profile?.location,
+                                ),
+                              ),
                               _gap,
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,

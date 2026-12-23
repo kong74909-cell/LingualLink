@@ -19,14 +19,8 @@ import 'friend_chat.dart';
 /// When a message was sent: the time today, otherwise the day.
 String messageTime(BuildContext context, DateTime at) =>
     DateUtils.isSameDay(at, DateTime.now())
-    ? _clock(context, at)
+    ? displayTime(context, at)
     : displayDay(at);
-
-String _clock(BuildContext context, DateTime at) =>
-    MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(at),
-      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-    );
 
 /// A message on its way, or one that could not be sent.
 class _Outgoing {
@@ -485,7 +479,7 @@ class _FriendChatPageState extends State<FriendChatPage>
     text: m.text ?? tr("This message can't be read any more."),
     unreadable: m.text == null,
     from: m.mine ? tr('You') : chat!.name,
-    footer: _clock(context, m.at),
+    footer: displayTime(context, m.at),
     onLongPress: m.text == null || learn == null
         ? null
         : () => _saveWord(m.text!),

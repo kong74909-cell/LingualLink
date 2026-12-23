@@ -146,10 +146,11 @@ test('Notifications never name a partner or say what happened to a report', () =
     MESSAGES.partnerFound('Malay'),
     MESSAGES.accountSuspended(),
     MESSAGES.accountRestored(),
+    MESSAGES.appealReviewed(),
     MESSAGES.reportReviewed(),
     MESSAGES.friendMessage('chat-1'),
   ].map((m) => `${m.title} ${m.body}`);
-  for (const text of texts) assert.doesNotMatch(text, /suspended them|blocked|dismissed|resolved/i);
+  for (const text of texts) assert.doesNotMatch(text, /suspended them|blocked|dismissed|resolved|rejected/i);
   assert.equal(MESSAGES.missionPublished({ id: 'x', kind: 'deck', title: 'Getting around' }).title, 'New vocabulary deck');
   assert.equal(fcmMessage({ topic: 't' }, MESSAGES.reportReviewed()).android.ttl, undefined);
 });

@@ -8,7 +8,7 @@ its access token to this API as `Authorization: Bearer <token>`.
 
 1. In Supabase, open **SQL Editor** and run `../supabase/migrations/0001_accounts.sql`,
    then `../supabase/seed.sql`, then the other files in `../supabase/migrations`
-   in number order (0002 to 0009).
+   in number order (0002 to 0012).
 2. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`.
 3. Install and run (Node 20 or later):
@@ -41,6 +41,7 @@ in with the service-account key (`src/push.js`). What is sent, and when
 | --- | --- | --- |
 | A partner joins someone's search | The member who was waiting | "Partner found", expires after the 24 seconds there are to accept |
 | An admin suspends an account, or lifts a suspension | That member | "Account suspended" / "Welcome back" |
+| An admin rejects an appeal (an approved one lifts the suspension, as above) | That member | "Appeal reviewed", without the decision |
 | An admin resolves or dismisses a report, or suspends from it | The reporter | "Report reviewed", without the outcome |
 | A friend sends a message | The other friend; the app shows nothing while a chat is open | "New message", without the text or the name |
 | A mission or deck is published for the first time | Topic `missions` (every signed-in phone) | "New mission" / "New vocabulary deck" and its title |
@@ -108,8 +109,9 @@ npm test
 Tests need no Supabase project. Matching, calls and Progress run against real
 PostgreSQL inside the test process ([PGlite](https://pglite.dev), a
 development-only package) with every file in `supabase/migrations`, once with
-one API server and once with two that share the database. The other tests use
-an in-memory store. All use fake tokens.
+one API server and once with two that share the database. Appeals,
+statistics and member locations run against the same SQL with one server. The
+other tests use an in-memory store. All use fake tokens.
 
 ## Endpoints
 
@@ -121,6 +123,10 @@ an in-memory store. All use fake tokens.
 | PUT | /users/me/onboarding | user | Save the onboarding form (validated) |
 | POST | /users/me/avatar | user | Upload a JPEG or PNG photo, 2 MB max (`avatar` field) |
 | DELETE | /users/me/avatar | user | Remove the photo |
+| GET | /users/me/suspension | user | Why and until when the account is suspended, and its appeal: `suspension` is null when it is not |
+| POST | /users/me/suspension/appeal | user | Appeal the running suspension, once: `message` (1–1000 characters). 10 an hour at most |
+| PUT | /users/me/location | user | Show a city to partners: `city` (or null), `country`, `lat` and `lon`, which are rounded to one decimal (about 11 km). Replaces the last one |
+| DELETE | /users/me/location | user | Stop showing the city and delete it |
 | PUT | /users/me/push-token | user | Register this phone for notifications: `token`, `platform?` (android, ios) |
 | DELETE | /users/me/push-token | user | Stop notifications to this phone: `token` |
 | GET, PUT | /learn | user | Learning records: lessons, XP, missions, notes, words, progress. A finished lesson is `type: lesson` with `lesson` (`ja:food:2`), `mistakes` and an `attempt` id; a locked one answers 409. Course words said correctly are `type: spoken` with `unit` (`ja:food`) and `words`; each gives 1 XP once. Recordings are never sent |
@@ -143,6 +149,7 @@ an in-memory store. All use fake tokens.
 | DELETE | /safety/blocks/:id | user | Unblock |
 | GET | /admin/me | admin | The signed-in admin |
 | GET | /admin/overview | admin | Numbers and recent actions for the Overview page |
+| GET | /admin/statistics | admin | Totals per day for the Statistics page: `days` (7, 30, 84) and `offset` (the admin's minutes ahead of UTC). `uncounted` is how many older members' lessons are not included yet; ask again to count more |
 | GET | /admin/users | admin | Members: `q`, `filter` (all, active, suspended, admins), `page` |
 | GET | /admin/users/:id | admin | One member with reports and suspension history |
 | POST | /admin/users/:id/suspension | admin | Suspend: `reason`, `duration` (24h, 7d, 30d, permanent), `note?`, `reportId?` |
@@ -151,6 +158,9 @@ an in-memory store. All use fake tokens.
 | GET | /admin/reports/:id | admin | One report with the call it names and its history |
 | PATCH | /admin/reports/:id | admin | Set `status` (open, reviewing, resolved, dismissed) with a `note?` |
 | GET | /admin/suspensions | admin | Suspensions: `filter` (all, temporary, permanent, ended), `page` |
+| GET | /admin/appeals | admin | Appeals: `filter` (pending, approved, rejected, all), `page`, and how many there are of each |
+| GET | /admin/appeals/:id | admin | One appeal with its suspension, the member and earlier suspensions |
+| PATCH | /admin/appeals/:id | admin | Decide: `decision` (approved lifts the suspension, rejected keeps it) with a `reply?` the member can read |
 | GET | /admin/missions | admin | Every mission and deck, drafts included, and the vocabulary languages |
 | GET | /admin/missions/:id | admin | One mission with its words and change history |
 | POST | /admin/missions | admin | Create a draft: `kind` (mission, deck), `title`, `level`, `minutes`, `objectives`, `questions`, `vocabulary` |

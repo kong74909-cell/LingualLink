@@ -130,7 +130,9 @@ class _HomeShellState extends State<HomeShell> {
     final profile = context.select((SessionCubit c) => c.state.profile);
     if (profile == null) return const SizedBox.shrink();
     return BlocProvider(
-      key: ValueKey(profile),
+      // Showing a city changes nothing about learning, so the tabs stay as
+      // they are.
+      key: ValueKey(profile.withLocation(null)),
       create: (context) =>
           _learn = LearnCubit(context.read<LearnRepository?>(), profile)
             ..sync(),

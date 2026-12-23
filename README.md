@@ -8,9 +8,12 @@ face to face.
 **Current version: 1.1.0 (build 2)**, set in `pubspec.yaml`. Latest additions:
 practice lessons, pronunciation practice by voice, Progress in step with Learn,
 the app in Chinese and Malay, friends with a chat of their own, password reset,
-and a call page with both videos side by side above the chat.
+a call page with both videos side by side above the chat, appeals against
+a suspension, and where your partner is on a map when you match.
 
 ## Feature checklist by priority
+
+[PROGRESS.md](PROGRESS.md) lists what is done and what is left, in Chinese.
 
 Checked items are implemented in the main app or API. Device verification
 and deployment are tracked separately. Prototype screens do not count.
@@ -53,8 +56,12 @@ and deployment are tracked separately. Prototype screens do not count.
 ### P2 — Administration and operations
 
 - [x] Admin web sign-in, dashboard and moderation tools (reports, timed suspensions, audit log)
+- [x] Appeals: suspended members ask for a second look in the app, and admins decide in the panel
+- [x] Statistics: charts of new members, calls and lessons, top languages and course completion
 - [x] Admin mission editing and publication
-- [x] Push notifications: partner found, account suspended or restored, report reviewed, new missions
+- [x] Location: both people see where the other one is when they match and in calls, with a map and the distance
+- [ ] Try the location on a physical phone, also indoors
+- [x] Push notifications: partner found, account suspended or restored, appeal and report reviewed, new missions
 - [x] Shared matchmaking queue for multiple API processes
 
 ## What works today
@@ -96,9 +103,10 @@ real Supabase backend:
   welcome, login and sign-up pages stay in English. Missions and decks written
   in the admin panel, and notifications that Android shows while the app is
   closed, are in English only.
-- **Nicknames and friends.** Partners see only your nickname, languages and
-  interests in matching, calls, chat and history; accounts without a nickname
-  show as *LinguaLink member*. After a call, **Add friend** in the summary or
+- **Nicknames and friends.** Partners see only your nickname, country,
+  languages and interests in matching, calls, chat and history, and your city
+  if you choose to show it; accounts without a nickname show as *LinguaLink
+  member*. After a call, **Add friend** in the summary or
   in Progress history sends a request. Once it is accepted, both people see
   each other's real name and photo under *Friends & requests*, until either
   removes or blocks the other.
@@ -109,8 +117,11 @@ real Supabase backend:
   to save a word from it, and report or block the friend from the ⋮ menu.
   Removing or blocking a friend deletes the messages for both people. Each
   chat keeps its newest 1,000 messages.
-- Suspended accounts are blocked, and a friendly screen explains missing
-  settings or an unreachable server.
+- **Suspended accounts** are blocked and only see one page: the reason, since
+  when and until when. There they can **appeal** once per suspension and later
+  read the decision and the reply of the moderators. The page never shows who
+  reported them or the admins' internal note.
+- A friendly screen explains missing settings or an unreachable server.
 
 - **Quick Match** searches with every language you are learning and also lets
   you help a learner of a language you speak. **Preference Match** is for one
@@ -206,6 +217,17 @@ real Supabase backend:
   be assigned to past days. No audio, video or message content is stored
   in progress history.
 
+- **Where your partner is.** When two people match, both see the country of
+  the other's profile with its flag, on the match page, under the name in the
+  call and in the summary. Under *Your location* in Profile, **Show my city**
+  adds the city the phone is in. If your partner shows theirs, the match page
+  puts them on a map, and if you show yours too, it draws both of you and says
+  about how many kilometres are between you. Someone who is abroad shows both:
+  *Kuala Lumpur, Malaysia* and *From Japan*. The phone's location is used only
+  when you press the button, never by itself; **Update** looks again and
+  **Stop showing my city** deletes it. LinguaLink saves the city and an area
+  about 11 km wide, not the exact position.
+
 - **Session summary** opens after every call, whether you press **End call**,
   press back, or your partner hangs up first. It shows the connected video
   time, the mission objectives you have ticked (you can tick more there) and
@@ -227,7 +249,8 @@ real Supabase backend:
   - **Partner found** goes to the member who was waiting when a partner joins
     their search, and expires with the chance to accept (24 seconds).
   - **Account suspended** or **lifted** goes to the member when an admin
-    changes their account; the app then reloads it.
+    changes their account; the app then reloads it. **Appeal reviewed** goes
+    to them when an appeal is rejected, without saying so on a locked screen.
   - **Report reviewed** goes to the reporter when their report is resolved
     or dismissed, without saying what happened.
   - **New mission** or **new vocabulary deck** goes to everyone the first
@@ -251,6 +274,12 @@ real Supabase backend:
     last 24 hours, open and urgent reports, suspended accounts, the top
     language pairs and report reasons of the last 7 days, and the latest
     admin actions.
+  - **Statistics:** new users, calls and finished lessons per day for the last
+    7 or 30 days, or per week for 12 weeks, each compared with the same time
+    before; active users; calls going on now; the most learned languages; and
+    how far learners are in each course. Point at a column to read it, or press
+    **Show tables** for the same numbers in tables. It shows totals only, never
+    one member's activity.
   - **Manage Users:** search by name or email; filter active, suspended or
     admins; open a member to see their languages, call count, reports and
     suspension history.
@@ -262,6 +291,12 @@ real Supabase backend:
     with a reason and an internal note; lift a suspension early. A timed
     suspension ends by itself. Suspended members cannot match, call or edit
     their profile.
+  - **Appeals:** what suspended members wrote, the oldest first, next to the
+    suspension with its note and report, the member's reports and their
+    earlier suspensions. Approving lifts the suspension at once; rejecting
+    keeps it. Either way the admin can write a reply. An appeal whose
+    suspension ended, was lifted or was replaced meanwhile shows as *Closed*
+    under *All*. The menu shows how many are waiting.
   - **Missions:** create conversation missions (three objectives, up to five
     suggested questions) and vocabulary decks, write words per language as
     `word / reading / meaning`, save drafts and publish them. Learners only
@@ -271,9 +306,8 @@ real Supabase backend:
   - Every admin action is written to an audit log in the same database
     transaction. The API can add to the log but cannot change or delete it.
 
-**Still to build:** appeals. The
-design's *Chat Flag Queue* is left out on purpose: chat is encrypted and
-deleted once delivered, so there is nothing for admins to read.
+The design's *Chat Flag Queue* is left out on purpose: chat is encrypted, and
+call chat is deleted once delivered, so there is nothing for admins to read.
 
 ## Tech stack
 
@@ -286,7 +320,8 @@ deleted once delivered, so there is nothing for admins to read.
 | Call relay | Cloudflare Realtime TURN (1,000 GB a month free), or a self-hosted coturn server |
 | Admin panel | React 19 with Vite, `@supabase/supabase-js` for sign-in only, `lucide-react` icons ([admin/](admin/)) |
 | Pronunciation | `flutter_tts` plays a word and `speech_to_text` hears the learner, both with the phone's own free services; no account or key |
-| Planned | SQLite offline cache, `flutter_map` with OpenStreetMap |
+| Maps and location | `flutter_map` with OpenStreetMap, `geolocator` for the phone's position; no account or key. Maps © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
+| Planned | SQLite offline cache |
 
 All services above have free tiers; the project is designed to run at no cost.
 
@@ -305,6 +340,7 @@ lib/
     onboarding/        The profile steps, also used to edit the profile
     profile/           Profile data, API calls and the Profile tab
     home/              Home screen and bottom tabs
+    location/          The phone's location, the shared map, and where members are
     settings/          Account settings
   main_design.dart     The clickable Figma prototype (design reference)
 backend/               Express API (see backend/README.md)
@@ -329,7 +365,10 @@ emulator, and a free [Supabase](https://supabase.com) project.
    `supabase/migrations/0006_push_tokens.sql`,
    `supabase/migrations/0007_match_queue.sql`,
    `supabase/migrations/0008_courses.sql`,
-   `supabase/migrations/0009_friend_chat.sql`.
+   `supabase/migrations/0009_friend_chat.sql`,
+   `supabase/migrations/0010_appeals.sql`,
+   `supabase/migrations/0011_statistics.sql`,
+   `supabase/migrations/0012_member_locations.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -423,6 +462,12 @@ the project:
 | Quick Match and saving in Learn fail, and the API log says `Could not clear old matches` or `Could not look for finished calls` | The shared matchmaking migration has not been run | Run `supabase/migrations/0007_match_queue.sql` in the Supabase SQL Editor |
 | Learn says "The practice lessons could not be loaded." | The courses migration has not been run | Run `supabase/migrations/0008_courses.sql` in the Supabase SQL Editor, then press **Retry** |
 | Opening a chat with a friend shows "LinguaLink had a problem. Try again in a moment." | The friend chat migration has not been run | Run `supabase/migrations/0009_friend_chat.sql` in the Supabase SQL Editor, then press **Try again** |
+| A suspended member sees "LinguaLink had a problem. Try again in a moment." instead of the reason, or the admin Appeals page asks for a database update | The appeals migration has not been run | Run `supabase/migrations/0010_appeals.sql` in the Supabase SQL Editor, then press **Check again** or **Try again** |
+| The admin Statistics page asks for a database update | The statistics migration has not been run | Run `supabase/migrations/0011_statistics.sql` in the Supabase SQL Editor, then press **Try again** |
+| **Show my city** in Profile shows "LinguaLink had a problem. Try again in a moment." | The member locations migration has not been run. Countries work without it | Run `supabase/migrations/0012_member_locations.sql` in the Supabase SQL Editor, then press it again |
+| **Show my city** says the phone could not find its approximate location | Only the approximate location is allowed. Android then uses Wi-Fi and mobile masts, not GPS, and an emulator has neither | Press **Open settings**, then **Permissions → Location → Use precise location** |
+| **Show my city** says the city could not be looked up | Android asks Google for the name of the city, which needs a connection and Google's services | Check the connection and try again |
+| **Show my city** shows Mountain View, United States on an emulator | Emulators start at Google's office | Set another point under **Extended controls (⋮) → Location** |
 | The build fails with `Plugin directory does not exist: ...\flutter_tts-...` | The packages are missing from your Pub cache, or were downloaded by a program that keeps its own copy of it | Run `flutter pub get` in your own terminal, then build again |
 | Pronunciation practice always says "No words heard" on an emulator | The emulator does not use the computer's microphone by default | Turn on **Extended controls (⋮) → Microphone → Virtual microphone uses host audio input**, or use a real phone |
 | Pronunciation practice says the phone has no speech recognition, voice or language | Google's speech service is off, missing or without that language | Install or update *Speech Recognition & Synthesis* by Google from the Play Store and download the language in its settings |
@@ -539,6 +584,21 @@ npm test              # admin panel tests; no API or Supabase needed
 - For safety reports the database keeps only who practised with whom and when
   (`practice_sessions`), so admins can review a report without access to the
   private conversation.
+- Appeals are kept with the suspension they belong to (`suspension_appeals`)
+  and deleted with the account. Only the API can read them.
+- For the admin Statistics page the database keeps how many lessons a member
+  has finished, per language and per day (`learning_stats`), and nothing else
+  from their learning file. Admins only get totals of it.
+- Partners see a member's city only while the member chooses to show it
+  (`member_locations`). The phone rounds its position to one decimal (about
+  11 km) before sending it, the API rounds it again, and only the last one is
+  kept, so nobody can follow where a member has been. Android looks up the
+  city with Google, from a position rounded to about 1 km. Only the API can
+  read the table, and a row is deleted when the member stops showing the city
+  or their account is deleted. Showing the country cannot be switched off;
+  onboarding and *Privacy & safety* say so.
+- The map pictures come straight from OpenStreetMap, which can tell what part
+  of the map is open. *Privacy & safety* tells members this.
 - The Firebase service-account key stays outside the project, and only its
   path is in `backend/.env`. `android/app/google-services.json` holds only
   public app identifiers and is ignored by Git too. Phone tokens for

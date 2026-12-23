@@ -67,6 +67,26 @@ export function addSpoken(book, { unit, words }, { course, day }) {
   earn(book, unit.slice(0, 2), fresh * XP.word, day);
 }
 
+// Enough for the Statistics page to compare its longest range with the one before.
+const STATS_DAYS = 200;
+
+/**
+ * What the admin Statistics page counts from a member's learning file: how
+ * many lessons, per language and per day. Never words, notes or partners.
+ */
+export function learningStats(book) {
+  const lessons = {};
+  for (const key of Object.keys(book.lessons ?? {})) {
+    const code = LESSON_KEY.exec(key)?.[1];
+    if (code) lessons[code] = (lessons[code] ?? 0) + 1;
+  }
+  const days = Object.entries(book.study ?? {})
+    .filter(([, day]) => day.lessons > 0)
+    .map(([day, { lessons: n }]) => [day, n])
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  return { lessons, days: Object.fromEntries(days.slice(-STATS_DAYS)) };
+}
+
 /** Adds XP, and returns the totals of that day (the daily quests use them). */
 function earn(book, code, xp, day) {
   book.xp ??= {};
