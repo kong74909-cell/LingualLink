@@ -5,13 +5,14 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
 /**
- * Encrypts what passes through the database during a live match: chat, call
- * signals and relay passwords. The key is derived from a secret every API
+ * Encrypts what passes through the database during a live match (chat, call
+ * signals and relay passwords) and the messages between friends. The key is derived from a secret every API
  * server shares and is never written to the database. Without a secret each
- * process makes up its own key, which is enough for a single server.
+ * process makes up its own key, which is enough for a single server. Each
+ * `purpose` has a key of its own.
  */
-export function createSealer(secret = randomBytes(32)) {
-  const key = Buffer.from(hkdfSync('sha256', secret, '', 'lingualink live matches v1', 32));
+export function createSealer(secret = randomBytes(32), purpose = 'lingualink live matches v1') {
+  const key = Buffer.from(hkdfSync('sha256', secret, '', purpose, 32));
   return {
     seal(value) {
       const iv = randomBytes(IV_BYTES);

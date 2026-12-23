@@ -158,8 +158,8 @@ void main() {
 
     // Profile shows what was saved.
     await tapAndSettle(t, find.byKey(const ValueKey('tab-Profile')));
-    expect(find.text('Speaks: English (Native)'), findsOneWidget);
-    expect(find.text('Learning: Japanese (Intermediate)'), findsOneWidget);
+    expect(find.bySemanticsLabel('English\nNative'), findsOneWidget);
+    expect(find.bySemanticsLabel('Japanese\nIntermediate'), findsOneWidget);
     expect(find.text('Malaysia · Joined Dec 2026'), findsOneWidget);
 
     // Account settings holds the appearance choice.
@@ -326,7 +326,7 @@ void main() {
         profiles: profiles,
       );
       await tapAndSettle(t, find.byKey(const ValueKey('tab-Profile')));
-      await tapAndSettle(t, find.text('Language preferences'));
+      await tapAndSettle(t, field('edit-languages'));
       return profiles;
     }
 
@@ -383,11 +383,26 @@ void main() {
     await t.enterText(field('about-nickname'), '小月');
     await tapAndSettle(t, find.text('Save changes'));
     expect(find.text('Nickname · 小月'), findsOneWidget);
-    await tapAndSettle(t, find.text('Language preferences'));
+    // The facts end where the levels above them end.
+    expect(
+      t.getRect(find.text('Mutual exchange')).right,
+      t.getRect(find.text('1 hr')).right,
+    );
+    await tapAndSettle(t, field('edit-languages'));
+    expect(find.text('Language preferences'), findsOneWidget);
     expect(find.text('Languages you speak'), findsOneWidget);
+    expect(find.text('Your goals'), findsOneWidget);
+    // Interests are a part of their own.
+    expect(find.text('Your interests'), findsNothing);
     expect(find.text('About you'), findsNothing);
     await tapAndSettle(t, find.text('Save changes'));
-    expect(find.text('Language preferences'), findsOneWidget);
+    expect(find.text('Languages & goals'), findsOneWidget);
+
+    await tapAndSettle(t, field('edit-interests'));
+    expect(find.text('Languages you speak'), findsNothing);
+    await tapAndSettle(t, field('interest-anime'));
+    await tapAndSettle(t, find.text('Save changes'));
+    expect(find.text('Anime'), findsOneWidget);
 
     await tapAndSettle(t, find.text('Account settings'));
     expect(find.text('Appearance'), findsOneWidget);

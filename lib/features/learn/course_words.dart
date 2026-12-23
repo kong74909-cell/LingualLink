@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/language/language.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
-import '../profile/data/models.dart';
 import 'course.dart';
+import 'course_path.dart';
 import 'learn_cubit.dart';
 import 'speak_page.dart';
 
@@ -13,10 +13,20 @@ import 'speak_page.dart';
 /// a word is ticked once the member has said it and the phone understood it.
 /// Any word can also be kept in My words.
 class CourseWords extends StatelessWidget {
-  const CourseWords({super.key, required this.query});
+  const CourseWords({
+    super.key,
+    required this.query,
+    required this.level,
+    required this.onLevel,
+  });
 
-  /// Shows only the words that contain this, in either shown language.
+  /// Shows only the words that contain this, in either shown language and in
+  /// every level.
   final String query;
+
+  /// The level whose units are shown.
+  final String level;
+  final ValueChanged<String> onLevel;
 
   @override
   Widget build(BuildContext context) {
@@ -43,33 +53,74 @@ class CourseWords extends StatelessWidget {
         child: Column(children: found),
       );
     }
+    int said(CourseUnit unit) =>
+        unit.words.where((w) => book.said(unit, w)).length;
+    final units = course.level(level);
+    final next = units.where((u) => said(u) < u.words.length).firstOrNull;
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          tr(
-            'Tap a microphone, listen to the word, then say it. A word is done when your phone understands you.',
-          ),
-          style: TextStyle(
-            fontSize: 13,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+        LevelCards(
+          level: level,
+          onLevel: onLevel,
+          done: (l) => course.level(l).fold(0, (n, u) => n + said(u)),
+          total: (l) => course.level(l).fold(0, (n, u) => n + u.words.length),
+          about: '{done} of {total} words said',
         ),
-        const SizedBox(height: 8),
-        for (final level in courseLevels) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 6, bottom: 10),
-            child: Text(
-              levelName(level),
-              style: Theme.of(context).textTheme.titleMedium,
+        const SizedBox(height: 14),
+        if (units.isNotEmpty)
+          TapPanel(
+            key: const ValueKey('speak-next'),
+            color: Color.alphaBlend(
+              Palette.darkViolet.withValues(alpha: .14),
+              scheme.surfaceContainer,
+            ),
+            onTap: () => openSpeaking(context, next ?? units.first),
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  radius: 22,
+                  backgroundColor: Palette.darkViolet,
+                  child: Icon(Icons.mic_rounded, color: Colors.white),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        next == null
+                            ? tr('Practise again')
+                            : tr('Say the next words'),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        tr(
+                          'Listen to a word, then say it. It is done when your phone understands you.',
+                        ),
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.35,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          for (final unit in course.level(level))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _UnitCard(unit),
-            ),
-        ],
+        const SizedBox(height: 14),
+        for (final unit in units)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _UnitCard(unit),
+          ),
       ],
     );
   }

@@ -1,4 +1,5 @@
 import { nicknameSchema } from '../validation.js';
+import { friendChatStore } from './friend-chat.js';
 import { libraryStore } from './library.js';
 import { matchQueueStore } from './match-queue.js';
 import { randomUUID } from 'node:crypto';
@@ -132,6 +133,7 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
   return {
     ...libraryStore(supabase),
     ...matchQueueStore(supabase, fail),
+    ...friendChatStore(supabase, fail),
     async ping() {
       const { error } = await supabase.from('languages').select('id').limit(1);
       if (error) fail(error);

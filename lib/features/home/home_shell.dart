@@ -1,14 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app.dart' show pushSnackBar;
+import '../../app/router.dart';
 import '../../core/language/language.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../auth/session/session_cubit.dart';
+import '../chat/friend_chat.dart';
+import '../learn/course.dart';
 import '../learn/learn_cubit.dart';
 import '../learn/learn_page.dart';
 import '../match/match_page.dart';
@@ -16,6 +20,7 @@ import '../notifications/push_notifications.dart';
 import '../profile/data/models.dart';
 import '../profile/view/profile_tab.dart';
 import '../progress/progress_tab.dart';
+import 'home_cards.dart';
 
 /// The five tabs of the Figma "Learner navigation" bar.
 abstract final class AppTab {
@@ -43,6 +48,16 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = AppTab.home;
+  final _progress = GlobalKey<ProgressTabState>();
+
+  /// "See all" on Match: Progress, at the list of calls.
+  void _showHistory() {
+    _select(AppTab.progress);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _progress.currentState?.showHistory(),
+    );
+  }
+
   LearnCubit? _learn;
   final _subscriptions = <StreamSubscription<PushMessage>>[];
 
@@ -78,20 +93,33 @@ class _HomeShellState extends State<HomeShell> {
       case PushType.mission:
         _learn?.sync();
         _select(AppTab.learn);
+      case PushType.friendMessage:
+        final chat = message.chat;
+        context.go(
+          chat == null ? Routes.friends : Routes.chat(chat),
+          extra: _learn,
+        );
     }
   }
 
   void _onReceived(PushMessage message) {
     // A partner found needs no banner while the app is open: the search page
     // shows them, and a banner would cover the buttons of the call.
-    if (message.type != PushType.mission) return;
-    _learn?.sync();
+    switch (message.type) {
+      case PushType.mission:
+        _learn?.sync();
+      case PushType.friendMessage:
+        // Only over the tabs: not over a call, nor over the chat itself.
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+      default:
+        return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       pushSnackBar(
         message,
         action: SnackBarAction(
           label: tr('View'),
-          onPressed: () => _select(AppTab.learn),
+          onPressed: () => _onOpened(message),
         ),
       ),
     );
@@ -119,9 +147,13 @@ class _HomeShellState extends State<HomeShell> {
               index: _index,
               children: [
                 HomeTab(onOpenTab: _select),
-                const MatchTab(),
+                MatchTab(onHistory: _showHistory),
                 const LearnTab(),
-                ProgressTab(active: _index == AppTab.progress),
+                ProgressTab(
+                  key: _progress,
+                  active: _index == AppTab.progress,
+                  onLearn: () => _select(AppTab.learn),
+                ),
                 const ProfileTab(),
               ],
             ),
@@ -130,6 +162,7 @@ class _HomeShellState extends State<HomeShell> {
             tabs: AppTab.all,
             index: _index,
             onSelect: _select,
+            unread: {AppTab.profile: context.watch<ChatInbox>().state},
           ),
         ),
       ),
@@ -137,7 +170,8 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
-/// Figma "04 Home", showing only what the app really knows so far.
+/// Figma "04 Home": finding a partner, then what to practise next. It shows
+/// only what the app really knows.
 class HomeTab extends StatelessWidget {
   const HomeTab({super.key, required this.onOpenTab});
   final ValueChanged<int> onOpenTab;
@@ -149,8 +183,10 @@ class HomeTab extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final target = profile.learning.firstOrNull;
     final hello = Greeting.forLanguage(target?.code);
+    final book = context.watch<LearnCubit>();
 
-    return ListView(
+    final page = ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: [
         PageBody(
@@ -214,57 +250,61 @@ class HomeTab extends StatelessWidget {
                     icon: 'Clock507',
                     value: _minutes(profile.weeklyGoalMinutes),
                     label: tr('Weekly goal'),
+                    onTap: () => onOpenTab(AppTab.progress),
                   ),
                   const SizedBox(width: 8),
                   _StatTile(
                     icon: 'Languages2266',
                     value: '${profile.learning.length}',
                     label: tr('Learning'),
+                    onTap: () => onOpenTab(AppTab.learn),
                   ),
                   const SizedBox(width: 8),
                   _StatTile(
                     icon: 'Star1659',
                     value: '${profile.interests.length}',
                     label: tr('Interests'),
+                    onTap: () => context.push(Routes.interests),
                   ),
                 ],
               ),
               const SizedBox(height: 22),
-              Text(
-                tr('Your languages'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 10),
+              HomeCards(onProgress: () => onOpenTab(AppTab.progress)),
+              const SizedBox(height: 22),
+              SectionHeading(tr('Your languages')),
               Panel(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   children: [
                     for (final s in profile.learning)
-                      _SkillRow(skill: s, learning: true),
+                      _SkillRow(
+                        skill: s,
+                        learning: true,
+                        progress: _progress(book, s),
+                        onTap: () {
+                          book.select(s);
+                          onOpenTab(AppTab.learn);
+                        },
+                      ),
                     for (final s in profile.speaks) _SkillRow(skill: s),
                   ],
                 ),
               ),
-              if (profile.interests.isNotEmpty) ...[
-                const SizedBox(height: 22),
-                Text(
-                  tr('Your interests'),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 7,
-                  runSpacing: 8,
-                  children: [
-                    for (final i in profile.interests)
-                      Pill(tr(i.label), color: scheme.secondary),
-                  ],
-                ),
-              ],
             ],
           ),
         ),
       ],
     );
+    if (book.repo == null) return page;
+    return RefreshIndicator(onRefresh: book.refresh, child: page);
+  }
+
+  /// "10 XP · Lessons done: 1", or null for a language without lessons.
+  static String? _progress(LearnCubit book, LanguageSkill skill) {
+    final code = skill.code;
+    if (!book.loaded || !Course.languages.containsKey(code)) return null;
+    final lessons = book.lessons.keys.where((k) => k.startsWith('$code:'));
+    return '${book.xp[code] ?? 0} XP · ${tr('Lessons done')}: ${lessons.length}';
   }
 
   static String _minutes(int? m) {
@@ -368,26 +408,41 @@ class _StatTile extends StatelessWidget {
     required this.icon,
     required this.value,
     required this.label,
+    required this.onTap,
   });
 
   final String icon;
   final String value;
   final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Expanded(
       child: Semantics(
+        button: true,
         label: '$label: $value',
         excludeSemantics: true,
-        child: Panel(
+        onTap: onTap,
+        child: TapPanel(
           padding: const EdgeInsets.all(13),
           color: scheme.surfaceContainerLow,
+          onTap: onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Glyph(icon, size: 18, color: scheme.tertiary),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Glyph(icon, size: 18, color: scheme.tertiary),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               Text(
                 value,
@@ -414,30 +469,68 @@ class _StatTile extends StatelessWidget {
 }
 
 class _SkillRow extends StatelessWidget {
-  const _SkillRow({required this.skill, this.learning = false});
+  const _SkillRow({
+    required this.skill,
+    this.learning = false,
+    this.progress,
+    this.onTap,
+  });
   final LanguageSkill skill;
   final bool learning;
+  final String? progress;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              tr(skill.name),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(skill.name),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (progress != null)
+                    Text(
+                      progress!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          Pill(
-            learning
-                ? tr('Learning · {level}', {'level': levelName(skill.level)})
-                : levelName(skill.level),
-            color: learning ? scheme.tertiary : scheme.onSurfaceVariant,
-          ),
-        ],
+            const SizedBox(width: 8),
+            Pill(
+              learning
+                  ? tr('Learning · {level}', {'level': levelName(skill.level)})
+                  : levelName(skill.level),
+              color: learning ? scheme.tertiary : scheme.onSurfaceVariant,
+            ),
+            // Keeps the labels in line, with and without an arrow.
+            SizedBox(
+              width: 22,
+              child: onTap == null
+                  ? null
+                  : Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -10,6 +10,7 @@ import '../core/storage/secure_session_storage.dart';
 import '../core/theme/lingua_theme.dart';
 import '../core/theme/theme_cubit.dart';
 import '../features/auth/data/auth_repository.dart';
+import '../features/chat/friend_chat.dart';
 import '../features/learn/learn_cubit.dart';
 import '../features/learn/speech.dart';
 import '../features/match/match_controller.dart';
@@ -58,6 +59,7 @@ Future<void> runLinguaLink() async {
         RepositoryProvider(create: (_) => LearnRepository(api)),
         RepositoryProvider(create: (_) => MatchRepository(api)),
         RepositoryProvider(create: (_) => SafetyRepository(api)),
+        RepositoryProvider(create: (_) => FriendChatRepository(api)),
         RepositoryProvider<Speech>(create: (_) => PhoneSpeech()),
       ],
       child: LinguaLinkApp(

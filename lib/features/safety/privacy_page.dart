@@ -138,10 +138,11 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                         tr(
                           'Who you practised with and when, so a report can '
                           'point to a real call. Audio and video are never '
-                          'stored. Chat messages are encrypted while they wait '
-                          'on our server, and deleted once delivered or when '
-                          'the call ends. Your date of birth is never shown to '
-                          'other people.',
+                          'stored. Chat messages in a call are encrypted while '
+                          'they wait on our server, and deleted once delivered '
+                          'or when the call ends. Messages between friends are '
+                          'encrypted and kept until you stop being friends. '
+                          'Your date of birth is never shown to other people.',
                         ),
                         style: muted,
                       ),

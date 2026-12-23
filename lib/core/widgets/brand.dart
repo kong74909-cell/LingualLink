@@ -212,6 +212,55 @@ class Panel extends StatelessWidget {
   }
 }
 
+/// A [Panel] that can be tapped anywhere.
+class TapPanel extends StatelessWidget {
+  const TapPanel({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.color,
+  });
+  final VoidCallback onTap;
+  final Widget child;
+  final EdgeInsets padding;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    padding: EdgeInsets.zero,
+    color: color,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Padding(padding: padding, child: child),
+    ),
+  );
+}
+
+/// The title above a part of a page, with an optional button beside it.
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(this.text, {super.key, this.action});
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: action == null ? 10 : 2),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+          ),
+        ),
+        ?action,
+      ],
+    ),
+  );
+}
+
 /// Pip's speech bubble: violet border, square bottom-left corner.
 class SpeechBubble extends StatelessWidget {
   const SpeechBubble({
@@ -368,10 +417,14 @@ class LinguaTabBar extends StatelessWidget {
     required this.tabs,
     required this.index,
     required this.onSelect,
+    this.unread = const {},
   });
 
   final List<TabSpec> tabs;
   final int index;
+
+  /// How much is new on a tab, by its place. Tabs without news are left out.
+  final Map<int, int> unread;
   final ValueChanged<int> onSelect;
 
   @override
@@ -400,6 +453,7 @@ class LinguaTabBar extends StatelessWidget {
                           position: i + 1,
                           count: tabs.length,
                           selected: i == index,
+                          unread: unread[i] ?? 0,
                           onTap: () => onSelect(i),
                         ),
                       ),
@@ -420,11 +474,12 @@ class _TabButton extends StatefulWidget {
     required this.position,
     required this.count,
     required this.selected,
+    required this.unread,
     required this.onTap,
   });
 
   final TabSpec tab;
-  final int position, count;
+  final int position, count, unread;
   final bool selected;
   final VoidCallback onTap;
 
@@ -442,11 +497,14 @@ class _TabButtonState extends State<_TabButton> {
     return Semantics(
       selected: widget.selected,
       button: true,
-      label: tr('{label}, tab {n} of {total}', {
-        'label': tr(widget.tab.label),
-        'n': widget.position,
-        'total': widget.count,
-      }),
+      label: [
+        tr('{label}, tab {n} of {total}', {
+          'label': tr(widget.tab.label),
+          'n': widget.position,
+          'total': widget.count,
+        }),
+        if (widget.unread > 0) tr('{n} unread', {'n': widget.unread}),
+      ].join(', '),
       excludeSemantics: true,
       child: InkWell(
         key: ValueKey('tab-${widget.tab.label}'),
@@ -513,6 +571,19 @@ class _TabButtonState extends State<_TabButton> {
                       ),
                     ),
                   ),
+                  if (widget.unread > 0)
+                    Positioned(
+                      top: 6 - lift / 2,
+                      // Beside the icon, whichever way the tab is shown.
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Transform.translate(
+                          offset: Offset(14 + 6 * t, 0),
+                          child: CountBadge(widget.unread),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     top: 44,
                     child: Text(
@@ -532,6 +603,43 @@ class _TabButtonState extends State<_TabButton> {
       ),
     );
   }
+}
+
+/// A round count of what is new.
+class CountBadge extends StatelessWidget {
+  const CountBadge(this.count, {super.key});
+
+  /// How many messages are unread.
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: tr('{n} unread', {'n': count}),
+    excludeSemantics: true,
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 18),
+      height: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xffdc2626),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      // As wide as the number, not as the place it is in.
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          count > 99 ? '99+' : '$count',
+          textScaler: TextScaler.noScaling,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            height: 1,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// A small coloured pill label, e.g. an interest on a profile.

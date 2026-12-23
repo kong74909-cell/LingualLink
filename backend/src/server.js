@@ -48,7 +48,9 @@ console.log({
 
 // Every API server has the Supabase secret key, so they can all read a match.
 const sealer = createSealer(config.serviceRoleKey);
-const app = createApp({ store, verifyToken, notify, relay, sealer, corsOrigins: config.corsOrigins });
+// A new secret key means friends can no longer read their older messages.
+const chatSealer = createSealer(config.serviceRoleKey, 'lingualink friend chat v1');
+const app = createApp({ store, verifyToken, notify, relay, sealer, chatSealer, corsOrigins: config.corsOrigins });
 
 // Ends matches whose people have both gone, including those of a server that
 // stopped. A problem is logged once, not every time.

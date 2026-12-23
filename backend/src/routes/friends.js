@@ -11,7 +11,8 @@ function conflict() {
 
 // One authoritative record per pair, serialized by the same cross-server
 // lease as other private member data. The second index never grants access.
-export function friendships(store, progress) {
+// `ended` runs when two people stop being friends, to delete their chat.
+export function friendships(store, progress, ended = async () => {}) {
   async function check(a,b) {
     if (!b || a === b || !await store.canConnect(a,b)) {
       throw new HttpError(403,'not_available','This connection is unavailable.');
@@ -66,11 +67,20 @@ export function friendships(store, progress) {
     return result.sort((a,b)=>a.nickname.localeCompare(b.nickname));
   }
 
+  // The other person in an accepted friendship that both may still use.
+  async function peer(me,id) {
+    const row = (await records(me)).find(([,r]) => r.id === id && r.accepted);
+    return row && await store.canConnect(me,row[0]) ? row[0] : null;
+  }
+
   async function change(me,id,action) {
     const row = (await records(me)).find(([,r]) => r.id === id);
     if (!row) conflict();
     const [peer] = row;
     if (action === 'accept') await check(me,peer);
+    // Before, so a failure can be tried again, and after, in case the chat was
+    // opened once more in between.
+    if (action === 'remove') await ended(me,peer);
     const [owner,other] = [me,peer].sort();
     await progress.change(owner, book => {
       const r = book.contacts?.[other];
@@ -80,19 +90,47 @@ export function friendships(store, progress) {
       if (action === 'accept') r.accepted = true;
       else delete book.contacts[other];
     });
+    if (action === 'remove') await ended(me,peer);
   }
 
   async function disconnect(a,b) {
     const [owner,other] = [a,b].sort();
     await progress.change(owner, book => { if (book.contacts) delete book.contacts[other]; });
+    await ended(a,b);
   }
-  return {send,list,change,disconnect};
+  return {send,list,peer,change,disconnect};
 }
 
-export function friendRoutes(service) {
+const messagesQuery = z.strictObject({
+  after: z.coerce.number().int().min(0).optional(),
+  before: z.coerce.number().int().positive().optional(),
+  wait: z.literal('0').optional(),
+});
+const newMessage = z.strictObject({ text: z.string().trim().min(1).max(1000), clientId: z.uuid() });
+
+export function friendRoutes(service, chats) {
   const router = Router();
   router.use((_req,res,next)=>{res.set('Cache-Control','private, no-store');next();});
-  router.get('/',async (req,res)=>res.json({contacts:await service.list(req.user.id)}));
+  router.get('/',async (req,res)=>{
+    const [contacts,talks] = await Promise.all([service.list(req.user.id),chats.overview(req.user.id)]);
+    res.json({contacts:contacts.map(c=>c.state === 'friends' ? {...c,...talks.get(c.id)} : c)});
+  });
+  router.get('/unread',async (req,res)=>res.json({unread:await chats.unread(req.user.id)}));
+  router.get('/:id/messages',async (req,res)=>{
+    const id = parseBody(z.uuid(),req.params.id);
+    const {after,before,wait} = parseBody(messagesQuery,req.query);
+    const page = after === undefined
+      ? await chats.page(req.user.id,id,before)
+      : await chats.follow(req.user.id,id,after,res,{wait:wait !== '0'});
+    if (!res.destroyed) res.json(page);
+  });
+  router.post('/:id/messages',
+    rateLimit({windowMs:60000,limit:60,keyGenerator:req=>req.user.id,standardHeaders:'draft-8',legacyHeaders:false,
+      message:{error:{code:'too_many_messages',message:'You are sending messages too fast. Wait a moment.'}}}),
+    async (req,res)=>{
+      const id = parseBody(z.uuid(),req.params.id);
+      res.status(201).json(await chats.send(req.user.id,id,parseBody(newMessage,req.body)));
+    });
   router.post('/',rateLimit({windowMs:3600000,limit:30}),async (req,res)=>{
     const {sessionId} = parseBody(z.strictObject({sessionId:z.uuid()}),req.body);
     await service.send(req.user.id,sessionId);

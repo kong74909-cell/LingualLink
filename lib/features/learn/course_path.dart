@@ -61,32 +61,40 @@ class CoursePath extends StatelessWidget {
       );
     }
     final units = course.level(level);
+    // The unit being worked on is the one that starts unfolded.
+    final current =
+        units
+            .where(
+              (u) => [for (var n = 1; n <= lessonsPerUnit; n++) n].any(
+                (n) =>
+                    !book.lessons.containsKey(
+                      Course.key(target.code, u.id, n),
+                    ) &&
+                    course.open(
+                      book.lessons,
+                      target.level,
+                      target.code,
+                      u.id,
+                      n,
+                    ),
+              ),
+            )
+            .firstOrNull ??
+        units.firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const DailyQuests(),
+        const DailyQuests(compact: true),
         _gap,
-        Row(
-          children: [
-            for (final l in courseLevels) ...[
-              if (l != courseLevels.first) const SizedBox(width: 8),
-              Expanded(
-                child: _LevelCard(
-                  level: l,
-                  done: course.doneIn(book.lessons, target.code, l),
-                  total: course.level(l).length * lessonsPerUnit,
-                  open: _levelOpen(course, book, l),
-                  selected: l == level,
-                  onTap: () => onLevel(l),
-                ),
-              ),
-            ],
-          ],
+        LevelCards(
+          level: level,
+          onLevel: onLevel,
+          done: (l) => course.doneIn(book.lessons, target.code, l),
+          total: (l) => course.level(l).length * lessonsPerUnit,
+          open: (l) => _levelOpen(course, book, l),
+          about: '{done} of {total} lessons done',
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: _Meanings(book: book),
-        ),
+        _gap,
         if (!_levelOpen(course, book, level))
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -116,6 +124,8 @@ class CoursePath extends StatelessWidget {
           ),
         for (final unit in units)
           _UnitPath(
+            key: ValueKey('${target.code}-${unit.id}'),
+            current: unit == current,
             course: course,
             unit: unit,
             place: course.units.indexOf(unit) + 1,
@@ -191,7 +201,69 @@ class LearnScore extends StatelessWidget {
 
 /// Three small goals that start again every day.
 class DailyQuests extends StatelessWidget {
-  const DailyQuests({super.key});
+  const DailyQuests({super.key, this.compact = false});
+
+  /// Side by side, with a word for each instead of the whole sentence.
+  final bool compact;
+
+  static const _icons = [
+    Icons.bolt,
+    Icons.menu_book_outlined,
+    Icons.star_outline_rounded,
+  ];
+  static const _short = ['XP', 'Lessons', 'No mistakes'];
+
+  Widget _cell(BuildContext context, Quest quest, int i) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
+    return Semantics(
+      label: '${tr(quest.title)}, ${quest.shown}/${quest.goal}',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                quest.done ? Icons.check_circle : _icons[i],
+                size: 18,
+                color: quest.done ? scheme.tertiary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${quest.shown}/${quest.goal}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(
+            value: quest.shown / quest.goal,
+            minHeight: 6,
+            borderRadius: BorderRadius.circular(6),
+            color: Palette.lime,
+            backgroundColor: scheme.surfaceContainerHighest,
+          ),
+          const SizedBox(height: 5),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(tr(_short[i]), style: muted),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final book = context.watch<LearnCubit>();
@@ -220,68 +292,115 @@ class DailyQuests extends StatelessWidget {
               ),
             ],
           ),
-          for (final (i, quest) in quests.indexed)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    quest.done
-                        ? Icons.check_circle
-                        : const [
-                            Icons.bolt,
-                            Icons.menu_book_outlined,
-                            Icons.star_outline_rounded,
-                          ][i],
-                    color: quest.done
-                        ? scheme.tertiary
-                        : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tr(quest.title),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: quest.shown / quest.goal,
-                            minHeight: 8,
-                            color: Palette.lime,
-                            backgroundColor: scheme.surfaceContainerHighest,
-                          ),
-                        ),
-                      ],
+          if (compact) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (final (i, quest) in quests.indexed) ...[
+                  if (i > 0) const SizedBox(width: 14),
+                  Expanded(child: _cell(context, quest, i)),
+                ],
+              ],
+            ),
+          ] else
+            for (final (i, quest) in quests.indexed)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      quest.done ? Icons.check_circle : _icons[i],
+                      color: quest.done
+                          ? scheme.tertiary
+                          : scheme.onSurfaceVariant,
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  // The same width in every row, so that the bars line up.
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 42),
-                    child: Text(
-                      '${quest.shown}/${quest.goal}',
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: scheme.onSurfaceVariant,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(quest.title),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: LinearProgressIndicator(
+                              value: quest.shown / quest.goal,
+                              minHeight: 8,
+                              color: Palette.lime,
+                              backgroundColor: scheme.surfaceContainerHighest,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    // The same width in every row, so that the bars line up.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 42),
+                      child: Text(
+                        '${quest.shown}/${quest.goal}',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
         ],
       ),
     );
   }
+}
+
+/// The three levels, with how much of each is done.
+class LevelCards extends StatelessWidget {
+  const LevelCards({
+    super.key,
+    required this.level,
+    required this.onLevel,
+    required this.done,
+    required this.total,
+    required this.about,
+    this.open,
+  });
+  final String level;
+  final ValueChanged<String> onLevel;
+  final int Function(String level) done, total;
+
+  /// Reads [done] and [total] aloud.
+  final String about;
+
+  /// Without it every level is open.
+  final bool Function(String level)? open;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final l in courseLevels) ...[
+        if (l != courseLevels.first) const SizedBox(width: 8),
+        Expanded(
+          child: _LevelCard(
+            level: l,
+            done: done(l),
+            total: total(l),
+            about: about,
+            open: open?.call(l) ?? true,
+            selected: l == level,
+            onTap: () => onLevel(l),
+          ),
+        ),
+      ],
+    ],
+  );
 }
 
 class _LevelCard extends StatelessWidget {
@@ -289,11 +408,12 @@ class _LevelCard extends StatelessWidget {
     required this.level,
     required this.done,
     required this.total,
+    required this.about,
     required this.open,
     required this.selected,
     required this.onTap,
   });
-  final String level;
+  final String level, about;
   final int done, total;
   final bool open, selected;
   final VoidCallback onTap;
@@ -306,7 +426,7 @@ class _LevelCard extends StatelessWidget {
       button: true,
       selected: selected,
       label:
-          '${levelName(level)}, ${open ? tr('{done} of {total} lessons done', {'done': done, 'total': total}) : tr('locked')}',
+          '${levelName(level)}, ${open ? tr(about, {'done': done, 'total': total}) : tr('locked')}',
       excludeSemantics: true,
       child: Material(
         color: selected ? scheme.secondary : scheme.surfaceContainer,
@@ -370,8 +490,8 @@ class _LevelCard extends StatelessWidget {
 }
 
 /// Chooses the language that meanings are shown in.
-class _Meanings extends StatelessWidget {
-  const _Meanings({required this.book});
+class MeaningsMenu extends StatelessWidget {
+  const MeaningsMenu({super.key, required this.book});
   final LearnCubit book;
   @override
   Widget build(BuildContext context) {
@@ -413,15 +533,29 @@ class _Meanings extends StatelessWidget {
   }
 }
 
-class _UnitPath extends StatelessWidget {
+/// A unit and its lessons. A tap on the unit folds and unfolds them.
+class _UnitPath extends StatefulWidget {
   const _UnitPath({
+    super.key,
     required this.course,
     required this.unit,
     required this.place,
+    required this.current,
   });
   final Course course;
   final CourseUnit unit;
   final int place;
+
+  /// Whether this is the unit being worked on.
+  final bool current;
+
+  @override
+  State<_UnitPath> createState() => _UnitPathState();
+}
+
+class _UnitPathState extends State<_UnitPath> {
+  /// What the learner chose; until then only the current unit is unfolded.
+  bool? _unfolded;
 
   // How far each lesson sits from the middle, for a winding path.
   static const _bend = [0.0, 62.0, 0.0, -62.0];
@@ -431,59 +565,95 @@ class _UnitPath extends StatelessWidget {
     final book = context.watch<LearnCubit>();
     final scheme = Theme.of(context).colorScheme;
     final target = book.target;
+    final Course course = widget.course;
+    final CourseUnit unit = widget.unit;
     int? stars(int n) => book.lessons[Course.key(target.code, unit.id, n)];
     bool open(int n) =>
         course.open(book.lessons, target.level, target.code, unit.id, n);
     final numbers = [for (var n = 1; n <= lessonsPerUnit; n++) n];
     final done = numbers.where((n) => stars(n) != null).length;
     final next = numbers.where((n) => stars(n) == null && open(n)).firstOrNull;
+    final finished = done == lessonsPerUnit;
+    final unfolded = _unfolded ?? widget.current;
     return Column(
       children: [
-        Panel(
-          child: Row(
-            children: [
-              Text(unit.emoji, style: const TextStyle(fontSize: 28)),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr('UNIT {n}', {'n': place}),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: scheme.onSurfaceVariant,
+        Semantics(
+          expanded: unfolded,
+          child: TapPanel(
+            key: ValueKey('unit-${unit.id}'),
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            onTap: () => setState(() => _unfolded = !unfolded),
+            child: Row(
+              children: [
+                Text(unit.emoji, style: const TextStyle(fontSize: 28)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('UNIT {n}', {'n': widget.place}),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    Text(
-                      tr(unit.title),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
+                      Text(
+                        tr(unit.title),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Pill('$done/$lessonsPerUnit'),
-            ],
+                const SizedBox(width: 8),
+                if (finished)
+                  Icon(
+                    Icons.check_circle,
+                    color: scheme.tertiary,
+                    semanticLabel: tr('Completed'),
+                  )
+                else if (done == 0 && !open(1))
+                  Icon(
+                    Icons.lock_outline,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                    semanticLabel: tr('locked'),
+                  )
+                else
+                  Pill('$done/$lessonsPerUnit'),
+                const SizedBox(width: 6),
+                AnimatedRotation(
+                  turns: unfolded ? .5 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: Icon(
+                    Icons.expand_more_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 10),
-        for (final n in numbers)
-          Padding(
-            padding: EdgeInsets.only(
-              left: _bend[n - 1] > 0 ? _bend[n - 1] * 2 : 0,
-              right: _bend[n - 1] < 0 ? -_bend[n - 1] * 2 : 0,
-              bottom: 12,
+        SizedBox(height: unfolded ? 12 : 10),
+        if (unfolded) ...[
+          for (final n in numbers)
+            Padding(
+              padding: EdgeInsets.only(
+                left: _bend[n - 1] > 0 ? _bend[n - 1] * 2 : 0,
+                right: _bend[n - 1] < 0 ? -_bend[n - 1] * 2 : 0,
+                bottom: 12,
+              ),
+              child: _LessonButton(
+                unit: unit,
+                number: n,
+                stars: stars(n),
+                open: open(n),
+                next: n == next,
+              ),
             ),
-            child: _LessonButton(
-              unit: unit,
-              number: n,
-              stars: stars(n),
-              open: open(n),
-              next: n == next,
-            ),
-          ),
-        const SizedBox(height: 12),
+          const SizedBox(height: 10),
+        ],
       ],
     );
   }

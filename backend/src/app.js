@@ -1,3 +1,4 @@
+import { friendChats } from './chats.js';
 import { friendships, friendRoutes } from './routes/friends.js';
 import { progressStore } from './store/progress.js';
 import { learnRoutes } from './routes/learn.js';
@@ -22,12 +23,13 @@ import { createSealer } from './sealer.js';
  * Builds the Express app. `store` talks to the database, `verifyToken`
  * checks access tokens, `notify` sends push notifications and `relay` hands
  * out call relay passwords; tests pass in fakes for all of them. `sealer`
- * encrypts live matches: API servers that share a database need the same one.
+ * encrypts live matches and `chatSealer` the messages between friends: API
+ * servers that share a database need the same ones.
  * `app.locals.matching.sweep()` should run now and then.
  */
 export function createApp({
   store, verifyToken, notify = silentNotifier, relay = createRelay(), sealer = createSealer(),
-  watch, corsOrigins = [],
+  chatSealer = createSealer(), watch, corsOrigins = [],
 }) {
   const app = express();
   app.set('trust proxy', 1); // Render and Azure put a proxy in front of the app.
@@ -51,8 +53,9 @@ export function createApp({
   api.use('/reference', referenceRoutes(store));
   api.use('/learn', requireAuth(verifyToken), learnRoutes(store,progress));
   api.use('/match', requireAuth(verifyToken), matchRoutes(store,matching));
-  const friends = friendships(store,progress.contacts);
-  api.use('/friends', requireAuth(verifyToken), friendRoutes(friends));
+  const friends = friendships(store,progress.contacts,(a,b)=>chats.forget(a,b));
+  const chats = friendChats({ store, friends, sealer: chatSealer, notify, watch });
+  api.use('/friends', requireAuth(verifyToken), friendRoutes(friends, chats));
   api.use('/safety', requireAuth(verifyToken), safetyRoutes(store, friends));
   api.use('/users', requireAuth(verifyToken), userRoutes(store));
   api.use('/admin', requireAuth(verifyToken), adminRoutes(store, notify));

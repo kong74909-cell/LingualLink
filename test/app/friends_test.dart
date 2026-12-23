@@ -45,15 +45,16 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(find.text('Aina'), findsNothing);
+      expect(find.textContaining('Aina'), findsNothing);
       expect(find.text('Mochi'), findsOneWidget);
       await tapAndSettle(t, find.text('Accept'));
       await tapAndSettle(t, find.text('Accept').last);
-      expect(find.text('Aina'), findsOneWidget);
-      await tapAndSettle(t, find.byTooltip('Remove friend'));
+      expect(find.textContaining('Aina'), findsOneWidget);
+      await tapAndSettle(t, find.byTooltip('More'));
+      await tapAndSettle(t, find.text('Remove friend'));
       await tapAndSettle(t, find.text('Remove'));
-      expect(find.text('Aina'), findsNothing);
-      expect(find.text('Mochi'), findsNothing);
+      expect(find.textContaining('Aina'), findsNothing);
+      expect(find.textContaining('Mochi'), findsNothing);
       await t.pumpWidget(const SizedBox());
     },
   );

@@ -2,12 +2,14 @@
 
 ## Friends
 
-Deploy the mobile build and API together. The friend endpoints require bearer authentication and the existing migration 0007 for practice sessions and member locks. The same private Supabase Storage bucket as Learn holds a separate contacts.json file per member. No additional SQL migration is needed. Keep this bucket private and restrict object access to the API.
+Deploy the mobile build and API together. The friend endpoints require bearer authentication and the existing migration 0007 for practice sessions and member locks. The same private Supabase Storage bucket as Learn holds a separate contacts.json file per member. The chat between friends needs migration 0009. Keep this bucket private and restrict object access to the API.
 
 - POST /api/v1/friends accepts a sessionId from the call summary or Progress history. The API resolves the other participant.
 - GET /api/v1/friends returns contacts grouped by state (received, sent, friends). The response includes a real name and photo only for accepted friends. Call history retains nicknames.
 - PUT /api/v1/friends/:id accepts an action of accept, reject, cancel or remove. Only the recipient can accept or reject. Either friend can remove the relationship.
 - A friend whose account was deleted or suspended is left out of the list.
+- GET and POST /api/v1/friends/:id/messages read and write the chat with a friend, and GET /api/v1/friends/unread counts unread messages (see backend/README.md). Messages are encrypted before they are stored. Only the two friends can use the chat, and only while both accounts are active and neither blocked the other. Removing or blocking deletes the messages.
+- Without migration 0009 the friends list, removing and blocking still work; only opening a chat fails.
 - Blocking hides the relationship and clears it. The server serializes decisions on the canonical contact record. A secondary index only locates the record and cannot authorize a disclosure.
 
 ## Android password recovery

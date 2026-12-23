@@ -8,7 +8,9 @@ import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/features/call/session_summary.dart';
 import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
+import 'package:lingual_link/features/learn/learn_page.dart';
 import 'package:lingual_link/features/match/match_controller.dart';
+import 'package:lingual_link/features/match/match_page.dart';
 import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
 import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:lingual_link/features/safety/safety_repository.dart';
@@ -108,7 +110,11 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
-  Future<void> home(WidgetTester t, {Profile? profile}) async {
+  Future<void> home(
+    WidgetTester t, {
+    Profile? profile,
+    FakeLearnRepository? learn,
+  }) async {
     repo = TestMatch();
     safety = FakeSafetyRepository();
     t.view.physicalSize = const Size(390, 844);
@@ -120,7 +126,7 @@ void main() {
           RepositoryProvider<MatchRepository>.value(value: repo),
           RepositoryProvider<SafetyRepository>.value(value: safety),
           RepositoryProvider<LearnRepository>.value(
-            value: FakeLearnRepository(),
+            value: learn ?? FakeLearnRepository(),
           ),
         ],
         child: LinguaLinkApp(
@@ -148,6 +154,67 @@ void main() {
     await tapAndSettle(t, find.text('Quick Match'));
     expect(find.text('Quick Match · Japanese, Malay'), findsOneWidget);
     expect(repo.sent, {'mode': 'quick', 'languageId': 5});
+    await tapAndSettle(t, find.text('Cancel'));
+  });
+
+  testWidgets('Match leads to missions, calls and the guidelines', (t) async {
+    final learn = FakeLearnRepository();
+    learn.data['done'] = ['ja:food:0', 'ja:food:1', 'ja:food:2'];
+    learn.data['history'] = [
+      for (final (i, name) in ['Nao', 'Kenji', 'Mei', 'Sol'].indexed)
+        {
+          'id': 'call-$i',
+          'partner': name,
+          'languages': ['Japanese', 'English'],
+          'day': '2026-12-1$i',
+          'ms': 120000,
+        },
+    ];
+    await home(t, learn: learn);
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Match')));
+    Finder match(Finder f) =>
+        find.descendant(of: find.byType(MatchTab), matching: f);
+
+    // One language to learn: Preference Match already starts with it.
+    expect(find.text('Choose one language'), findsNothing);
+    // The finished mission is left out, and never more than three are shown.
+    expect(match(find.text('Ordering Food at a Restaurant')), findsNothing);
+    expect(match(find.byType(MissionCard)), findsNWidgets(3));
+    await tapAndSettle(t, match(find.text('Asking for Directions')));
+    expect(find.text('Conversation mission'), findsOneWidget);
+    await t.pageBack();
+    await settle(t);
+
+    expect(match(find.text('Mei')), findsOneWidget);
+    expect(match(find.text('Sol')), findsNothing);
+    await tapAndSettle(t, match(find.text('Kenji')));
+    expect(find.text('Add Kenji?'), findsOneWidget);
+    await tapAndSettle(t, find.text('Cancel'));
+    await tapAndSettle(t, match(find.text('See all')));
+    expect(find.text('Your progress'), findsOneWidget);
+    // It opens at the calls, not at the top of the page.
+    expect(t.getRect(find.text('History')).top, inInclusiveRange(0, 700));
+    expect(find.text('Your progress').hitTestable(), findsNothing);
+
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Match')));
+    await tapAndSettle(t, match(find.text('Community guidelines')));
+    expect(find.text('1.'), findsOneWidget);
+  });
+
+  testWidgets('one language can be chosen on Match', (t) async {
+    final profiles = FakeProfileRepository(profile: completedProfile());
+    await profiles.saveOnboarding(
+      OnboardingDraft.fromProfile(profiles.profile!)
+          .copyWith(learning: {5: 'beginner', 2: 'beginner'}),
+    );
+    await home(t, profile: profiles.profile);
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Match')));
+    expect(find.text('Your connected calls will appear here.'), findsOneWidget);
+    expect(find.text('See all'), findsNothing);
+    await tapAndSettle(t, find.byKey(const ValueKey('match-ms')));
+    await tapAndSettle(t, find.text('Start matching'));
+    expect(repo.sent!['languageId'], 2);
+    expect(repo.sent!['mode'], 'preference');
     await tapAndSettle(t, find.text('Cancel'));
   });
 

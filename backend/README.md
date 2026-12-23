@@ -8,7 +8,7 @@ its access token to this API as `Authorization: Bearer <token>`.
 
 1. In Supabase, open **SQL Editor** and run `../supabase/migrations/0001_accounts.sql`,
    then `../supabase/seed.sql`, then the other files in `../supabase/migrations`
-   in number order (0002 to 0008).
+   in number order (0002 to 0009).
 2. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`.
 3. Install and run (Node 20 or later):
@@ -42,6 +42,7 @@ in with the service-account key (`src/push.js`). What is sent, and when
 | A partner joins someone's search | The member who was waiting | "Partner found", expires after the 24 seconds there are to accept |
 | An admin suspends an account, or lifts a suspension | That member | "Account suspended" / "Welcome back" |
 | An admin resolves or dismisses a report, or suspends from it | The reporter | "Report reviewed", without the outcome |
+| A friend sends a message | The other friend; the app shows nothing while a chat is open | "New message", without the text or the name |
 | A mission or deck is published for the first time | Topic `missions` (every signed-in phone) | "New mission" / "New vocabulary deck" and its title |
 
 Sending never delays or fails the request that caused it: an error is logged,
@@ -87,6 +88,9 @@ one. They only need the same `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 - **Chat, call signals and relay passwords** are encrypted with a key derived
   from the Supabase secret key (`src/sealer.js`). After replacing that key,
   restart every server; calls in progress at that moment will not go on.
+- **Messages between friends** (`src/chats.js`) are stored encrypted with a
+  second key derived from the same secret. After replacing it, older messages
+  can no longer be read and the app says so in their place.
 - **Finished calls** wait in `practice_results` until a server has added them
   to both people's Progress. A server that stops halfway loses nothing:
   another one adds the call within about a minute.
@@ -127,9 +131,12 @@ an in-memory store. All use fake tokens.
 | PUT | /match/:ticket/accept | user | Accept the proposed partner |
 | PUT | /match/:ticket/events | user | Send chat and WebRTC signalling to the partner |
 | DELETE | /match/:ticket | user | Leave the queue or end the call |
-| GET | /friends | user | Friends and requests: `received`, `sent` or `friends`; real names only for friends |
+| GET | /friends | user | Friends and requests: `received`, `sent` or `friends`; real names, the last message and the unread count only for friends |
 | POST | /friends | user | Send a request to the other person in a call: `sessionId` |
 | PUT | /friends/:id | user | `action`: accept, reject, cancel or remove |
+| GET | /friends/unread | user | How many messages from friends are unread |
+| GET | /friends/:id/messages | user | Chat with a friend: the newest 50 messages; `?before=` an id for older ones; `?after=` an id marks messages up to it as read and waits up to 20 seconds for new ones, or not at all with `&wait=0` |
+| POST | /friends/:id/messages | user | Send `text` (1–1000 characters) with a `clientId` (UUID); the same one is saved once. 60 a minute at most |
 | POST | /safety/reports | user | Report the other person in a call (optionally block them) |
 | GET | /safety/blocks | user | People you blocked |
 | PUT | /safety/blocks | user | Block the other person in a call |

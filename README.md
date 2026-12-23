@@ -7,8 +7,8 @@ face to face.
 
 **Current version: 1.1.0 (build 2)**, set in `pubspec.yaml`. Latest additions:
 practice lessons, pronunciation practice by voice, Progress in step with Learn,
-the app in Chinese and Malay, friends and password reset, and a call page with
-both videos side by side above the chat.
+the app in Chinese and Malay, friends with a chat of their own, password reset,
+and a call page with both videos side by side above the chat.
 
 ## Feature checklist by priority
 
@@ -48,6 +48,7 @@ and deployment are tracked separately. Prototype screens do not count.
 - [x] Dedicated post-call summary screen
 - [x] Reporting and blocking with enforcement in matching
 - [x] Nicknames for partners, and friend requests that reveal real names once accepted
+- [x] Chat between friends, with saved messages, unread counts and notifications
 
 ### P2 — Administration and operations
 
@@ -75,13 +76,20 @@ real Supabase backend:
   (camera or gallery). Only languages with practice in Learn can be chosen to
   learn: English, Mandarin, Malay and Japanese. The API checks this too. A
   member who chose another language earlier keeps it until they remove it.
-- **Home** greets you in the language you are learning and shows your weekly
-  goal, languages and interests.
-- **Profile** shows your details and links to *Friends & requests*, *Edit
-  profile* (name, nickname, date of birth, country, bio), *Language
-  preferences* (languages, goals, interests), *Account settings* (light, dark
-  or system theme, app language, password, email, community guidelines, log
-  out) and *Privacy & safety*. Tap the photo to change it.
+- **Home** greets you in the language you are learning and shows what to do
+  next: find a partner, the next lesson, this week's streak and goal, today's
+  quests, a word of the day to hear, say and keep, a mission, and your
+  languages. The *Weekly goal*, *Learning* and *Interests* cards open Progress,
+  Learn and the page for your interests. Pull down to refresh.
+- **Match** starts a *Quick Match* or a *Preference Match*, or a match in one
+  of your languages. Below are missions to do with a partner, your last three
+  calls, how matching works, and the community guidelines.
+- **Profile** is in five parts, each with its own way to change it: your details
+  (*Edit profile*: name, nickname, date of birth, country, bio), *Languages &
+  goals*, *Interests*, *Connections* (friends and requests) and *Settings*:
+  *Account settings* (light, dark or system theme, app language, notifications,
+  password, email, community guidelines, log out) and *Privacy & safety*. Tap
+  the photo to change it.
 - **App language.** The app starts in English. Once logged in, a member can
   switch to 中文 or Bahasa Melayu in *Account settings*, and every screen
   changes at once. The choice is kept on the phone for that account, so the
@@ -94,6 +102,13 @@ real Supabase backend:
   in Progress history sends a request. Once it is accepted, both people see
   each other's real name and photo under *Friends & requests*, until either
   removes or blocks the other.
+- **Chat with friends.** Tap a friend to open the chat. Messages arrive by
+  themselves while it is open, are kept for next time, and show as unread on
+  the friend, in Profile and on the Profile tab until they are read. A message
+  that could not be sent stays in the chat to try again. Long press a message
+  to save a word from it, and report or block the friend from the ⋮ menu.
+  Removing or blocking a friend deletes the messages for both people. Each
+  chat keeps its newest 1,000 messages.
 - Suspended accounts are blocked, and a friendly screen explains missing
   settings or an unreachable server.
 
@@ -129,7 +144,8 @@ real Supabase backend:
 - **Learn → Missions** is a path of short practice lessons for English,
   Mandarin, Malay and Japanese, written by the team. Each language has three
   levels (Beginner, Intermediate, Advanced) of six units, and each unit has
-  two word lessons, a sentence lesson and a checkpoint.
+  two word lessons, a sentence lesson and a checkpoint. Only the unit being
+  worked on is unfolded; a tap on any unit folds or unfolds it.
   - Exercises: choose the meaning or the word, match pairs, put a sentence in
     order and fill in a blank. From Intermediate on, readings are hidden until
     the answer, and learners also type words (English, Malay) or choose their
@@ -142,10 +158,10 @@ real Supabase backend:
     two. Three **daily quests** start again every day, and a lesson keeps the
     streak going.
   - Meanings are shown in the first of the four languages the learner speaks,
-    and can be changed above the path.
+    and can be changed at the top of Learn, for Vocabulary too.
 - **Learn → Vocabulary → Course words** is pronunciation practice for the 180
-  words of each course language. The microphone of a unit or of a single word
-  opens it:
+  words of each course language, one level at a time. *Say the next words*, or
+  the microphone of a unit or of a single word, opens it:
   - The app says the word, at normal speed or slowly, and the learner says it
     back. A word is done only when the phone understood it; it can be skipped,
     and comes back next time. What the phone heard instead is shown.
@@ -159,7 +175,8 @@ real Supabase backend:
 - Vocabulary also has the admins' vocabulary decks. **My words** keeps the
   learner's own cards: bookmarked words, words added by hand and chat
   messages, with search, reveal, edit and removal.
-- Under the lessons, **Speak with a partner** offers conversation missions
+- Under the lessons, **Speak with a partner** offers conversation missions of
+  the same level, the finished ones last,
   with objectives, discussion prompts, private notes and vocabulary for all 16
   profile languages. Admins publish missions and decks from the admin panel;
   the app ships with five missions and one deck. Launch partner
@@ -171,12 +188,14 @@ real Supabase backend:
   write if missing. Keep this bucket private with no client access policies.
   Writes are serialized per account within one API process.
 
-- **Progress** shows total connected practice time, completed missions,
-  finished lessons, XP, a weekly chart, streaks and the latest 100 calls.
-  Each learning language has the same numbers as Learn, because both pages
-  read the same record: lessons of the current level, words said, mission
-  objectives, XP and saved words. The chart switches between speaking time and
-  XP; tap a bar for the exact amount and use the arrows to compare weeks.
+- **Progress** starts with this week: how far the weekly goal is, the streak and
+  the check-in. Below are a chart, the totals of all time, one learning language
+  at a time, and the latest 100 calls (*See all* on Match opens the page there).
+  A language has the same numbers as Learn, because both pages read the same
+  record: lessons of the current level, words said, mission objectives, XP and
+  saved words. Choosing a language chooses it in Learn too. The chart switches
+  between speaking time and XP, and compares a week with the one before; tap a
+  bar for everything done that day.
   The goal uses the current profile setting. Task completion reflects all
   three checked objectives per language, independent of proficiency level.
   Manual check-in, a lesson, a course word said correctly, checking an
@@ -213,9 +232,12 @@ real Supabase backend:
     or dismissed, without saying what happened.
   - **New mission** or **new vocabulary deck** goes to everyone the first
     time it is published.
+  - **New message** goes to a member when a friend writes to them; a tap opens
+    that chat.
 
   While the app is open they appear as a short message inside it instead,
-  with a button to the Learn tab for new missions and decks. Partner found
+  with a button to the Learn tab for new missions and decks, or to the chat for
+  a new message (not during a call or in a chat). Partner found
   shows no message then, because the search page shows the partner and a
   message would cover the buttons of the call. Android 13 and
   later asks for permission first, *Account settings* has a switch to turn
@@ -279,6 +301,7 @@ lib/
     language/          App language and its Chinese and Malay texts
   features/
     auth/              Welcome, log in, sign up, session handling
+    chat/              Chat between friends and its unread count
     onboarding/        The profile steps, also used to edit the profile
     profile/           Profile data, API calls and the Profile tab
     home/              Home screen and bottom tabs
@@ -305,7 +328,8 @@ emulator, and a free [Supabase](https://supabase.com) project.
    `supabase/migrations/0004_admin.sql`, `supabase/migrations/0005_missions.sql`,
    `supabase/migrations/0006_push_tokens.sql`,
    `supabase/migrations/0007_match_queue.sql`,
-   `supabase/migrations/0008_courses.sql`.
+   `supabase/migrations/0008_courses.sql`,
+   `supabase/migrations/0009_friend_chat.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -398,6 +422,7 @@ the project:
 | Learn shows "LinguaLink had a problem. Try again in a moment." above the missions, and the admin Missions page says "The LinguaLink database needs an update." | The missions migration has not been run | Run `supabase/migrations/0005_missions.sql` in the Supabase SQL Editor |
 | Quick Match and saving in Learn fail, and the API log says `Could not clear old matches` or `Could not look for finished calls` | The shared matchmaking migration has not been run | Run `supabase/migrations/0007_match_queue.sql` in the Supabase SQL Editor |
 | Learn says "The practice lessons could not be loaded." | The courses migration has not been run | Run `supabase/migrations/0008_courses.sql` in the Supabase SQL Editor, then press **Retry** |
+| Opening a chat with a friend shows "LinguaLink had a problem. Try again in a moment." | The friend chat migration has not been run | Run `supabase/migrations/0009_friend_chat.sql` in the Supabase SQL Editor, then press **Try again** |
 | The build fails with `Plugin directory does not exist: ...\flutter_tts-...` | The packages are missing from your Pub cache, or were downloaded by a program that keeps its own copy of it | Run `flutter pub get` in your own terminal, then build again |
 | Pronunciation practice always says "No words heard" on an emulator | The emulator does not use the computer's microphone by default | Turn on **Extended controls (⋮) → Microphone → Virtual microphone uses host audio input**, or use a real phone |
 | Pronunciation practice says the phone has no speech recognition, voice or language | Google's speech service is off, missing or without that language | Install or update *Speech Recognition & Synthesis* by Google from the Play Store and download the language in its settings |
@@ -502,6 +527,11 @@ npm test              # admin panel tests; no API or Supabase needed
   They are deleted once delivered, at the latest when the call ends, and
   their tables stay out of the database's change log and physical backups.
   This is not end-to-end encryption: the API itself handles the messages.
+- Messages between friends are stored encrypted by the API until the friendship
+  ends, and deleted when either friend removes or blocks the other. No admin
+  page shows them, and notifications contain neither the message nor the name
+  of the friend. The encryption key comes from the Supabase secret key: after
+  replacing that key, older messages can no longer be read.
 - Pronunciation practice uses the phone's speech service, which may send the
   voice to its maker (Google on most phones) to turn it into text. The app
   sends LinguaLink only the course words that were said correctly, and the API

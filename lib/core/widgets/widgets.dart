@@ -423,7 +423,9 @@ class SectionTitle extends StatelessWidget {
 class LoadFailure extends StatelessWidget {
   const LoadFailure({super.key, required this.message, required this.onRetry});
   final String message;
-  final VoidCallback onRetry;
+
+  /// Null when trying again cannot help.
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -438,8 +440,10 @@ class LoadFailure extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(message, textAlign: TextAlign.center),
-          const SizedBox(height: 20),
-          OutlinedButton(onPressed: onRetry, child: Text(tr('Try again'))),
+          if (onRetry != null) ...[
+            const SizedBox(height: 20),
+            OutlinedButton(onPressed: onRetry, child: Text(tr('Try again'))),
+          ],
         ],
       ),
     ),

@@ -43,6 +43,25 @@ class LearnCubit extends Cubit<int> {
   bool catalogLoaded = false;
   Lesson? mission(String? id) =>
       missions.where((m) => m.id == id).firstOrNull ?? missions.firstOrNull;
+
+  /// The level being worked on in the chosen language.
+  String get level =>
+      (hasCourse ? course : null)?.currentLevel(
+        lessons,
+        target.level,
+        target.code,
+      ) ??
+      target.level;
+
+  /// Missions with an objective left, those of [level] first.
+  List<Lesson> get missionsLeft {
+    bool here(Lesson m) => m.level.toLowerCase() == level;
+    final left = missions.where(
+      (m) => count('${target.code}:${m.id}') < m.goals.length,
+    );
+    return [...left.where(here), ...left.where((m) => !here(m))];
+  }
+
   Future<bool> checkIn() => sync({'type': 'checkin'});
 
   /// The practice lessons. They rarely change, so they are loaded once and

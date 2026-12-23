@@ -15,18 +15,22 @@ abstract final class PushType {
   static const account = 'account';
   static const report = 'report';
   static const mission = 'mission';
+  static const friendMessage = 'friend_message';
 }
 
 /// A notification, reduced to what the app acts on.
 class PushMessage extends Equatable {
-  const PushMessage(this.type, {this.title, this.body});
+  const PushMessage(this.type, {this.title, this.body, this.chat});
 
   final String type;
   final String? title;
   final String? body;
 
+  /// The chat with a new message.
+  final String? chat;
+
   @override
-  List<Object?> get props => [type, title, body];
+  List<Object?> get props => [type, title, body, chat];
 }
 
 /// The phone's side of Firebase Cloud Messaging. Tests use a fake.
@@ -78,6 +82,7 @@ class FirebasePushChannel implements PushChannel {
     m.data['type'] as String? ?? '',
     title: m.notification?.title,
     body: m.notification?.body,
+    chat: m.data['chatId'] as String?,
   );
 
   @override

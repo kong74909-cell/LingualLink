@@ -32,6 +32,9 @@ class _LearnTabState extends State<LearnTab> {
   String query = '';
   final revealed = <String>{};
 
+  /// The language of the choices above. Home and Progress can change it too.
+  String? _code;
+
   @override
   Widget build(BuildContext context) {
     final book = context.watch<LearnCubit>();
@@ -41,6 +44,12 @@ class _LearnTabState extends State<LearnTab> {
       return Center(child: Text(tr('Add a learning language in Profile.')));
     }
     final target = book.target;
+    if (_code != target.code) {
+      _code = target.code;
+      level = null;
+      query = '';
+      revealed.clear();
+    }
     final cards = book.words.where((w) => w['code'] == target.code).toList();
     final shown = cards
         .where(
@@ -52,51 +61,10 @@ class _LearnTabState extends State<LearnTab> {
           ].join(' ').toLowerCase().contains(query.toLowerCase()),
         )
         .toList();
-    Widget tile(Lesson lesson) {
-      final deck = lesson.deck;
-      final count = book.count('${target.code}:${lesson.id}');
-      final goals = lesson.goals.length;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Panel(
-          padding: EdgeInsets.zero,
-          child: ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            leading: CircleAvatar(
-              radius: 21,
-              backgroundColor: Palette.darkViolet,
-              // Glyph/Target, as on every tile of the Figma Learn screen.
-              child: SvgPicture.asset(
-                'assets/design/763e975037c34126.svg',
-                width: 21,
-                height: 21,
-                colorFilter: const ColorFilter.mode(
-                  Colors.white,
-                  BlendMode.srcIn,
-                ),
-              ),
-            ),
-            title: Text(
-              lesson.title,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              [
-                tr(lesson.level),
-                tr('{n} min', {'n': lesson.minutes}),
-                if (!deck && count > 0)
-                  count == goals ? tr('Completed') : '$count/$goals',
-              ].join(' · '),
-              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-            ),
-            onTap: () => openMission(context, lesson, target),
-          ),
-        ),
-      );
-    }
+    Widget tile(Lesson lesson) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MissionCard(lesson),
+    );
 
     final course = book.hasCourse ? book.course : null;
     final shownLevel =
@@ -104,9 +72,15 @@ class _LearnTabState extends State<LearnTab> {
         course?.currentLevel(book.lessons, target.level, target.code) ??
         target.level;
     // Beside the lessons of a level only the missions of that level are shown.
+    // What is still to do comes first.
+    bool finished(Lesson m) =>
+        book.count('${target.code}:${m.id}') >= m.goals.length;
+    final here = book.missions.where(
+      (m) => course == null || m.level.toLowerCase() == shownLevel,
+    );
     final missions = [
-      for (final m in book.missions)
-        if (course == null || m.level.toLowerCase() == shownLevel) m,
+      ...here.where((m) => !finished(m)),
+      ...here.where(finished),
     ];
 
     return RefreshIndicator(
@@ -130,33 +104,19 @@ class _LearnTabState extends State<LearnTab> {
                         style: theme.textTheme.headlineMedium,
                       ),
                     ),
-                    if (course != null) ...[
-                      const LearnScore(),
-                      const SizedBox(width: 12),
-                    ],
+                    if (course != null) const LearnScore(),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
                     if (book.profile.learning.length > 1)
-                      DropdownButton<LanguageSkill>(
-                        value: target,
-                        items: [
-                          for (final skill in book.profile.learning)
-                            DropdownMenuItem(
-                              value: skill,
-                              child: Text(tr(skill.name)),
-                            ),
-                        ],
-                        onChanged: (skill) {
-                          if (skill != null) {
-                            book.select(skill);
-                            setState(() {
-                              revealed.clear();
-                              query = '';
-                              level = null;
-                            });
-                          }
-                        },
-                      )
+                      _LanguageMenu(book: book)
                     else
                       Pill(tr(target.name)),
+                    if (book.hasCourse) MeaningsMenu(book: book),
                   ],
                 ),
                 _gap,
@@ -201,7 +161,7 @@ class _LearnTabState extends State<LearnTab> {
                   ),
                 ),
                 _gap,
-                const _Status(),
+                const LearnStatus(),
                 if (!vocab) ...[
                   if (book.catalogLoaded) ...[
                     CoursePath(
@@ -209,13 +169,8 @@ class _LearnTabState extends State<LearnTab> {
                       onLevel: (v) => setState(() => level = v),
                     ),
                     _gap,
-                    if (missions.isNotEmpty) ...[
-                      Text(
-                        tr('Speak with a partner'),
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      _gap,
-                    ],
+                    if (missions.isNotEmpty)
+                      SectionHeading(tr('Speak with a partner')),
                   ],
                   for (final lesson in missions) tile(lesson),
                   if (book.catalogLoaded && book.missions.isEmpty)
@@ -263,7 +218,11 @@ class _LearnTabState extends State<LearnTab> {
                       ),
                     ),
                     _gap,
-                    CourseWords(query: query),
+                    CourseWords(
+                      query: query,
+                      level: shownLevel,
+                      onLevel: (v) => setState(() => level = v),
+                    ),
                   ] else ...[
                     Text(
                       tr(
@@ -318,11 +277,7 @@ class _LearnTabState extends State<LearnTab> {
                       query.isEmpty &&
                       (course == null || !mine)) ...[
                     _gap,
-                    Text(
-                      tr('Vocabulary decks'),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    _gap,
+                    SectionHeading(tr('Vocabulary decks')),
                     for (final deck in book.decks) tile(deck),
                   ],
                 ],
@@ -432,8 +387,51 @@ class _LearnTabState extends State<LearnTab> {
   }
 }
 
-class _Status extends StatelessWidget {
-  const _Status();
+/// The language being learned, for members who learn more than one.
+class _LanguageMenu extends StatelessWidget {
+  const _LanguageMenu({required this.book});
+  final LearnCubit book;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.tertiary.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 14, right: 6),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<LanguageSkill>(
+            value: book.target,
+            isDense: true,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            borderRadius: BorderRadius.circular(16),
+            iconEnabledColor: scheme.tertiary,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: scheme.tertiary,
+            ),
+            items: [
+              for (final skill in book.profile.learning)
+                DropdownMenuItem(value: skill, child: Text(tr(skill.name))),
+            ],
+            onChanged: (skill) {
+              if (skill != null) book.select(skill);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A line while Learn loads, or what went wrong and a way to try again.
+class LearnStatus extends StatelessWidget {
+  const LearnStatus({super.key});
   @override
   Widget build(BuildContext context) {
     final book = context.watch<LearnCubit>();
@@ -500,7 +498,7 @@ class _Mission extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            const _Status(),
+            const LearnStatus(),
             Expanded(
               child: ListView(
                 children: [
@@ -784,6 +782,77 @@ Future<void> editWord(
         content: Text(
           ok ? tr('Saved to My words') : book.error ?? tr('Please try again.'),
         ),
+      ),
+    );
+  }
+}
+
+/// A conversation mission to do with a partner, or a word list. A tap opens it.
+class MissionCard extends StatelessWidget {
+  const MissionCard(this.mission, {super.key});
+  final Lesson mission;
+
+  @override
+  Widget build(BuildContext context) {
+    final book = context.watch<LearnCubit>();
+    final scheme = Theme.of(context).colorScheme;
+    final count = mission.deck
+        ? 0
+        : book.count('${book.target.code}:${mission.id}');
+    final done = count > 0 && count == mission.goals.length;
+    return TapPanel(
+      key: ValueKey('mission-${mission.id}'),
+      onTap: () => openMission(context, mission, book.target),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 21,
+            backgroundColor: Palette.darkViolet,
+            child: SvgPicture.asset(
+              'assets/design/763e975037c34126.svg',
+              width: 21,
+              height: 21,
+              colorFilter: const ColorFilter.mode(
+                Colors.white,
+                BlendMode.srcIn,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  mission.title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    tr(mission.level),
+                    tr('{n} min', {'n': mission.minutes}),
+                    if (done)
+                      tr('Completed')
+                    else if (count > 0)
+                      '$count/${mission.goals.length}',
+                  ].join(' · '),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            done ? Icons.check_circle : Icons.chevron_right_rounded,
+            color: done ? scheme.tertiary : scheme.onSurfaceVariant,
+          ),
+        ],
       ),
     );
   }

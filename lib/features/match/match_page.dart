@@ -9,7 +9,9 @@ import '../auth/session/session_cubit.dart';
 import '../call/call_page.dart';
 import '../call/session_summary.dart';
 import '../learn/learn_cubit.dart';
+import '../learn/learn_page.dart';
 import '../profile/data/models.dart';
+import '../progress/progress_tab.dart';
 import 'match_controller.dart';
 
 const _gap = SizedBox(height: 18);
@@ -57,55 +59,35 @@ void _search(BuildContext context, Json input, String summary) {
 }
 
 class MatchTab extends StatelessWidget {
-  const MatchTab({super.key});
+  const MatchTab({super.key, required this.onHistory});
+
+  /// Opens Progress, which lists every call.
+  final VoidCallback onHistory;
+
+  void _prefer(BuildContext context, Profile profile, [LanguageSkill? skill]) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => BlocProvider.value(
+            value: context.read<LearnCubit>(),
+            child: _Preferences(profile, target: skill),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final profile = context.select((SessionCubit c) => c.state.profile);
     if (profile == null) return const SizedBox.shrink();
+    final book = context.watch<LearnCubit>();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    Widget card(bool quick, String title, String body, VoidCallback tap) =>
-        Panel(
-          padding: EdgeInsets.zero,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: tap,
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 25,
-                    backgroundColor: quick ? Palette.lime : Palette.darkViolet,
-                    child: Glyph(
-                      quick ? 'Zap507' : 'SlidersHorizontal743',
-                      size: 23,
-                      color: quick ? Palette.ink : Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 11),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  Text(
-                    body,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-    return ListView(
+    final missions = book.missionsLeft.take(3);
+    const section = SizedBox(height: 24);
+    const between = SizedBox(height: 10);
+
+    final page = ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
       children: [
         PageBody(
           padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
@@ -113,7 +95,7 @@ class MatchTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(tr('Find a partner'), style: theme.textTheme.headlineMedium),
-              _gap,
+              between,
               Text(
                 tr(
                   'Practise with fluent speakers or fellow learners. You both decide whether to match.',
@@ -121,10 +103,10 @@ class MatchTab extends StatelessWidget {
                 style: TextStyle(fontSize: 16, color: scheme.onSurfaceVariant),
               ),
               _gap,
-              card(
-                true,
-                tr('Quick Match'),
-                profile.learning.isEmpty
+              _MatchChoice(
+                icon: 'Zap507',
+                title: tr('Quick Match'),
+                body: profile.learning.isEmpty
                     ? tr(
                         'Practise together or help someone in a language you speak.',
                       )
@@ -132,35 +114,266 @@ class MatchTab extends StatelessWidget {
                         'Practise {language} or help someone in a language you speak.',
                         {'language': _learning(profile)},
                       ),
-                () => quickMatch(context, profile),
+                main: true,
+                onTap: () => quickMatch(context, profile),
               ),
-              _gap,
-              card(
-                false,
-                tr('Preference Match'),
-                tr('Choose level, interests and exchange type.'),
-                () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => BlocProvider.value(
-                      value: context.read<LearnCubit>(),
-                      child: _Preferences(profile),
-                    ),
+              const SizedBox(height: 12),
+              _MatchChoice(
+                icon: 'SlidersHorizontal743',
+                title: tr('Preference Match'),
+                body: tr('Choose level, interests and exchange type.'),
+                onTap: () => _prefer(context, profile),
+              ),
+              // With one language, Preference Match already starts with it.
+              if (profile.learning.length > 1) ...[
+                section,
+                SectionHeading(tr('Choose one language')),
+                Panel(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      for (final skill in profile.learning)
+                        ListTile(
+                          key: ValueKey('match-${skill.code}'),
+                          leading: Glyph(
+                            'Languages2266',
+                            size: 18,
+                            color: scheme.tertiary,
+                          ),
+                          title: Text(
+                            tr(skill.name),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(levelName(skill.level)),
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          onTap: () => _prefer(context, profile, skill),
+                        ),
+                    ],
                   ),
                 ),
-              ),
-              _gap,
+              ],
+              if (!book.loaded) ...[
+                if (book.busy || book.error != null) section,
+                const LearnStatus(),
+              ] else ...[
+                if (missions.isNotEmpty) ...[
+                  section,
+                  SectionHeading(tr('Missions to do together')),
+                  for (final (i, mission) in missions.indexed) ...[
+                    if (i > 0) between,
+                    MissionCard(mission),
+                  ],
+                ],
+                // A heading with a button is taller by itself.
+                SizedBox(height: book.history.isEmpty ? 24 : 14),
+                SectionHeading(
+                  tr('Recent calls'),
+                  action: book.history.isEmpty
+                      ? null
+                      : TextButton(
+                          onPressed: onHistory,
+                          child: Text(tr('See all')),
+                        ),
+                ),
+                Panel(
+                  padding: book.history.isEmpty
+                      ? const EdgeInsets.all(16)
+                      : const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: book.history.isEmpty
+                      ? Text(tr('Your connected calls will appear here.'))
+                      : Column(
+                          children: [
+                            for (final call in book.history.take(3))
+                              CallTile(call),
+                          ],
+                        ),
+                ),
+              ],
+              section,
+              SectionHeading(tr('How it works')),
               Panel(
+                child: Column(
+                  children: [
+                    _Step(
+                      1,
+                      tr('Choose how to match'),
+                      tr(
+                        'Quick Match looks in all your languages. With Preference Match you choose the language, level and topics.',
+                      ),
+                    ),
+                    _gap,
+                    _Step(
+                      2,
+                      tr('You both accept'),
+                      tr(
+                        'You see each other’s nickname, languages and interests first. The call starts only when both accept.',
+                      ),
+                    ),
+                    _gap,
+                    _Step(
+                      3,
+                      tr('Talk and practise'),
+                      tr(
+                        'Talk by video and chat. Your speaking time counts towards your weekly goal.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              TapPanel(
                 color: scheme.surfaceContainerLow,
+                onTap: () => showGuidelines(context),
                 child: Row(
                   children: [
                     Glyph('Shield743', color: scheme.tertiary),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        tr('You can decline a match or leave at any time.'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('You can decline a match or leave at any time.'),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            tr('Community guidelines'),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.tertiary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (book.repo == null) return page;
+    return RefreshIndicator(onRefresh: book.refresh, child: page);
+  }
+}
+
+/// One of the two ways to find a partner. The [main] one stands out.
+class _MatchChoice extends StatelessWidget {
+  const _MatchChoice({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.onTap,
+    this.main = false,
+  });
+  final String icon, title, body;
+  final VoidCallback onTap;
+  final bool main;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ink = main ? Palette.ink : null;
+    return TapPanel(
+      color: main ? Palette.lime : null,
+      padding: const EdgeInsets.all(18),
+      onTap: onTap,
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 25,
+            backgroundColor: main ? Palette.ink : Palette.darkViolet,
+            child: Glyph(
+              icon,
+              size: 23,
+              color: main ? Palette.lime : Colors.white,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  body,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    height: 1.35,
+                    color: ink ?? scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: ink ?? scheme.onSurfaceVariant,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A numbered step of "How it works".
+class _Step extends StatelessWidget {
+  const _Step(this.number, this.title, this.body);
+  final int number;
+  final String title, body;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 14,
+          backgroundColor: scheme.surfaceContainerHighest,
+          child: Text(
+            '$number',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: scheme.tertiary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(
+                body,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -172,15 +385,18 @@ class MatchTab extends StatelessWidget {
 }
 
 class _Preferences extends StatefulWidget {
-  const _Preferences(this.profile);
+  const _Preferences(this.profile, {this.target});
   final Profile profile;
+
+  /// The language to begin with, instead of the first one.
+  final LanguageSkill? target;
   @override
   State<_Preferences> createState() => _PreferencesState();
 }
 
 class _PreferencesState extends State<_Preferences> {
   late final profile = widget.profile;
-  late var target = profile.learning.firstOrNull;
+  late var target = widget.target ?? profile.learning.firstOrNull;
   late ExchangeType exchange = profile.exchangeType == ExchangeType.any
       ? ExchangeType.mutual
       : profile.exchangeType ?? ExchangeType.mutual;

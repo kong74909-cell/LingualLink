@@ -14,12 +14,17 @@ Future<ReportOutcome?> showReportSheet(
   required SafetyRepository repository,
   required String sessionId,
   required String name,
+  bool friend = false,
 }) => showModalBottomSheet<ReportOutcome>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
-  builder: (_) =>
-      _ReportSheet(repository: repository, sessionId: sessionId, name: name),
+  builder: (_) => _ReportSheet(
+    repository: repository,
+    sessionId: sessionId,
+    name: name,
+    friend: friend,
+  ),
 );
 
 class _ReportSheet extends StatefulWidget {
@@ -27,9 +32,13 @@ class _ReportSheet extends StatefulWidget {
     required this.repository,
     required this.sessionId,
     required this.name,
+    required this.friend,
   });
   final SafetyRepository repository;
   final String sessionId, name;
+
+  /// Reported from the chat with a friend instead of after a call.
+  final bool friend;
 
   @override
   State<_ReportSheet> createState() => _ReportSheetState();
@@ -92,12 +101,19 @@ class _ReportSheetState extends State<_ReportSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              tr(
-                "Your report goes to the LinguaLink team. {name} isn't "
-                'told who reported them. Chat, audio and video are never '
-                'recorded, so add anything the team should know.',
-                {'name': widget.name},
-              ),
+              widget.friend
+                  ? tr(
+                      "Your report goes to the LinguaLink team. {name} isn't "
+                      "told who reported them. The team doesn't see your "
+                      'messages, so add anything they should know.',
+                      {'name': widget.name},
+                    )
+                  : tr(
+                      "Your report goes to the LinguaLink team. {name} isn't "
+                      'told who reported them. Chat, audio and video are never '
+                      'recorded, so add anything the team should know.',
+                      {'name': widget.name},
+                    ),
               style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
@@ -136,7 +152,13 @@ class _ReportSheetState extends State<_ReportSheet> {
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               title: Text(tr('Also block {name}', {'name': widget.name})),
-              subtitle: Text(tr("You won't be matched with each other again.")),
+              subtitle: Text(
+                widget.friend
+                    ? tr(
+                        'You stop being friends, and your messages are deleted.',
+                      )
+                    : tr("You won't be matched with each other again."),
+              ),
             ),
             if (error != null)
               Padding(
@@ -162,6 +184,7 @@ Future<bool> confirmBlock(
   required SafetyRepository repository,
   required String sessionId,
   required String name,
+  bool friend = false,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final yes = await showDialog<bool>(
@@ -169,11 +192,15 @@ Future<bool> confirmBlock(
     builder: (context) => AlertDialog(
       title: Text(tr('Block {name}?', {'name': name})),
       content: Text(
-        tr(
-          "You won't be matched with each other again, and {name} isn't told. "
-          'You can unblock them in Profile → Privacy & safety.',
-          {'name': name},
-        ),
+        [
+          if (friend)
+            tr('You stop being friends, and your messages are deleted.'),
+          tr(
+            "You won't be matched with each other again, and {name} isn't told. "
+            'You can unblock them in Profile → Privacy & safety.',
+            {'name': name},
+          ),
+        ].join('\n\n'),
       ),
       actions: [
         TextButton(
