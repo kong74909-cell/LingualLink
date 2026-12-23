@@ -47,6 +47,8 @@ and deployment are tracked separately. Prototype screens do not count.
 - [x] Light, dark and system themes
 - [x] App language: English by default, 中文 or Bahasa Melayu from Settings after logging in
 - [x] Saved connected call duration and recent practice history
+- [x] Offline: lessons, words, progress and profile stay on the phone, and lessons done offline upload later
+- [ ] Try airplane mode on a physical phone
 - [x] Progress dashboard with weekly goals, completed missions and streaks, and the same lessons, XP and words as Learn
 - [x] Dedicated post-call summary screen
 - [x] Reporting and blocking with enforcement in matching
@@ -228,6 +230,22 @@ real Supabase backend:
   **Stop showing my city** deletes it. LinguaLink saves the city and an area
   about 11 km wide, not the exact position.
 
+- **Without a connection** the app opens with what it saved last: the profile,
+  lessons, words, missions and progress. A line above the tabs says how old it
+  is and how many changes wait to be uploaded.
+  - Lessons, pronunciation practice, saved words, notes and objectives work as
+    usual and are kept on the phone. The app looks for the connection every 20
+    seconds and when it is opened again, then sends them in order. Each counts
+    once, for the day it was done if that was at most 7 days ago, otherwise
+    for the day it arrives.
+  - Matching, calls, friends, editing the profile and the manual check-in need
+    a connection. So do logging in and the first start.
+  - Logging out deletes everything from the phone, and warns first if
+    something is not uploaded yet. If a session ends by itself, only those
+    changes stay, for the next login of the same member.
+  - The data is in a SQLite database that only the app can read
+    (`lib/core/storage/offline_store.dart`).
+
 - **Session summary** opens after every call, whether you press **End call**,
   press back, or your partner hangs up first. It shows the connected video
   time, the mission objectives you have ticked (you can tick more there) and
@@ -321,7 +339,7 @@ call chat is deleted once delivered, so there is nothing for admins to read.
 | Admin panel | React 19 with Vite, `@supabase/supabase-js` for sign-in only, `lucide-react` icons ([admin/](admin/)) |
 | Pronunciation | `flutter_tts` plays a word and `speech_to_text` hears the learner, both with the phone's own free services; no account or key |
 | Maps and location | `flutter_map` with OpenStreetMap, `geolocator` for the phone's position; no account or key. Maps © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
-| Planned | SQLite offline cache |
+| Offline | SQLite (`sqflite`) for saved content and changes that wait to be uploaded |
 
 All services above have free tiers; the project is designed to run at no cost.
 

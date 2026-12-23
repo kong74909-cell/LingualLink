@@ -6,6 +6,18 @@ const zh = {
   'Cancel': '取消',
   'Retry': '重试',
   'Try again': '再试一次',
+  "Can't reach LinguaLink. Showing what was saved on {date}, {time}.":
+      '无法连接 LinguaLink。显示的是{date} {time} 保存的内容。',
+  'Waiting to upload: {n}': '等待上传：{n}',
+  'Something you did offline could not be saved. {error}':
+      '有一项离线时的操作无法保存。{error}',
+  'OK': '好',
+  'Saved on this phone. It uploads when you are back online.':
+      '已保存在手机里，恢复网络后会自动上传。',
+  'Not uploaded yet: {n}. Logging out deletes this from the phone. To keep it, connect to the internet first.':
+      '还没上传：{n}。退出登录会从手机里删除这些内容。想保留的话，请先连接网络。',
+  'Checking in needs an internet connection.': '打卡需要连接网络。',
+  'This phone could not save it. Please try again.': '手机无法保存，请再试一次。',
   'Save': '保存',
   'Save changes': '保存更改',
   'Continue': '继续',

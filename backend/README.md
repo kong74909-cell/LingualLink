@@ -129,7 +129,7 @@ other tests use an in-memory store. All use fake tokens.
 | DELETE | /users/me/location | user | Stop showing the city and delete it |
 | PUT | /users/me/push-token | user | Register this phone for notifications: `token`, `platform?` (android, ios) |
 | DELETE | /users/me/push-token | user | Stop notifications to this phone: `token` |
-| GET, PUT | /learn | user | Learning records: lessons, XP, missions, notes, words, progress. A finished lesson is `type: lesson` with `lesson` (`ja:food:2`), `mistakes` and an `attempt` id; a locked one answers 409. Course words said correctly are `type: spoken` with `unit` (`ja:food`) and `words`; each gives 1 XP once. Recordings are never sent |
+| GET, PUT | /learn | user | Learning records: lessons, XP, missions, notes, words, progress. A finished lesson is `type: lesson` with `lesson` (`ja:food:2`), `mistakes` and an `attempt` id; a locked one answers 409. Course words said correctly are `type: spoken` with `unit` (`ja:food`) and `words`; each gives 1 XP once. Recordings are never sent. `?offset=` is the phone's minutes ahead of UTC. `?day=` (2026-12-24) is the date of a change made offline: used if it is at most 7 days ago, else today, and never for `checkin`. The last 200 attempts are remembered, so a lesson sent again counts once |
 | GET | /learn/missions | user | Published missions and vocabulary decks |
 | GET | /learn/course | user | Units, words and sentences of the practice lessons |
 | PUT | /match | user | Join Quick Match or Preference Match; returns a ticket |

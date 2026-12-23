@@ -6,6 +6,17 @@ const ms = {
   'Cancel': 'Batal',
   'Retry': 'Cuba lagi',
   'Try again': 'Cuba lagi',
+  "Can't reach LinguaLink. Showing what was saved on {date}, {time}.": 'Tidak dapat menghubungi LinguaLink. Memaparkan kandungan yang disimpan pada {date}, {time}.',
+  'Waiting to upload: {n}': 'Menunggu untuk dimuat naik: {n}',
+  'Something you did offline could not be saved. {error}':
+      'Sesuatu yang anda buat di luar talian tidak dapat disimpan. {error}',
+  'OK': 'OK',
+  'Saved on this phone. It uploads when you are back online.': 'Disimpan pada telefon ini. Ia dimuat naik apabila anda kembali dalam talian.',
+  'Not uploaded yet: {n}. Logging out deletes this from the phone. To keep it, connect to the internet first.': 'Belum dimuat naik: {n}. Log keluar akan memadamkannya daripada telefon. Untuk menyimpannya, sambung ke internet dahulu.',
+  'Checking in needs an internet connection.':
+      'Daftar masuk harian memerlukan sambungan internet.',
+  'This phone could not save it. Please try again.':
+      'Telefon ini tidak dapat menyimpannya. Sila cuba lagi.',
   'Save': 'Simpan',
   'Save changes': 'Simpan perubahan',
   'Continue': 'Teruskan',

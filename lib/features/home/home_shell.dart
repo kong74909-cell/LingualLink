@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app.dart' show pushSnackBar;
 import '../../app/router.dart';
 import '../../core/language/language.dart';
+import '../../core/storage/offline_store.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
@@ -15,6 +16,7 @@ import '../chat/friend_chat.dart';
 import '../learn/course.dart';
 import '../learn/learn_cubit.dart';
 import '../learn/learn_page.dart';
+import '../learn/offline_banner.dart';
 import '../match/match_page.dart';
 import '../notifications/push_notifications.dart';
 import '../profile/data/models.dart';
@@ -59,6 +61,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   LearnCubit? _learn;
+  late final AppLifecycleListener _lifecycle;
   final _subscriptions = <StreamSubscription<PushMessage>>[];
 
   void _select(int index) => setState(() => _index = index);
@@ -66,6 +69,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => _learn?.reconnect());
     final push = context.read<PushNotifications?>();
     if (push == null) return;
     _subscriptions
@@ -83,6 +87,7 @@ class _HomeShellState extends State<HomeShell> {
     for (final s in _subscriptions) {
       s.cancel();
     }
+    _lifecycle.dispose();
     super.dispose();
   }
 
@@ -133,9 +138,12 @@ class _HomeShellState extends State<HomeShell> {
       // Showing a city changes nothing about learning, so the tabs stay as
       // they are.
       key: ValueKey(profile.withLocation(null)),
-      create: (context) =>
-          _learn = LearnCubit(context.read<LearnRepository?>(), profile)
-            ..sync(),
+      create: (context) => _learn = LearnCubit(
+        context.read<LearnRepository?>(),
+        profile,
+        store: context.read<OfflineStore?>(),
+        onOnline: context.read<SessionCubit>().refreshSaved,
+      )..sync(),
       child: PopScope(
         // Android back returns to Home before it leaves the app.
         canPop: _index == AppTab.home,
@@ -145,18 +153,25 @@ class _HomeShellState extends State<HomeShell> {
         child: Scaffold(
           body: SafeArea(
             bottom: false,
-            child: IndexedStack(
-              index: _index,
+            child: Column(
               children: [
-                HomeTab(onOpenTab: _select),
-                MatchTab(onHistory: _showHistory),
-                const LearnTab(),
-                ProgressTab(
-                  key: _progress,
-                  active: _index == AppTab.progress,
-                  onLearn: () => _select(AppTab.learn),
+                const OfflineBanner(),
+                Expanded(
+                  child: IndexedStack(
+                    index: _index,
+                    children: [
+                      HomeTab(onOpenTab: _select),
+                      MatchTab(onHistory: _showHistory),
+                      const LearnTab(),
+                      ProgressTab(
+                        key: _progress,
+                        active: _index == AppTab.progress,
+                        onLearn: () => _select(AppTab.learn),
+                      ),
+                      const ProfileTab(),
+                    ],
+                  ),
                 ),
-                const ProfileTab(),
               ],
             ),
           ),

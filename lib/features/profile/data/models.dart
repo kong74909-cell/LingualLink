@@ -61,6 +61,8 @@ class Interest extends Equatable {
     label: j['label'] as String,
   );
 
+  Map<String, Object?> toJson() => {'id': id, 'slug': slug, 'label': label};
+
   final int id;
   final String slug;
   final String label;
@@ -136,6 +138,13 @@ class LanguageSkill extends Equatable {
     name: j['name'] as String,
     level: j['level'] as String,
   );
+
+  Map<String, Object?> toJson() => {
+    'languageId': languageId,
+    'code': code,
+    'name': name,
+    'level': level,
+  };
 
   final int languageId;
 
@@ -221,6 +230,34 @@ class Profile extends Equatable {
     goals: [for (final g in (j['goals'] as List?) ?? const []) g as String],
     joinedAt: DateTime.tryParse((j['joinedAt'] as String?) ?? ''),
   );
+
+  /// As the API sends it, to keep it on the phone.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'email': email,
+    'nickname': nickname,
+    'displayName': displayName,
+    'dateOfBirth': dateOfBirth == null ? null : isoDate(dateOfBirth!),
+    'country': country,
+    'location': location == null
+        ? null
+        : {
+            ...location!.toJson(),
+            'updatedAt': location!.updatedAt?.toIso8601String(),
+          },
+    'bio': bio,
+    'avatarUrl': avatarUrl,
+    'role': role,
+    'status': status,
+    'weeklyGoalMinutes': weeklyGoalMinutes,
+    'exchangeType': exchangeType?.code,
+    'onboardingCompleted': onboardingCompleted,
+    'speaks': [for (final s in speaks) s.toJson()],
+    'learning': [for (final s in learning) s.toJson()],
+    'interests': [for (final i in interests) i.toJson()],
+    'goals': goals,
+    'joinedAt': joinedAt?.toIso8601String(),
+  };
 
   final String id;
   final String? email;

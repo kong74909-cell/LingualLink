@@ -92,6 +92,23 @@ test('server dates check-ins with the supplied timezone and rejects backdating',
 });
 
 
+test('what was done offline keeps its day for a week, but a check-in does not',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-31T16:30:00Z')}); // 1 January in Kuala Lumpur
+ const {api,path,read}=fixture();
+ const send=(day,event)=>api.put(`${path}?offset=480&day=${day}`).set('Authorization','Bearer a').send(event);
+ const days=async()=>Object.keys((await read('a')).body.days);
+ await send('2026-12-30',word).expect(200);
+ await send('2026-12-25',word).expect(200);
+ assert.deepEqual(await days(),['2026-12-30','2026-12-25']);
+ // Too old, or still to come: counts for the day it arrives.
+ await send('2026-12-24',word).expect(200);
+ await send('2027-01-02',word).expect(200);
+ assert.deepEqual(await days(),['2026-12-30','2026-12-25','2027-01-01']);
+ await send('2026-12-31',{type:'checkin'}).expect(200);
+ assert.equal((await days()).includes('2026-12-31'),false);
+ await send('2026-02-31',word).expect(422);
+});
+
 test('new words and completed objectives check in once without changing speaking time',async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-17T03:00:00Z')});
   const {put,read}=fixture();

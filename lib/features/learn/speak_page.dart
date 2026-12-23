@@ -10,6 +10,7 @@ import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import 'course.dart';
 import 'learn_cubit.dart';
+import 'offline_banner.dart';
 import 'pronunciation.dart';
 import 'speech.dart';
 
@@ -576,6 +577,7 @@ class _ResultState extends State<_Result> {
                             ),
                           ),
                         ],
+                        if (said > 0 && _saved) const SavedOnPhone(),
                         if (unsaved && !_saving) ...[
                           const SizedBox(height: 16),
                           ErrorBanner(
