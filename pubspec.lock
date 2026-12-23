@@ -933,6 +933,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.5"
+  native_toolchain_c:
+    dependency: transitive
+    description:
+      name: native_toolchain_c
+      sha256: "6c049c1ca4854a8dc0f118042eefef3e3eac572ad9e5f4047e44cf3dcb9191f0"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.19.7"
   nested:
     dependency: transitive
     description:
@@ -1109,6 +1117,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.9.2"
+  process:
+    dependency: transitive
+    description:
+      name: process
+      sha256: "4242ba3508d37e01808bdf71ad1d5bb93a8d671bf2e7450e6b1b353fb0808891"
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.0.6"
   proj4dart:
     dependency: transitive
     description:
@@ -1298,6 +1314,62 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.1"
+  sqflite:
+    dependency: "direct main"
+    description:
+      name: sqflite
+      sha256: bf2de447f90270654affca8ce75e17eee68bc3dfe333def75bf21b3cfd39d789
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.4.8"
+  sqflite_android:
+    dependency: transitive
+    description:
+      name: sqflite_android
+      sha256: c88a6f704fef798d6dc963e2bb86615fc0880f09202e1fa905a3eda423c8a6ef
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.4.8"
+  sqflite_common:
+    dependency: transitive
+    description:
+      name: sqflite_common
+      sha256: ef817cad357aa0b58455367fe291b9aa1973d7141a9b2cc038461e40d0db6062
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.5.19"
+  sqflite_common_ffi:
+    dependency: "direct dev"
+    description:
+      name: sqflite_common_ffi
+      sha256: "6cab7807a0fc5b254ed294477bed122c726cb006ad80a5f726bc9dda6e4f7d9d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.4.8"
+  sqflite_darwin:
+    dependency: transitive
+    description:
+      name: sqflite_darwin
+      sha256: "6ef57df819b502e306d0b58ba6cb614952d294b825c003feba3c47764c20a825"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.4.6"
+  sqflite_platform_interface:
+    dependency: transitive
+    description:
+      name: sqflite_platform_interface
+      sha256: "2d465ed58e4d7da95fddd92919ca1cd29cd19fe087b3165eac914bec6fe22437"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.4.4+1"
+  sqlite3:
+    dependency: transitive
+    description:
+      name: sqlite3
+      sha256: "8efa54b108f59226dbbadde218c7949e87ebccbe29eb9fa69d3dede486cb1e7d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.9.3"
   stack_trace:
     dependency: transitive
     description:

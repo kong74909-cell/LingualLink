@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/config/app_config.dart';
 import '../core/language/language.dart';
 import '../core/network/api_client.dart';
+import '../core/storage/offline_store.dart';
 import '../core/storage/secure_session_storage.dart';
 import '../core/theme/lingua_theme.dart';
 import '../core/theme/theme_cubit.dart';
@@ -49,6 +50,7 @@ Future<void> runLinguaLink() async {
     () => prefs.setBool(resetOpen, auth.recovering.value),
   );
   final api = ApiClient(baseUrl: config.apiBaseUrl, tokens: auth);
+  final offline = await SqliteOfflineStore.start();
   final channel = await FirebasePushChannel.start();
   final push = channel == null
       ? null
@@ -57,6 +59,8 @@ Future<void> runLinguaLink() async {
   runApp(
     MultiRepositoryProvider(
       providers: [
+        if (offline != null)
+          RepositoryProvider<OfflineStore>.value(value: offline),
         RepositoryProvider(create: (_) => LearnRepository(api)),
         RepositoryProvider(create: (_) => MatchRepository(api)),
         RepositoryProvider(create: (_) => SafetyRepository(api)),

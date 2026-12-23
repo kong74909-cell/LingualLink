@@ -103,6 +103,24 @@ test('the same attempt counts once, and locked or foreign lessons are refused', 
   assert.deepEqual(saved.get('a').lessons, { 'ja:hello:1': 3 });
 });
 
+test('lessons done offline count once each, even when all of them are sent again', async () => {
+  const { finish, saved } = fixture();
+  const lessons = ['ja:hello:1', 'ja:hello:2', 'ja:hello:3'];
+  for (let round = 0; round < 2; round++) {
+    for (const [i, lesson] of lessons.entries()) await finish(lesson, { attempt: `offline0${i}` }).expect(200);
+  }
+  assert.equal(saved.get('a').xp.ja, 45);
+  assert.equal(Object.values(saved.get('a').study)[0].lessons, 3);
+
+  // A file from before several attempts were kept.
+  const book = { attempt: 'before01', lessons: { 'ja:hello:1': 3 } };
+  const options = { units: UNITS, ownLevel: 'beginner', day: '2026-12-24' };
+  finishLesson(book, { lesson: 'ja:hello:1', mistakes: 0, attempt: 'before01' }, options);
+  assert.equal(book.xp, undefined);
+  finishLesson(book, { lesson: 'ja:hello:2', mistakes: 0, attempt: 'after001' }, options);
+  assert.deepEqual(book.attempts, ['before01', 'after001']);
+});
+
 test('lessons finished at the same moment are all kept', async () => {
   const { finish } = fixture({ levels: { a: { ja: 'advanced' } } });
   await Promise.all(['hello:1', 'hello:2', 'food:1', 'travel:4'].map((l) => finish(`ja:${l}`).expect(200)));

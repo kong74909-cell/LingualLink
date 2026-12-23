@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/language/language.dart';
 import '../../core/network/api_client.dart';
+import '../../core/storage/offline_store.dart';
+import '../../core/validation/validators.dart';
 import '../profile/data/models.dart';
 import 'catalog.dart';
 import 'course.dart';
+import 'offline_book.dart';
 
 typedef LibraryData = Map<String, dynamic>;
 
@@ -20,15 +26,26 @@ class LearnRepository {
   /// The practice lessons in every course language: {units: [...]}.
   Future<LibraryData> course() async =>
       await api.get('learn/course') as LibraryData;
-  Future<LibraryData> update(LibraryData change) async => await api.put(
-    'learn?offset=${DateTime.now().timeZoneOffset.inMinutes}',
-    change,
-  ) as LibraryData;
+
+  /// Saves a change. [day] is the date it was made, when that was earlier
+  /// without a connection.
+  Future<LibraryData> update(LibraryData change, {String? day}) async =>
+      await api.put(
+        'learn?offset=${DateTime.now().timeZoneOffset.inMinutes}'
+        '${day == null ? '' : '&day=$day'}',
+        change,
+      ) as LibraryData;
 }
 
 class LearnCubit extends Cubit<int> {
-  LearnCubit(this.repo, this.profile) : super(0);
+  LearnCubit(this.repo, this.profile, {this.store, this.onOnline}) : super(0);
   final LearnRepository? repo;
+
+  /// Null when nothing can be kept on this phone.
+  final OfflineStore? store;
+
+  /// Runs when the API has answered.
+  final void Function()? onOnline;
   final Profile profile;
   late LanguageSkill target = profile.learning.first;
   String get native => profile.speaks.firstOrNull?.code ?? 'en';
@@ -149,7 +166,9 @@ class LearnCubit extends Cubit<int> {
   Future<void> _loadCourse() async {
     if (!_courseDue) return;
     try {
-      course = Course.fromJson(await repo!.course());
+      final data = await repo!.course();
+      course = Course.fromJson(data);
+      _keepAnswer(OfflineStore.course, data);
       courseError = null;
       _courseDue = false;
     } on ApiException catch (e) {
@@ -172,65 +191,257 @@ class LearnCubit extends Cubit<int> {
       words.any((w) => w['code'] == code && w['term'] == term);
   int count(String key) => done.where((v) => v.startsWith('$key:')).length;
   Future<bool> retry() => sync(_retry);
+
+  // Without a connection ------------------------------------------------------
+
+  /// What the API answered last, before [_queue] is added to it.
+  LibraryData? _book;
+  List<PendingChange> _queue = [];
+  bool _opened = false;
+  Timer? _again;
+  Future<bool>? _reconnecting;
+
+  /// The API could not be reached: the pages show what this phone saved at
+  /// [savedAt], and changes wait here until it can.
+  bool offline = false;
+  DateTime? savedAt;
+
+  /// How many changes the API has not seen yet.
+  int get waiting => _queue.length;
+
+  /// Why a change made offline was refused later, until it has been read.
+  String? refused;
+  void dismissRefused() {
+    refused = null;
+    emit(state + 1);
+  }
+
+  /// How often to look for the API while it is needed.
+  static const patience = Duration(seconds: 20);
+
+  /// Shows what the phone kept, before the API has answered.
+  Future<void> _openSaved() async {
+    final store = this.store;
+    if (store == null || _opened) return;
+    _opened = true;
+    final [book, lessons, content] = await Future.wait([
+      store.read(profile.id, OfflineStore.library),
+      store.read(profile.id, OfflineStore.course),
+      store.read(profile.id, OfflineStore.missions),
+    ]);
+    _queue = await store.pending(profile.id);
+    if (isClosed || book == null) return;
+    try {
+      _book = book.data as LibraryData;
+      _show();
+      if (lessons != null) {
+        course = Course.fromJson(lessons.data as LibraryData);
+      }
+      if (content != null) _showCatalog(content.data as LibraryData);
+      savedAt = book.at;
+      loaded = true;
+    } catch (_) {
+      // Saved by a version that wrote it differently: wait for the API.
+    }
+    if (!isClosed) emit(state + 1);
+  }
+
+  void _show() {
+    final book = withPending(_book!, _queue);
+    words = (book['words'] as List).cast<LibraryData>();
+    notes = Map<String, String>.from(book['notes'] as Map);
+    done = (book['done'] as List).cast<String>().toSet();
+    days = Map<String, int>.from(book['days'] as Map? ?? {});
+    history = (book['history'] as List? ?? []).cast<LibraryData>();
+    lessons = Map<String, int>.from(book['lessons'] as Map? ?? {});
+    xp = Map<String, int>.from(book['xp'] as Map? ?? {});
+    study = {
+      for (final MapEntry(:key, :value)
+          in (book['study'] as Map? ?? {}).entries)
+        key as String: (
+          xp: value['xp'] as int,
+          lessons: value['lessons'] as int,
+          perfect: value['perfect'] as int,
+        ),
+    };
+    spoken = {
+      for (final MapEntry(:key, :value)
+          in (book['spoken'] as Map? ?? {}).entries)
+        key as String: (value as List).cast<String>().toSet(),
+    };
+  }
+
+  void _showCatalog(LibraryData catalog) {
+    List<Lesson> read(String key) => [
+      for (final m in catalog[key] as List) Lesson.fromJson(m as LibraryData),
+    ];
+    missions = read('missions');
+    decks = read('decks');
+    catalogLoaded = true;
+  }
+
+  void _keepAnswer(String key, LibraryData data) {
+    if (!isClosed) unawaited(store?.write(profile.id, key, data));
+  }
+
+  /// The API answered with the whole learning record.
+  void _take(LibraryData book) {
+    if (isClosed) return;
+    _book = book;
+    savedAt = DateTime.now();
+    _show();
+    loaded = true;
+    _keepAnswer(OfflineStore.library, book);
+  }
+
+  /// Keeps a change on the phone and shows it as if it were saved.
+  Future<bool> _keep(LibraryData change) async {
+    // It counts for the day the API receives it, so it cannot wait.
+    if (change['type'] == 'checkin') {
+      error = tr('Checking in needs an internet connection.');
+      emit(state + 1);
+      return false;
+    }
+    try {
+      _queue.add(await store!.add(profile.id, change, isoDate(DateTime.now())));
+    } catch (_) {
+      if (isClosed) return false;
+      _retry = change;
+      error = tr('This phone could not save it. Please try again.');
+      emit(state + 1);
+      return false;
+    }
+    if (isClosed) return true;
+    error = null;
+    _show();
+    _plan();
+    emit(state + 1);
+    return true;
+  }
+
+  /// Sends what is waiting, oldest first. A change is only forgotten once the
+  /// API has answered it.
+  Future<void> _flush() async {
+    while (_queue.isNotEmpty && !isClosed) {
+      final next = _queue.first;
+      try {
+        final book = await repo!.update(next.change, day: next.day);
+        await store!.remove(next);
+        _queue.remove(next);
+        _take(book);
+      } on ApiException catch (e) {
+        // Sending it again would not help, such as a lesson that is locked
+        // since the level was changed on another phone.
+        if ({400, 409, 422}.contains(e.status)) {
+          await store!.remove(next);
+          _queue.remove(next);
+          refused = e.message;
+        } else if (e.kind == ApiErrorKind.server) {
+          return; // It stays, and the rest can still be loaded.
+        } else {
+          rethrow;
+        }
+      }
+    }
+  }
+
+  Future<void> _reload() async {
+    await _flush();
+    final book = await repo!.load();
+    if (isClosed) return;
+    _take(book);
+    final others = Future.wait([_loadCourse(), _loadMeanings()]);
+    final LibraryData catalog;
+    try {
+      catalog = await repo!.missions();
+    } finally {
+      await others;
+    }
+    if (isClosed) return;
+    _showCatalog(catalog);
+    _keepAnswer(OfflineStore.missions, catalog);
+    onOnline?.call();
+  }
+
+  /// Looks again later, for as long as something is missing or waiting.
+  void _plan() {
+    _again?.cancel();
+    if (isClosed || !(offline || _queue.isNotEmpty)) return;
+    _again = Timer(patience, reconnect);
+  }
+
+  /// Tries the API again without holding up the pages. Does nothing while
+  /// everything is saved.
+  Future<bool> reconnect() {
+    if (isClosed || !(offline || _queue.isNotEmpty)) return Future.value(true);
+    if (!offline) return sync();
+    return _reconnecting ??= _reconnect().whenComplete(
+      () => _reconnecting = null,
+    );
+  }
+
+  Future<bool> _reconnect() async {
+    try {
+      await _reload();
+      offline = false;
+      error = null;
+      return true;
+    } on ApiException catch (e) {
+      if (!e.isConnectionProblem) {
+        offline = false;
+        error = e.message;
+        onOnline?.call();
+      }
+      return false;
+    } finally {
+      _plan();
+      if (!isClosed) emit(state + 1);
+    }
+  }
+
+  /// Saves [change], or reloads everything without one. Without a connection
+  /// a change is kept on the phone, which counts as saved.
   Future<bool> sync([LibraryData? change]) async {
-    if (busy || isClosed || repo == null) return false;
+    if (isClosed || repo == null) return false;
+    if (offline) return change == null ? reconnect() : _keep(change);
+    if (busy) return false;
     busy = true;
     error = null;
     _retry = change;
     emit(state + 1);
     try {
-      final result = change == null
-          ? await repo!.load()
-          : await repo!.update(change);
-      if (isClosed) return false;
-      words = (result['words'] as List).cast<LibraryData>();
-      notes = Map<String, String>.from(result['notes'] as Map);
-      done = (result['done'] as List).cast<String>().toSet();
-      days = Map<String, int>.from(result['days'] as Map? ?? {});
-      history = (result['history'] as List? ?? []).cast<LibraryData>();
-      lessons = Map<String, int>.from(result['lessons'] as Map? ?? {});
-      xp = Map<String, int>.from(result['xp'] as Map? ?? {});
-      study = {
-        for (final MapEntry(:key, :value)
-            in (result['study'] as Map? ?? {}).entries)
-          key as String: (
-            xp: value['xp'] as int,
-            lessons: value['lessons'] as int,
-            perfect: value['perfect'] as int,
-          ),
-      };
-      spoken = {
-        for (final MapEntry(:key, :value)
-            in (result['spoken'] as Map? ?? {}).entries)
-          key as String: (value as List).cast<String>().toSet(),
-      };
-      loaded = true;
-      _retry = null;
       if (change == null) {
-        final others = Future.wait([_loadCourse(), _loadMeanings()]);
-        final LibraryData catalog;
-        try {
-          catalog = await repo!.missions();
-        } finally {
-          await others;
-        }
-        if (isClosed) return false;
-        List<Lesson> read(String key) => [
-          for (final m in catalog[key] as List)
-            Lesson.fromJson(m as LibraryData),
-        ];
-        missions = read('missions');
-        decks = read('decks');
-        catalogLoaded = true;
+        await _openSaved();
+        await _reload();
+      } else {
+        // After the ones that were made before it.
+        await _flush();
+        if (_queue.isNotEmpty) return await _keep(change);
+        _take(await repo!.update(change));
       }
+      if (isClosed) return false;
+      _retry = null;
       return true;
     } on ApiException catch (e) {
-      error = e.message;
-      return false;
+      if (isClosed) return false;
+      if (store == null || !loaded || !e.isConnectionProblem) {
+        error = e.message;
+        return false;
+      }
+      offline = true;
+      _retry = null;
+      return change != null && await _keep(change);
     } finally {
       busy = false;
+      _plan();
       if (!isClosed) emit(state + 1);
     }
+  }
+
+  @override
+  Future<void> close() {
+    _again?.cancel();
+    return super.close();
   }
 
   /// New words saved since the app started. A call compares it before and

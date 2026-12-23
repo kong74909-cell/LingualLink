@@ -39,7 +39,7 @@ class _ProgressRepo extends Fake implements LearnRepository {
   @override
   Future<LibraryData> course() async => testCourse();
   @override
-  Future<LibraryData> update(LibraryData change) {
+  Future<LibraryData> update(LibraryData change, {String? day}) {
     expect(change['type'], 'checkin');
     checks++;
     days[dateKey(DateTime.now())] = 0;
@@ -243,7 +243,7 @@ void main() {
 class _FailsOnce extends _ProgressRepo {
   bool failed = false;
   @override
-  Future<LibraryData> update(LibraryData change) {
+  Future<LibraryData> update(LibraryData change, {String? day}) {
     if (failed) return super.update(change);
     failed = true;
     throw const ApiException(ApiErrorKind.network, 'Offline');

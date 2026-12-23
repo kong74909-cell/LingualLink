@@ -13,6 +13,7 @@ import 'course.dart';
 import 'course_path.dart';
 import 'exercise_views.dart';
 import 'learn_cubit.dart';
+import 'offline_banner.dart';
 
 void openLesson(BuildContext context, CourseUnit unit, int number) {
   final book = context.read<LearnCubit>();
@@ -435,6 +436,7 @@ class _ResultState extends State<_Result> {
                               color: scheme.tertiary,
                             ),
                           ),
+                          const SavedOnPhone(),
                           const SizedBox(height: 20),
                           const DailyQuests(),
                         ] else if (!_saving)

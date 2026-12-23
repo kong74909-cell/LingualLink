@@ -24,6 +24,20 @@ const action = z.discriminatedUnion('type', [
   z.strictObject({type:z.literal('spoken'), unit:z.string().regex(UNIT_KEY), words:z.array(term).min(1).max(20)}),
 ]);
 
+// What was done offline keeps its own day if it is sent within this many days.
+const LATE_DAYS = 7;
+
+/**
+ * The day a change counts for: today on the phone, or the day it was done when
+ * the phone was offline then. A day out of range counts as today, so a wrong
+ * clock loses nothing. A check-in is always for today.
+ */
+function dayOf(change, claimed, offset, now = Date.now()) {
+  const today = dayKey(now,offset);
+  if (!claimed || change.type === 'checkin') return today;
+  return claimed >= dayKey(now - LATE_DAYS*86400000,offset) && claimed <= today ? claimed : today;
+}
+
 function update(book, change, day) {
   if (change.type==='checkin' || change.done || change.type==='save') {
     book.days ??= {};
@@ -75,7 +89,7 @@ export function learnRoutes(store,progress) {
   router.put('/',async (req,res) => {
     const change = parseBody(action,req.body);
     const offset = parseBody(z.coerce.number().int().min(-720).max(840),req.query.offset ?? 0);
-    const day = dayKey(Date.now(),offset);
+    const day = dayOf(change,req.query.day && parseBody(z.iso.date(),req.query.day),offset);
     if (change.type === 'lesson') {
       const [units,ownLevel] = await Promise.all([
         store.listCourseUnits(),

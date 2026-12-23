@@ -516,7 +516,7 @@ class FakeLearnRepository implements LearnRepository {
   final attempts = <LibraryData>[];
 
   @override
-  Future<LibraryData> update(LibraryData event) async {
+  Future<LibraryData> update(LibraryData event, {String? day}) async {
     if (event['type'] == 'lesson') attempts.add(event);
     if (fail) throw const ApiException(ApiErrorKind.network, 'Offline');
     switch (event['type']) {

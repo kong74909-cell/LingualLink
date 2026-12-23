@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/language/language.dart';
+import '../../core/storage/offline_store.dart';
 import '../../core/theme/theme_cubit.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
@@ -23,11 +24,24 @@ class SettingsPage extends StatelessWidget {
 
   Future<void> _confirmSignOut(BuildContext context) async {
     final session = context.read<SessionCubit>();
+    final store = context.read<OfflineStore?>();
+    final member = session.state.profile?.id;
+    final waiting = member == null
+        ? 0
+        : (await store?.pending(member))?.length ?? 0;
+    if (!context.mounted) return;
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(tr('Log out?')),
-        content: Text(tr('You can log back in with your email and password.')),
+        content: Text(
+          waiting == 0
+              ? tr('You can log back in with your email and password.')
+              : tr(
+                  'Not uploaded yet: {n}. Logging out deletes this from the phone. To keep it, connect to the internet first.',
+                  {'n': waiting},
+                ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

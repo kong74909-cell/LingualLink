@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/language/language.dart';
+import '../core/storage/offline_store.dart';
 import '../core/theme/lingua_theme.dart';
 import '../core/theme/theme_cubit.dart';
 import '../features/auth/data/auth_repository.dart';
@@ -41,6 +42,7 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     widget.auth,
     widget.profiles,
     beforeSignOut: widget.push?.unregister,
+    store: context.read<OfflineStore?>(),
   )..start();
   late final GoRouter router = buildRouter(session);
   late final inbox = ChatInbox(context.read<FriendChatRepository?>());

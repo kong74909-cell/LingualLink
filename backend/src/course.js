@@ -34,10 +34,16 @@ export function lessonOpen(units, done, ownLevel, code, unitId, number) {
 /** 3 stars without a mistake, 2 with one or two, otherwise 1. */
 export const starsFor = (mistakes) => (mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);
 
+// How many finished lessons to recognise when the app sends them again. A
+// phone that was offline can send many at once.
+const ATTEMPTS_KEPT = 200;
+
 /** Records a finished lesson in a member's learning file. */
 export function finishLesson(book, { lesson, mistakes, attempt }, { units, ownLevel, day }) {
   // The app sends the same attempt again when it missed the first answer.
-  if (book.attempt === attempt) return;
+  // Older files have only the last one, in `attempt`.
+  const attempts = book.attempts ?? (book.attempt ? [book.attempt] : []);
+  if (attempts.includes(attempt)) return;
   const [, code, unitId, number] = LESSON_KEY.exec(lesson);
   const lessons = (book.lessons ??= {});
   if (!lessonOpen(units, lessons, ownLevel, code, unitId, Number(number))) {
@@ -49,7 +55,8 @@ export function finishLesson(book, { lesson, mistakes, attempt }, { units, ownLe
   const today = earn(book, code, xp, day);
   today.lessons += 1;
   if (mistakes === 0) today.perfect += 1;
-  book.attempt = attempt;
+  book.attempts = [...attempts, attempt].slice(-ATTEMPTS_KEPT);
+  delete book.attempt;
 }
 
 /**
