@@ -12,6 +12,8 @@ import '../../auth/session/session_cubit.dart';
 import '../../chat/friend_chat.dart';
 import '../../learn/learn_cubit.dart';
 import '../data/models.dart';
+import '../../location/location_card.dart';
+import '../../location/member_location.dart';
 
 /// Figma "14 Profile & Connections": who you are, what partners are matched
 /// on, your friends, and settings. Each part has its own way to change it.
@@ -49,6 +51,9 @@ class ProfileTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _AboutCard(profile),
+              section,
+              SectionHeading(tr('Your location')),
+              LocationCard(profile),
               editable,
               SectionHeading(
                 tr('Languages & goals'),
@@ -159,7 +164,7 @@ class _AboutCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final joined = profile.joinedAt?.toLocal();
     final place = [
-      if (profile.country case final country?) tr(country),
+      if (profile.country case final country?) countryLabel(country),
       if (joined != null) tr('Joined {date}', {'date': displayMonth(joined)}),
     ].join(' · ');
     return Panel(

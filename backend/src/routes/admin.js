@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { HttpError } from '../errors.js';
+import { statistics } from '../statistics.js';
 import { MISSION_ID, missionSchema, missionStatusSchema } from '../missions.js';
 import { silentNotifier } from '../notifications.js';
 import { parseBody } from '../validation.js';
@@ -43,6 +44,22 @@ const liftBody = z.strictObject({ note });
 const reportBody = z.strictObject({
   status: z.enum(['open', 'reviewing', 'resolved', 'dismissed']),
   note,
+});
+
+// The last 7 or 30 days, or 12 weeks. `offset` is minutes ahead of UTC.
+const statisticsQuery = z.object({
+  days: z.enum(['7', '30', '84']).default('30').transform(Number),
+  offset: z.coerce.number().int().min(-720).max(840).default(0),
+});
+
+const appealsQuery = z.object({
+  filter: z.enum(['pending', 'approved', 'rejected', 'all']).default('pending'),
+  page,
+});
+
+const appealBody = z.strictObject({
+  decision: z.enum(['approved', 'rejected']),
+  reply: z.string().trim().max(1000, 'Keep the reply to 1000 characters.').optional(),
 });
 
 function pageOf(n) {
@@ -96,6 +113,11 @@ export function adminRoutes(store, notify = silentNotifier) {
 
   router.get('/overview', async (_req, res) => {
     res.json(await store.adminOverview());
+  });
+
+  const count = statistics(store);
+  router.get('/statistics', async (req, res) => {
+    res.json(await count(parseBody(statisticsQuery, req.query)));
   });
 
   router.get('/users', async (req, res) => {
@@ -154,6 +176,27 @@ export function adminRoutes(store, notify = silentNotifier) {
     const { filter, page: n } = parseBody(suspensionsQuery, req.query);
     const result = await store.adminListSanctions({ filter, ...pageOf(n) });
     res.json({ ...result, page: n, pageSize: PAGE_SIZE });
+  });
+
+  router.get('/appeals', async (req, res) => {
+    const { filter, page: n } = parseBody(appealsQuery, req.query);
+    const result = await store.adminListAppeals({ filter, ...pageOf(n) });
+    res.json({ ...result, page: n, pageSize: PAGE_SIZE });
+  });
+
+  router.get('/appeals/:id', async (req, res) => {
+    const appeal = await store.adminGetAppeal(idOf(req));
+    if (!appeal) throw new HttpError(404, 'appeal_not_found', 'This appeal no longer exists.');
+    res.json(appeal);
+  });
+
+  router.patch('/appeals/:id', async (req, res) => {
+    const appealId = idOf(req);
+    const { decision, reply } = parseBody(appealBody, req.body);
+    const userId = await store.adminDecideAppeal({ adminId: req.admin.id, appealId, decision, reply });
+    if (decision === 'approved') notify.accountRestored(userId);
+    else notify.appealReviewed(userId);
+    res.status(204).end();
   });
 
   // Missions and vocabulary decks. Learners only ever see published ones.

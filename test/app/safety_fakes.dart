@@ -45,6 +45,12 @@ class FakeSafetyRepository extends Fake implements SafetyRepository {
   @override
   Future<List<BlockedPerson>> blocks() async => List.of(people);
 
+  /// The suspension of the signed-in member.
+  Suspension? suspended;
+
+  @override
+  Future<Suspension?> suspension() async => suspended;
+
   @override
   Future<void> unblock(String id) async {
     unblocked.add(id);

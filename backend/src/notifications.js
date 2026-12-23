@@ -24,6 +24,12 @@ export const MESSAGES = {
     body: 'Your suspension has been lifted. You can practise again.',
     tag: 'account',
   }),
+  appealReviewed: () => ({
+    type: 'account',
+    title: 'Appeal reviewed',
+    body: 'Our team has reviewed your appeal. Open the app to see the decision.',
+    tag: 'account',
+  }),
   reportReviewed: () => ({
     type: 'report',
     title: 'Report reviewed',
@@ -101,6 +107,10 @@ export function createNotifier({ store, sender, log = console }) {
     accountRestored(userId) {
       toUser(userId, MESSAGES.accountRestored());
     },
+    /** A rejected appeal; an approved one restores the account instead. */
+    appealReviewed(userId) {
+      toUser(userId, MESSAGES.appealReviewed());
+    },
     reportReviewed(reporterId) {
       toUser(reporterId, MESSAGES.reportReviewed());
     },
@@ -122,6 +132,7 @@ export const silentNotifier = Object.freeze({
   partnerFound() {},
   accountSuspended() {},
   accountRestored() {},
+  appealReviewed() {},
   reportReviewed() {},
   friendMessage() {},
   missionPublished() {},

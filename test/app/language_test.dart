@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_map/flutter_map.dart' show TileProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/app/app.dart';
 import 'package:lingual_link/core/language/language.dart';
@@ -18,6 +19,7 @@ import 'package:lingual_link/features/learn/speech.dart';
 import 'package:lingual_link/features/match/match_controller.dart';
 import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
 import 'package:lingual_link/features/onboarding/data/countries.dart';
+import 'package:lingual_link/features/location/locator.dart';
 import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:lingual_link/features/profile/view/profile_editor.dart';
 import 'package:lingual_link/features/safety/safety_repository.dart';
@@ -28,6 +30,7 @@ import 'course_test.dart' show key, play, realCourse;
 import 'chat_fakes.dart';
 import 'fakes.dart';
 import 'flow_test.dart' show settle, tapAndSettle;
+import 'location_fakes.dart';
 import 'match_test.dart' show TestMatch, offer;
 
 Future<void> pumpApp(
@@ -38,6 +41,7 @@ Future<void> pumpApp(
   Speech? speech,
   FakeChats? chats,
   FriendsSafety? friends,
+  FakeLocator? phone,
   Size size = const Size(390, 844),
 }) async {
   t.view.physicalSize = size;
@@ -52,6 +56,8 @@ Future<void> pumpApp(
         RepositoryProvider<LearnRepository>.value(value: FakeLearnRepository()),
         RepositoryProvider<MatchRepository>.value(value: match ?? TestMatch()),
         RepositoryProvider<Speech>.value(value: speech ?? FakeSpeech()),
+        RepositoryProvider<Locator>.value(value: phone ?? FakeLocator()),
+        RepositoryProvider<TileProvider>.value(value: NoTiles()),
         RepositoryProvider<FriendChatRepository>.value(
           value: chats ?? FakeChats(),
         ),
@@ -298,15 +304,24 @@ void main() {
     await tapAndSettle(t, find.byTooltip('返回'));
     await tapAndSettle(t, key('tab-Home'));
     await tapAndSettle(t, find.text('快速配对'));
-    match.joined.complete(offer);
+    final found = {
+      ...offer,
+      'partner': {
+        ...offer['partner'] as Map<String, dynamic>,
+        // From Japan, now in Malaysia.
+        'location': kualaLumpur.toJson(),
+      },
+    };
+    match.joined.complete(found);
     await settle(t);
     expect(find.text('互相交流 · 英文 ↔ 日文'), findsOneWidget);
     expect(find.text('接受即可配对 · 剩 24 秒'), findsOneWidget);
-    expect(find.text('日本'), findsOneWidget);
+    expect(find.text('🇲🇾 Kuala Lumpur, 马来西亚'), findsOneWidget);
+    expect(find.text('来自🇯🇵 日本'), findsOneWidget);
     expect(leftInEnglish(t, zh), isEmpty);
     await tapAndSettle(t, find.text('接受'));
     match.confirmed.complete({
-      ...offer,
+      ...found,
       'state': 'confirmed',
       'remainingMs': null,
       'sessionId': 'session',
@@ -323,7 +338,7 @@ void main() {
     expect(leftInEnglish(t, zh), isEmpty);
     await tapAndSettle(t, find.text('返回通话'));
     await tapAndSettle(t, find.byTooltip('挂断'));
-    expect(find.text('你和 Nao 一起练习了 · 日本'), findsOneWidget);
+    expect(find.text('你和 Nao 一起练习了 · 🇲🇾 Kuala Lumpur, 马来西亚'), findsOneWidget);
     expect(leftInEnglish(t, zh), isEmpty);
     await tapAndSettle(t, find.text('举报'));
     expect(find.text('举报 Nao'), findsOneWidget);
@@ -344,6 +359,7 @@ void main() {
       final speech = FakeSpeech();
       final chats = FakeChats()..count = 3;
       final friends = FriendsSafety();
+      final phone = FakeLocator();
       final now = DateTime.now();
       friends.api.rows.addAll([
         {'id': 'r', 'state': 'received', 'nickname': 'Mei'},
@@ -358,6 +374,7 @@ void main() {
         speech: speech,
         chats: chats,
         friends: friends,
+        phone: phone,
       );
       await choose(t, language);
       final left = <String, Set<String>>{};
@@ -381,6 +398,16 @@ void main() {
       await settle(t);
       await back();
       check('Profile');
+      for (final problem in LocationProblem.values) {
+        phone.problem = problem;
+        await tapAndSettle(t, find.text(texts['Show my city']!));
+        check('Your location, $problem');
+      }
+      phone.problem = null;
+      await tapAndSettle(t, find.text(texts['Show my city']!));
+      expect(find.textContaining('Kuala Lumpur'), findsOneWidget);
+      check('Your location');
+      await tapAndSettle(t, find.text(texts['Stop showing my city']!));
       await tapAndSettle(t, find.text(texts['Friends & requests']!));
       check('Friends');
       await tapAndSettle(t, find.byTooltip(texts['More']!).first);
@@ -445,6 +472,7 @@ void main() {
           check('Progress, XP');
         }
       }
+      await tapAndSettle(t, key('tab-Match'));
       await tapAndSettle(t, find.text(texts['Preference Match']!));
       check('Matching preferences');
       await back();

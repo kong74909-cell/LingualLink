@@ -22,6 +22,8 @@
   --purple-soft: #ce9fff;
   --purple-text: #debbff;
   --purple-bg: #34234b;
+  /* Lime a step darker, so a full row of columns does not glare. */
+  --column: #65a30d;
   --avatar: #7e22ce;
   --sidebar: 264px;
   color-scheme: dark;
@@ -352,6 +354,153 @@ h3 {
 
 .bars.purple .n {
   color: var(--purple-soft);
+}
+
+/* Statistics -------------------------------------------------------------- */
+
+.statistics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+/* The old numbers stay in place while new ones load. */
+.statistics.refreshing {
+  opacity: 0.55;
+}
+
+.chart-total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 6px;
+}
+
+.chart-total b {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.chart-total .small {
+  font-weight: 600;
+}
+
+.chart-empty {
+  margin: 0;
+  padding: 24px 0;
+}
+
+/* The numbers go to the left of the plot and the dates under it. */
+.plot {
+  position: relative;
+  height: 180px;
+  margin: 14px 4px 30px 34px;
+}
+
+.tick {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.tick span {
+  position: absolute;
+  top: -8px;
+  right: calc(100% + 10px);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+
+.columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  border-radius: 6px;
+}
+
+/* The whole height of a slot reacts, also for a day with nothing. */
+.slot {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 1px;
+}
+
+.slot.active {
+  background: rgb(255 255 255 / 5%);
+}
+
+.column {
+  width: 100%;
+  max-width: 24px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--column);
+}
+
+.slot.active .column {
+  background: var(--lime);
+}
+
+.slot .x {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--chrome);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tip span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chart-table {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.chart-table th,
+.chart-table td {
+  height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table thead th {
+  position: sticky;
+  top: 0;
+}
+
+.chart-table tbody th {
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  font-size: 13px;
 }
 
 /* Tables ------------------------------------------------------------------ */

@@ -25,6 +25,7 @@ const zh = {
   '{day} {month}': '{month}{day}日',
   '{day} {month} {year}': '{year}年{month}{day}日',
   '{month} {year}': '{year}年{month}',
+  '{date}, {time}': '{date} {time}',
   '{from} – {to}, {year}': '{year}年{from} – {to}',
   'Jan': '1月',
   'Feb': '2月',
@@ -596,6 +597,28 @@ const zh = {
   'Waking up the server. This can take up to a minute.': '正在启动服务器，最多需要一分钟。',
   'Loading your profile…': '正在载入你的资料…',
   'Your account is suspended': '你的账号已被停用',
+  'A moderator suspended this account for breaking the community guidelines. You cannot match or chat any more.':
+      '管理员因为这个账号违反社区守则而将它停用。你不能再配对或聊天。',
+  'Reason': '原因',
+  'Breaking the community guidelines': '违反社区守则',
+  'Suspended on': '停用日期',
+  'Ends': '结束时间',
+  'No end date': '没有结束日期',
+  'Think this is a mistake?': '觉得这是误会？',
+  'Tell the moderators why. You can appeal each suspension once.':
+      '告诉管理员原因。每次停用只能申诉一次。',
+  'Why should this decision change?': '为什么应该改变这个决定？',
+  'Send appeal': '提交申诉',
+  'Your appeal is being reviewed': '你的申诉正在审核中',
+  'Sent on {date}. The decision will show here.': '已于{date}提交。结果会显示在这里。',
+  'Your appeal was not accepted': '你的申诉没有通过',
+  'Reviewed on {date}. The suspension stays in place.': '已于{date}审核。账号维持停用。',
+  'Reply from the moderators': '管理员的回复',
+  'What you wrote': '你写的内容',
+  'Checking…': '检查中…',
+  'Check again': '再检查一次',
+  'Your suspension is over': '停用已经结束',
+  'Welcome back. You can match and chat again.': '欢迎回来，你可以继续配对和聊天了。',
   'A moderator suspended this account for breaking the community guidelines. You cannot match or chat until the suspension ends.':
       '管理员因为这个账号违反社区守则而将它停用。停用结束前，你不能配对或聊天。',
 
@@ -713,7 +736,9 @@ const zh = {
   'The photo must be 2 MB or smaller.': '照片不能超过 2 MB。',
   'Use a JPEG or PNG photo.': '请使用 JPEG 或 PNG 照片。',
   'This account no longer exists.': '这个账号已不存在。',
-  'Your account is suspended. Contact support.': '你的账号已被停用，请联系客服。',
+  'Your account is suspended.': '你的账号已被停用。',
+  'Write why you are appealing.': '请写下申诉的原因。',
+  'Keep your appeal to 1000 characters.': '申诉内容不能超过 1000 个字。',
   'An active account is required.': '需要使用正常状态的账号。',
   'An active, complete profile is required.': '需要正常状态的账号和完整的个人资料。',
   'Sign in to continue.': '请登录后继续。',
@@ -741,12 +766,45 @@ const zh = {
   'An admin has suspended your LinguaLink account. Open the app for details.':
       '管理员停用了你的 LinguaLink 账号。打开应用查看详情。',
   'Welcome back': '欢迎回来',
+  'Appeal reviewed': '申诉已审核',
+  'Our team has reviewed your appeal. Open the app to see the decision.':
+      '我们已经审核了你的申诉，打开应用查看结果。',
   'Your suspension has been lifted. You can practise again.':
       '你的账号已恢复，可以继续练习了。',
   'Report reviewed': '举报已处理',
   'Thanks for your report. Our team has reviewed it.': '谢谢你的举报，我们的团队已经处理。',
   'New mission': '新任务',
   'New vocabulary deck': '新词汇集',
+
+  // Where partners are
+  'Your location': '你的位置',
+  'Partners see this when you match.': '配对时伙伴会看到。',
+  'Partners see your country when you match. Show your city too, and they can see on a map how far apart you are.':
+      '配对时伙伴会看到你的国家。如果也显示城市，他们可以在地图上看到你们相隔多远。',
+  'Partners see this when you match and in calls.': '配对和通话时，伙伴会看到这个位置。',
+  'Updated {date}.': '更新于 {date}。',
+  'Show my city': '显示我的城市',
+  'Stop showing my city': '不再显示城市',
+  'Update': '更新',
+  'Only your city and an area about 11 km wide are saved, never your exact position.':
+      '只保存城市和约 11 公里范围的区域，不会保存准确位置。',
+  'Map of your area': '你所在区域的地图',
+  "Map of your partner's area": '对方所在区域的地图',
+  'From {country}': '来自{country}',
+  'Less than 25 km apart': '相隔不到 25 公里',
+  'About {km} km apart': '相隔约 {km} 公里',
+  'LinguaLink may not use your location.': '你没有允许 LinguaLink 使用位置。',
+  'Location is turned off for LinguaLink. Allow it in Settings.':
+      'LinguaLink 的位置权限已关闭。请在设置里允许。',
+  'Location is turned off on this phone. Turn it on and try again.':
+      '这台手机的定位已关闭。请打开后再试一次。',
+  'Your phone could not find its location. Try again near a window.':
+      '手机找不到目前的位置。请到窗边再试一次。',
+  'Your phone could not find its approximate location. Allow precise location in Settings and try again.':
+      '手机用大概位置找不到你在哪里。请在设置里允许准确位置，再试一次。',
+  'Your city could not be looked up. Check your connection and try again.':
+      '查不到你的城市。请检查网络后再试一次。',
+  'Partners see the country of your profile when you match and in calls. They see your city only after you press Show my city in Profile, and you can stop that there at any time. LinguaLink saves the city and an area about 11 km wide, never your exact position and not where you were before. Android asks Google for the name of your city, with your position rounded to about 1 km. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': '配对和通话时，伙伴会看到你个人资料里的国家。只有在你按下“我的”页面里的“显示我的城市”后，他们才会看到城市，你也可以随时在那里关掉。LinguaLink 只保存城市和约 11 公里范围的区域，不会保存准确位置，也不会保存你以前去过哪里。Android 会用约 1 公里精度的位置向 Google 查询城市名称。地图图片来自 OpenStreetMap，它会知道你打开的是地图的哪个部分。',
 
   // Taking a profile photo
   'Allow camera access in browser site settings, then retry.':

@@ -321,7 +321,7 @@ void main() {
     expect(repo.left, 't');
     // Figma 11 Session Summary, with only what really happened.
     expect(find.text('Session ended'), findsOneWidget);
-    expect(find.text('You practised with Nao · Japan'), findsOneWidget);
+    expect(find.text('You practised with Nao · 🇯🇵 Japan'), findsOneWidget);
     expect(find.text('0:00'), findsOneWidget);
     expect(find.text('0/3'), findsOneWidget);
     expect(find.textContaining('Video never connected'), findsOneWidget);
@@ -379,7 +379,7 @@ void main() {
     expect(find.text('Join video'), findsOneWidget);
     repo.incoming.complete({'state': 'left', 'version': 2});
     await settle(t);
-    expect(find.text('Nao ended the call · Japan'), findsOneWidget);
+    expect(find.text('Nao ended the call · 🇯🇵 Japan'), findsOneWidget);
     expect(find.text('Session ended'), findsOneWidget);
     // Without a mission, the call used the default one.
     expect(find.text('Ordering Food at a Restaurant'), findsOneWidget);

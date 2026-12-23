@@ -1,14 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/app/app.dart';
 import 'package:lingual_link/core/language/language.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/features/notifications/push_notifications.dart';
+import 'package:lingual_link/features/safety/safety_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
+import 'safety_fakes.dart';
 
 /// Plays Firebase Cloud Messaging on the phone.
 class FakePushChannel implements PushChannel {
@@ -165,13 +168,17 @@ void main() {
       final api = FakePushRepository();
       final auth = FakeAuthRepository(signedInAs: 'user-1');
       await t.pumpWidget(
-        LinguaLinkApp(
-          auth: auth,
-          profiles:
-              profiles ?? FakeProfileRepository(profile: completedProfile()),
-          theme: ThemeCubit(),
-          language: LanguageCubit(),
-          push: PushNotifications(channel, api),
+        RepositoryProvider<SafetyRepository>.value(
+          value: FakeSafetyRepository()
+            ..suspended = const Suspension(reason: 'spam', canAppeal: true),
+          child: LinguaLinkApp(
+            auth: auth,
+            profiles:
+                profiles ?? FakeProfileRepository(profile: completedProfile()),
+            theme: ThemeCubit(),
+            language: LanguageCubit(),
+            push: PushNotifications(channel, api),
+          ),
         ),
       );
       await settle(t);
@@ -257,7 +264,8 @@ void main() {
         const PushMessage(PushType.account, title: 'Account suspended'),
       );
       await settle(t);
-      expect(find.textContaining('suspended'), findsWidgets);
+      expect(find.text('Your account is suspended'), findsOneWidget);
+      expect(find.text('Send appeal'), findsOneWidget);
       expect(find.text('Find a partner'), findsNothing);
     });
 

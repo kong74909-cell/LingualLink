@@ -5,6 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../language/language.dart';
 import '../theme/lingua_theme.dart';
 
+/// The time of day the way this phone shows it: 14:05 or 2:05 PM.
+String displayTime(BuildContext context, DateTime at) =>
+    MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(at),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+
 /// Centres content and caps its width so pages read well on tablets too.
 class PageBody extends StatelessWidget {
   const PageBody({

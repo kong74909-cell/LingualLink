@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App.jsx';
+import { ticks } from '../components/charts.jsx';
 import { ApiError } from '../lib/api.js';
+import { points } from '../pages/Statistics.jsx';
 
 const MEMBER = {
   id: 'member-1',
@@ -32,6 +34,43 @@ const REPORT = {
   sessionId: 'session-1',
   reporter: { id: 'member-2', displayName: 'Aina', avatarUrl: null },
   reported: { id: MEMBER.id, displayName: 'Sofia', avatarUrl: null },
+};
+
+const APPEAL = {
+  id: 'appeal-1',
+  user: { id: MEMBER.id, displayName: 'Sofia', avatarUrl: null },
+  reason: 'spam',
+  duration: '7d',
+  suspendedAt: '2026-12-20T09:00:00Z',
+  endsAt: '2026-12-27T09:00:00Z',
+  sentAt: '2026-12-21T09:00:00Z',
+  reviewedAt: null,
+  state: 'pending',
+  earlier: 1,
+};
+
+const APPEAL_DETAIL = {
+  id: APPEAL.id,
+  state: 'pending',
+  message: 'Someone else used my phone.',
+  sentAt: APPEAL.sentAt,
+  reply: null,
+  reviewedAt: null,
+  reviewer: null,
+  user: { ...APPEAL.user, country: 'Spain', reportsAgainst: 2, blockedBy: 1 },
+  suspension: {
+    reason: 'spam',
+    duration: '7d',
+    note: 'Sent the same link to five people',
+    reportId: REPORT.id,
+    createdAt: APPEAL.suspendedAt,
+    endsAt: APPEAL.endsAt,
+    liftedAt: null,
+    by: 'Nadia',
+  },
+  earlier: [
+    { id: 's-0', reason: 'other', duration: '24h', createdAt: '2026-11-02T09:00:00Z', state: 'expired', appeal: 'rejected' },
+  ],
 };
 
 function fakeAuth({ signedIn = true } = {}) {
@@ -92,9 +131,29 @@ const MISSIONS = [
   },
 ];
 
+/** Ends on 23 December 2026: 2 new users that day and 3 a week earlier. */
+function statisticsFor(days, overrides = {}) {
+  const at = (values) => Array.from({ length: days }, (_, i) => values[days - 1 - i] ?? 0);
+  return {
+    days: at([]).map((_, i) => new Date(Date.UTC(2026, 11, 23 - (days - 1 - i))).toISOString().slice(0, 10)),
+    members: { total: 2486, series: at([2, 0, 0, 0, 0, 0, 0, 3]), previous: 4 },
+    calls: { live: 1, searching: 2, series: at([0, 1]), previous: 1 },
+    lessons: { series: at([]), previous: 0 },
+    active: { count: 9, previous: 12 },
+    languages: [{ name: 'Japanese', learners: 30 }, { name: 'Korean', learners: 1 }],
+    completion: {
+      lessons: 72,
+      courses: [{ name: 'Japanese', learners: 30, finished: 540 }, { name: 'Malay', learners: 10, finished: 2 }],
+    },
+    uncounted: 0,
+    ...overrides,
+  };
+}
+
 function fakeApi(overrides = {}) {
   return {
     me: vi.fn(async () => ({ id: 'admin-1', displayName: 'Nadia', avatarUrl: null, email: 'nadia@example.com' })),
+    statistics: vi.fn(async ({ days }) => statisticsFor(days)),
     overview: vi.fn(async () => ({
       users: { total: 2486, newThisWeek: 12, newLastWeek: 9 },
       active: { today: 42, yesterday: 40 },
@@ -153,6 +212,15 @@ function fakeApi(overrides = {}) {
     })),
     setReportStatus: vi.fn(async () => null),
     suspensions: vi.fn(async () => ({ total: 0, page: 1, pageSize: 20, sanctions: [] })),
+    appeals: vi.fn(async () => ({
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      counts: { pending: 2, approved: 0, rejected: 4 },
+      appeals: [APPEAL],
+    })),
+    appeal: vi.fn(async () => APPEAL_DETAIL),
+    decideAppeal: vi.fn(async () => null),
     missions: vi.fn(async () => ({ items: MISSIONS.map(({ objectives, questions, vocabulary, ...row }) => row), languages: LANGUAGES })),
     mission: vi.fn(async (id) => MISSIONS.find((m) => m.id === id)),
     createMission: vi.fn(async () => ({ id: 'small-talk-at-work' })),
@@ -306,6 +374,190 @@ describe('Admin panel', () => {
     expect(await screen.findByText('Admin accounts cannot be suspended.')).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Suspend account' })).toBeTruthy();
     await act(async () => {});
+  });
+});
+
+describe('Statistics', () => {
+  const card = (name) => screen.getByRole('heading', { name }).closest('section');
+
+  it('shows totals, columns and how they compare with the period before', async () => {
+    const { api, user } = start({ hash: '#/statistics' });
+    await user.click(await screen.findByRole('link', { name: 'Statistics' }));
+    await screen.findByRole('heading', { name: 'New users per day' });
+    expect(api.statistics).toHaveBeenCalledWith({ days: 30, offset: -new Date().getTimezoneOffset() });
+
+    expect(screen.getByText('2,486')).toBeTruthy();
+    expect(screen.getByText('↓ 3 vs the 30 days before')).toBeTruthy();
+    expect(screen.getByText('2 searching for a partner')).toBeTruthy();
+    // 542 of 72 lessons for each of 40 learners.
+    expect(screen.getByText('18%')).toBeTruthy();
+
+    const users = card('New users per day');
+    expect(within(users).getByText('5')).toBeTruthy();
+    expect(within(users).getByText('↑ 1 vs the 30 days before')).toBeTruthy();
+    const slots = users.querySelectorAll('.slot');
+    expect(slots.length).toBe(30);
+    expect([...slots].map((s) => s.dataset.value).slice(-8)).toEqual(['3', '0', '0', '0', '0', '0', '0', '2']);
+    expect(within(card('Calls per day')).getByText('Same as the 30 days before')).toBeTruthy();
+    expect(within(card('Lessons finished per day')).getByText('No lessons were finished in this period.')).toBeTruthy();
+
+    const completion = card('Course completion');
+    expect(within(completion).getByText('25%')).toBeTruthy();
+    expect(within(completion).getByText('<1%')).toBeTruthy();
+  });
+
+  it('reads each column with the keyboard or the pointer', async () => {
+    const { user } = start({ hash: '#/statistics' });
+    const chart = await screen.findByRole('group', { name: /^New users per day: 5 new users from Tue, 24 Nov 2026 to/ });
+    const said = () => within(chart).getByRole('status').textContent;
+    act(() => chart.focus());
+    await user.keyboard('{End}');
+    expect(said()).toBe('Wed, 23 Dec 2026: 2 new users');
+    await user.keyboard('{ArrowLeft}');
+    expect(said()).toBe('Tue, 22 Dec 2026: 0 new users');
+    await user.keyboard('{Home}{ArrowLeft}');
+    expect(said()).toBe('Tue, 24 Nov 2026: 0 new users');
+    await user.hover(chart.querySelectorAll('.slot')[22]);
+    expect(said()).toBe('Wed, 16 Dec 2026: 3 new users');
+    act(() => chart.blur());
+    expect(said()).toBe('');
+  });
+
+  it('changes the period, keeps the old numbers meanwhile, and puts 12 weeks in weeks', async () => {
+    let finish;
+    const api = fakeApi({
+      statistics: vi.fn(({ days }) =>
+        days === 84
+          ? new Promise((resolve) => { finish = () => resolve(statisticsFor(84)); })
+          : Promise.resolve(statisticsFor(days))),
+    });
+    const { user } = start({ api, hash: '#/statistics' });
+    await screen.findByRole('heading', { name: 'New users per day' });
+    await user.click(screen.getByRole('button', { name: '12 weeks' }));
+    expect(screen.getByRole('heading', { name: 'New users per day' })).toBeTruthy();
+    await act(async () => finish());
+
+    const weekly = card('New users per week');
+    expect([...weekly.querySelectorAll('.slot')].map((s) => s.dataset.value).slice(-3)).toEqual(['0', '3', '2']);
+    expect(within(weekly).getByText('↑ 1 vs the 12 weeks before')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: '7 days' }));
+    await waitFor(() => expect(card('New users per day').querySelectorAll('.slot').length).toBe(7));
+  });
+
+  it('shows the same numbers as tables', async () => {
+    const { user } = start({ hash: '#/statistics' });
+    await user.click(await screen.findByRole('button', { name: 'Show tables' }));
+    const users = await screen.findByRole('table', { name: 'New users per day' });
+    // The newest day comes first.
+    expect(within(users).getAllByRole('row').slice(1, 3).map((r) => r.textContent)).toEqual([
+      'Wed, 23 Dec 20262', 'Tue, 22 Dec 20260',
+    ]);
+    const course = screen.getByRole('table', { name: 'Course completion' });
+    expect(within(course).getByRole('row', { name: 'Japanese 30 540 25%' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Show charts' }));
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('says when lessons are still being counted, and names the migration to run', async () => {
+    const api = fakeApi({ statistics: vi.fn(async ({ days }) => statisticsFor(days, { uncounted: 1200 })) });
+    const { user } = start({ api, hash: '#/statistics' });
+    expect(await screen.findByText('The lessons of 1,200 members are not counted yet.')).toBeTruthy();
+    api.statistics.mockRejectedValueOnce(new ApiError(503, 'database_outdated', 'Needs an update.'));
+    await user.click(screen.getByRole('button', { name: 'Count more' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/0011_statistics\.sql/);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('puts whole, round numbers beside the columns', () => {
+    expect([0, 1, 4, 7, 11, 50, 380].map((max) => ticks(max))).toEqual([
+      [0, 1], [0, 1], [0, 1, 2, 3, 4], [0, 2, 4, 6, 8], [0, 5, 10, 15], [0, 20, 40, 60], [0, 100, 200, 300, 400],
+    ]);
+    const days = Array.from({ length: 84 }, (_, i) => new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10));
+    expect(points(days, days.map(() => 1))[0]).toEqual({ label: '1 Oct', name: '1 Oct – 7 Oct 2026', value: 7 });
+    expect(points(days, days.map(() => 1)).at(-1)).toMatchObject({ name: '17 Dec – 23 Dec 2026', value: 7 });
+  });
+});
+
+describe('Appeals', () => {
+  const nav = () => screen.getByRole('link', { name: /Appeals/ });
+
+  it('lists what is waiting and counts it in the menu', async () => {
+    const { api, user } = start({ hash: '#/appeals' });
+    const row = (await screen.findByRole('button', { name: 'Review' })).closest('tr');
+    expect(within(row).getByText('Sofia')).toBeTruthy();
+    expect(within(row).getByText('Spam / Scam')).toBeTruthy();
+    expect(within(row).getByText('7 Days')).toBeTruthy();
+    expect(within(row).getByText('Pending')).toBeTruthy();
+    expect(within(nav()).getByLabelText('2 pending')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Rejected/ }).textContent).toBe('Rejected4');
+
+    await user.click(screen.getByRole('button', { name: /Rejected/ }));
+    expect(api.appeals).toHaveBeenLastCalledWith({ filter: 'rejected', page: 1 });
+  });
+
+  it('approves an appeal, which lifts the suspension', async () => {
+    const { api, user } = start({ hash: '#/appeals' });
+    await user.click(await screen.findByRole('button', { name: 'Review' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Appeal detail' });
+    expect(await within(dialog).findByText('Someone else used my phone.')).toBeTruthy();
+    expect(within(dialog).getByText(/Sent the same link to five people/)).toBeTruthy();
+    expect(within(dialog).getByText(/appeal rejected/)).toBeTruthy();
+    expect(within(dialog).getByText(/2 reports in total · blocked by 1/)).toBeTruthy();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Approve and lift suspension' }));
+    expect(api.decideAppeal).toHaveBeenCalledWith(APPEAL.id, 'approved', '');
+    expect(await screen.findByRole('status')).toHaveProperty(
+      'textContent',
+      'Appeal approved. Sofia can use LinguaLink again.',
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.hash).toBe('#/appeals');
+  });
+
+  it('rejects an appeal with a reply', async () => {
+    const { api, user } = start({ hash: `#/appeals/${APPEAL.id}` });
+    await user.type(await screen.findByLabelText('Reply to the member (optional)'), '  It was your account. ');
+    await user.click(screen.getByRole('button', { name: 'Reject appeal' }));
+    expect(api.decideAppeal).toHaveBeenCalledWith(APPEAL.id, 'rejected', 'It was your account.');
+    expect((await screen.findByRole('status')).textContent).toMatch(/stays in place/);
+  });
+
+  it('shows the decision when someone else was faster', async () => {
+    const decided = {
+      ...APPEAL_DETAIL, state: 'rejected', reviewer: 'Kong', reviewedAt: '2026-12-22T09:00:00Z', reply: 'No.',
+    };
+    const api = fakeApi({
+      decideAppeal: vi.fn(async () => {
+        api.appeal.mockResolvedValue(decided);
+        throw new ApiError(409, 'appeal_decided', 'This appeal has already been decided.');
+      }),
+    });
+    const { user } = start({ api, hash: `#/appeals/${APPEAL.id}` });
+    await user.click(await screen.findByRole('button', { name: 'Approve and lift suspension' }));
+    expect(await screen.findByText('This appeal has already been decided.')).toBeTruthy();
+    expect(await screen.findByText(/Rejected by Kong/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reject appeal' })).toBeNull();
+  });
+
+  it('explains a closed appeal and offers no decision', async () => {
+    const api = fakeApi({ appeal: vi.fn(async () => ({ ...APPEAL_DETAIL, state: 'closed' })) });
+    start({ api, hash: `#/appeals/${APPEAL.id}` });
+    expect(await screen.findByText(/before anyone decided/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve and lift suspension' })).toBeNull();
+  });
+
+  it('names the migration to run, and the other pages keep working without it', async () => {
+    const outdated = vi.fn(async () => {
+      throw new ApiError(503, 'database_outdated', 'The LinguaLink database needs an update.');
+    });
+    const { user } = start({ api: fakeApi({ appeals: outdated }), hash: '#/appeals' });
+    expect(await screen.findByText('supabase/migrations/0010_appeals.sql')).toBeTruthy();
+    expect(within(nav()).queryByLabelText(/pending/)).toBeNull();
+
+    await user.click(screen.getByRole('link', { name: /Feedback & Reports/ }));
+    expect(await screen.findByText('Kept insulting me after I asked them to stop.')).toBeTruthy();
+    expect(screen.getByLabelText('1 open')).toBeTruthy();
   });
 });
 

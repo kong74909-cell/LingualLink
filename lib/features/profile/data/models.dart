@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../core/language/language.dart';
 import '../../../core/validation/validators.dart';
+import '../../location/member_location.dart';
 
 class Language extends Equatable {
   const Language({
@@ -176,6 +177,7 @@ class Profile extends Equatable {
     required this.onboardingCompleted,
     this.dateOfBirth,
     this.country,
+    this.location,
     this.bio = '',
     this.avatarUrl,
     this.role = 'user',
@@ -196,6 +198,7 @@ class Profile extends Equatable {
     displayName: (j['displayName'] as String?) ?? '',
     dateOfBirth: parseIsoDate(j['dateOfBirth'] as String?),
     country: j['country'] as String?,
+    location: MemberLocation.fromJson(j['location']),
     bio: (j['bio'] as String?) ?? '',
     avatarUrl: j['avatarUrl'] as String?,
     role: (j['role'] as String?) ?? 'user',
@@ -225,6 +228,9 @@ class Profile extends Equatable {
   final String displayName;
   final DateTime? dateOfBirth;
   final String? country;
+
+  /// The city partners see, or null while the member does not show one.
+  final MemberLocation? location;
   final String bio;
   final String? avatarUrl;
   final String role;
@@ -242,15 +248,24 @@ class Profile extends Equatable {
 
   bool get isSuspended => status == 'suspended';
 
-  Profile withAvatar(String? url) => Profile(
+  Profile withAvatar(String? url) => _copy(avatarUrl: url, location: location);
+
+  Profile withLocation(MemberLocation? location) =>
+      _copy(avatarUrl: avatarUrl, location: location);
+
+  Profile _copy({
+    required String? avatarUrl,
+    required MemberLocation? location,
+  }) => Profile(
     id: id,
     email: email,
     nickname: nickname,
     displayName: displayName,
     dateOfBirth: dateOfBirth,
     country: country,
+    location: location,
     bio: bio,
-    avatarUrl: url,
+    avatarUrl: avatarUrl,
     role: role,
     status: status,
     weeklyGoalMinutes: weeklyGoalMinutes,
@@ -271,6 +286,7 @@ class Profile extends Equatable {
     displayName,
     dateOfBirth,
     country,
+    location,
     bio,
     avatarUrl,
     role,

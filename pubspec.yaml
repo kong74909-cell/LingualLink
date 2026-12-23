@@ -51,6 +51,10 @@ dependencies:
   # Pronunciation practice: hear a word, then say it.
   speech_to_text: ^7.5.0
   flutter_tts: ^4.2.5
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  geolocator: ^14.2.0
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

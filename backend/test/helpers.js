@@ -44,6 +44,7 @@ export function recordingNotifier() {
     partnerFound: record('partnerFound'),
     accountSuspended: record('accountSuspended'),
     accountRestored: record('accountRestored'),
+    appealReviewed: record('appealReviewed'),
     reportReviewed: record('reportReviewed'),
     friendMessage: record('friendMessage'),
     missionPublished: record('missionPublished'),

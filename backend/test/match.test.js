@@ -92,6 +92,18 @@ test('The member who was waiting is told their partner was found', async()=>{
   assert.ok(ms>20000 && ms<=24000, 'the notification expires with the chance to accept');
 });
 
+test('Both people see where the other one is, as far as each chose to show it', async()=>{
+  const location={city:'Kuala Lumpur',country:'Malaysia',lat:3.1,lon:101.7,updatedAt:'2026-12-23T00:00:00Z'};
+  const {a,b}=await fixture({skills:{a:{country:'Malaysia',location},b:{country:'Japan',location:null}}});
+  const {body:first}=await a.join().expect(200);
+  const {body:second}=await b.join().expect(200);
+  // Not when it was last updated: that says when they were there.
+  assert.deepEqual(second.partner.location,{city:'Kuala Lumpur',country:'Malaysia',lat:3.1,lon:101.7});
+  assert.equal(second.partner.country,'Malaysia');
+  const {partner}=(await a.poll(first.ticket)).body;
+  assert.deepEqual([partner.country,partner.location],['Japan',undefined]);
+});
+
 test('Quick Match wakes a pending search and needs two distinct approvals', async()=>{
   const {a,b,c}=await fixture();
   const {body:first}=await a.join().expect(200);

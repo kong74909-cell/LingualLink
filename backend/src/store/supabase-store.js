@@ -42,13 +42,18 @@ export function effectiveStatus(row, now = new Date()) {
   return 'suspended';
 }
 
-// Errors raised by the admin_* functions in 0004_admin.sql.
+// Errors raised by the admin_* functions in 0004, 0005 and 0010, and by member_appeal.
 const ADMIN_ERRORS = {
   user_not_found: [404, 'This account no longer exists.'],
   report_not_found: [404, 'This report no longer exists.'],
   cannot_suspend_admin: [409, 'Admin accounts cannot be suspended.'],
   cannot_suspend_self: [409, 'You cannot suspend your own account.'],
   not_suspended: [409, 'This account is not suspended.'],
+  appeal_not_found: [404, 'This appeal no longer exists.'],
+  appeal_decided: [409, 'This appeal has already been decided.'],
+  appeal_closed: [409, 'This suspension is already over, so the appeal needs no decision.'],
+  already_appealed: [409, 'You have already appealed this suspension.'],
+  cannot_appeal: [409, 'This suspension cannot be appealed in the app.'],
   mission_not_found: [404, 'This mission no longer exists.'],
   mission_kind_locked: [409, 'A mission cannot be turned into a vocabulary deck, or a deck into a mission.'],
   mission_published: [409, 'This has been published before, so learners may have progress on it. Unpublish it instead.'],
@@ -64,6 +69,14 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
     if (error) fail(error);
     const parsed = nicknameSchema.safeParse(data.user.user_metadata?.nickname);
     return parsed.success ? parsed.data : '';
+  }
+
+  async function readLocation(userId) {
+    const { data, error } = await supabase.rpc('member_location', { p_user: userId });
+    if (!error) return data;
+    // Before 0012 has been run, nobody shows a city.
+    if (MISSING_SCHEMA.has(error.code)) return null;
+    return fail(error);
   }
 
   function toProfile(row, email) {
@@ -176,6 +189,16 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       return data ? effectiveStatus(data) : 'active';
     },
 
+    /** Why and until when a member is suspended and their appeal, or null. */
+    getSuspension(userId) {
+      return rpc('member_suspension', { p_user: userId });
+    },
+
+    /** Appeals the running suspension and returns it with the appeal. */
+    appealSuspension(userId, message) {
+      return rpc('member_appeal', { p_user: userId, p_message: message });
+    },
+
     async getProfile(userId, email) {
       let row = await readProfileRow(userId);
       if (!row) {
@@ -187,8 +210,19 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
         row = await readProfileRow(userId);
       }
       const profile = toProfile(row, email);
-      profile.nickname = await readNickname(userId) || (profile.onboardingCompleted ? 'LinguaLink member' : '');
+      const [nickname, location] = await Promise.all([readNickname(userId), readLocation(userId)]);
+      profile.nickname = nickname || (profile.onboardingCompleted ? 'LinguaLink member' : '');
+      profile.location = location;
       return profile;
+    },
+
+    /** The city this member shows to partners. */
+    saveLocation(userId, { city, country, lat, lon }) {
+      return rpc('member_location_save', { p_user: userId, p_city: city, p_country: country, p_lat: lat, p_lon: lon });
+    },
+
+    removeLocation(userId) {
+      return rpc('member_location_remove', { p_user: userId });
     },
 
     async saveOnboarding(userId, input) {
@@ -387,6 +421,43 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
 
     async adminLiftSuspension({ adminId, userId, note }) {
       await rpc('admin_lift_suspension', { p_admin: adminId, p_user: userId, p_note: note ?? null });
+    },
+
+    /** `onlyNew` keeps numbers the member's own lesson has written meanwhile. */
+    async saveLearningStats(userId, { lessons, days }, { onlyNew = false } = {}) {
+      await rpc('learning_stats_save', { p_user: userId, p_lessons: lessons, p_days: days, p_only_new: onlyNew });
+    },
+
+    /** Members whose learning file has not been counted yet: `total` and up to `limit` ids. */
+    listMissingStats(limit) {
+      return rpc('learning_stats_missing', { p_limit: limit });
+    },
+
+    adminStatistics({ days, offset, codes, lessonsPerUnit }) {
+      return rpc('admin_statistics', {
+        p_days: days,
+        p_offset: offset,
+        p_codes: codes,
+        p_per_unit: lessonsPerUnit,
+      });
+    },
+
+    adminListAppeals({ filter, limit, offset }) {
+      return rpc('admin_list_appeals', { p_filter: filter, p_limit: limit, p_offset: offset });
+    },
+
+    adminGetAppeal(appealId) {
+      return rpc('admin_get_appeal', { p_appeal: appealId });
+    },
+
+    /** Approving also lifts the suspension. Returns whose appeal it was. */
+    adminDecideAppeal({ adminId, appealId, decision, reply }) {
+      return rpc('admin_decide_appeal', {
+        p_admin: adminId,
+        p_appeal: appealId,
+        p_decision: decision,
+        p_reply: reply ?? null,
+      });
     },
 
     /** Published missions and decks for the app, in their admin-set order. */

@@ -25,6 +25,7 @@ const ms = {
   '{day} {month}': '{day} {month}',
   '{day} {month} {year}': '{day} {month} {year}',
   '{month} {year}': '{month} {year}',
+  '{date}, {time}': '{date}, {time}',
   '{from} – {to}, {year}': '{from} – {to}, {year}',
   'Jan': 'Jan',
   'Feb': 'Feb',
@@ -611,6 +612,29 @@ const ms = {
       'Menghidupkan pelayan. Ini boleh mengambil masa sehingga seminit.',
   'Loading your profile…': 'Memuatkan profil anda…',
   'Your account is suspended': 'Akaun anda digantung',
+  'A moderator suspended this account for breaking the community guidelines. You cannot match or chat any more.': 'Moderator menggantung akaun ini kerana melanggar garis panduan komuniti. Anda tidak boleh dipadankan atau bersembang lagi.',
+  'Reason': 'Sebab',
+  'Breaking the community guidelines': 'Melanggar garis panduan komuniti',
+  'Suspended on': 'Digantung pada',
+  'Ends': 'Tamat',
+  'No end date': 'Tiada tarikh tamat',
+  'Think this is a mistake?': 'Rasa ini satu kesilapan?',
+  'Tell the moderators why. You can appeal each suspension once.': 'Beritahu moderator sebabnya. Setiap penggantungan boleh dirayu sekali sahaja.',
+  'Why should this decision change?': 'Mengapa keputusan ini patut diubah?',
+  'Send appeal': 'Hantar rayuan',
+  'Your appeal is being reviewed': 'Rayuan anda sedang disemak',
+  'Sent on {date}. The decision will show here.':
+      'Dihantar pada {date}. Keputusan akan dipaparkan di sini.',
+  'Your appeal was not accepted': 'Rayuan anda tidak diterima',
+  'Reviewed on {date}. The suspension stays in place.':
+      'Disemak pada {date}. Penggantungan diteruskan.',
+  'Reply from the moderators': 'Balasan daripada moderator',
+  'What you wrote': 'Apa yang anda tulis',
+  'Checking…': 'Menyemak…',
+  'Check again': 'Semak semula',
+  'Your suspension is over': 'Penggantungan anda telah tamat',
+  'Welcome back. You can match and chat again.':
+      'Selamat kembali. Anda boleh dipadankan dan bersembang semula.',
   'A moderator suspended this account for breaking the community guidelines. You cannot match or chat until the suspension ends.': 'Moderator menggantung akaun ini kerana melanggar garis panduan komuniti. Anda tidak boleh dipadankan atau bersembang sehingga penggantungan tamat.',
 
   // Language profile and photo
@@ -744,8 +768,10 @@ const ms = {
   'The photo must be 2 MB or smaller.': 'Foto mestilah 2 MB atau lebih kecil.',
   'Use a JPEG or PNG photo.': 'Gunakan foto JPEG atau PNG.',
   'This account no longer exists.': 'Akaun ini tidak lagi wujud.',
-  'Your account is suspended. Contact support.':
-      'Akaun anda digantung. Hubungi sokongan.',
+  'Your account is suspended.': 'Akaun anda digantung.',
+  'Write why you are appealing.': 'Tulis sebab anda merayu.',
+  'Keep your appeal to 1000 characters.':
+      'Hadkan rayuan anda kepada 1000 aksara.',
   'An active account is required.': 'Akaun yang aktif diperlukan.',
   'An active, complete profile is required.':
       'Profil yang aktif dan lengkap diperlukan.',
@@ -780,6 +806,8 @@ const ms = {
   'Account suspended': 'Akaun digantung',
   'An admin has suspended your LinguaLink account. Open the app for details.': 'Pentadbir telah menggantung akaun LinguaLink anda. Buka aplikasi untuk butiran.',
   'Welcome back': 'Selamat kembali',
+  'Appeal reviewed': 'Rayuan telah disemak',
+  'Our team has reviewed your appeal. Open the app to see the decision.': 'Pasukan kami telah menyemak rayuan anda. Buka aplikasi untuk melihat keputusan.',
   'Your suspension has been lifted. You can practise again.':
       'Penggantungan anda telah ditarik balik. Anda boleh berlatih semula.',
   'Report reviewed': 'Laporan disemak',
@@ -787,6 +815,35 @@ const ms = {
       'Terima kasih atas laporan anda. Pasukan kami telah menyemaknya.',
   'New mission': 'Misi baharu',
   'New vocabulary deck': 'Set kosa kata baharu',
+
+  // Where partners are
+  'Your location': 'Lokasi anda',
+  'Partners see this when you match.':
+      'Rakan akan melihatnya semasa dipadankan.',
+  'Partners see your country when you match. Show your city too, and they can see on a map how far apart you are.': 'Rakan melihat negara anda semasa dipadankan. Tunjukkan bandar anda juga supaya mereka boleh melihat jarak antara anda pada peta.',
+  'Partners see this when you match and in calls.':
+      'Rakan melihatnya semasa dipadankan dan dalam panggilan.',
+  'Updated {date}.': 'Dikemas kini pada {date}.',
+  'Show my city': 'Tunjukkan bandar saya',
+  'Stop showing my city': 'Berhenti menunjukkan bandar',
+  'Update': 'Kemas kini',
+  'Only your city and an area about 11 km wide are saved, never your exact position.': 'Hanya bandar anda dan kawasan kira-kira 11 km lebar disimpan, bukan kedudukan tepat anda.',
+  'Map of your area': 'Peta kawasan anda',
+  "Map of your partner's area": 'Peta kawasan rakan anda',
+  'From {country}': 'Berasal dari {country}',
+  'Less than 25 km apart': 'Kurang daripada 25 km antara anda',
+  'About {km} km apart': 'Kira-kira {km} km antara anda',
+  'LinguaLink may not use your location.':
+      'LinguaLink tidak dibenarkan menggunakan lokasi anda.',
+  'Location is turned off for LinguaLink. Allow it in Settings.':
+      'Lokasi dimatikan untuk LinguaLink. Benarkannya dalam Tetapan.',
+  'Location is turned off on this phone. Turn it on and try again.':
+      'Lokasi dimatikan pada telefon ini. Hidupkannya dan cuba lagi.',
+  'Your phone could not find its location. Try again near a window.': 'Telefon anda tidak dapat mencari lokasinya. Cuba lagi berdekatan tingkap.',
+  'Your phone could not find its approximate location. Allow precise location in Settings and try again.': 'Telefon anda tidak dapat mencari lokasi anggarannya. Benarkan lokasi tepat dalam Tetapan dan cuba lagi.',
+  'Your city could not be looked up. Check your connection and try again.':
+      'Bandar anda tidak dapat dicari. Semak sambungan anda dan cuba lagi.',
+  'Partners see the country of your profile when you match and in calls. They see your city only after you press Show my city in Profile, and you can stop that there at any time. LinguaLink saves the city and an area about 11 km wide, never your exact position and not where you were before. Android asks Google for the name of your city, with your position rounded to about 1 km. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': 'Rakan melihat negara dalam profil anda semasa dipadankan dan dalam panggilan. Mereka melihat bandar anda hanya selepas anda menekan Tunjukkan bandar saya dalam Profil, dan anda boleh menghentikannya di situ pada bila-bila masa. LinguaLink menyimpan bandar dan kawasan kira-kira 11 km lebar, bukan kedudukan tepat anda atau tempat anda sebelum ini. Android meminta nama bandar anda daripada Google, dengan kedudukan anda dibundarkan kepada kira-kira 1 km. Gambar peta datang daripada OpenStreetMap, yang boleh mengetahui bahagian peta yang dibuka.',
 
   // Taking a profile photo
   'Allow camera access in browser site settings, then retry.':

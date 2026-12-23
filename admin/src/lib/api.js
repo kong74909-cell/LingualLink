@@ -44,6 +44,7 @@ export function createApi({ baseUrl, token, fetchImpl = (...args) => fetch(...ar
   return {
     me: () => call('GET', '/me'),
     overview: () => call('GET', '/overview'),
+    statistics: (params) => call('GET', `/statistics${query(params)}`),
     users: (params) => call('GET', `/users${query(params)}`),
     user: (id) => call('GET', `/users/${encodeURIComponent(id)}`),
     suspend: (id, body) => call('POST', `/users/${encodeURIComponent(id)}/suspension`, body),
@@ -53,6 +54,10 @@ export function createApi({ baseUrl, token, fetchImpl = (...args) => fetch(...ar
     setReportStatus: (id, status, note) =>
       call('PATCH', `/reports/${encodeURIComponent(id)}`, note ? { status, note } : { status }),
     suspensions: (params) => call('GET', `/suspensions${query(params)}`),
+    appeals: (params) => call('GET', `/appeals${query(params)}`),
+    appeal: (id) => call('GET', `/appeals/${encodeURIComponent(id)}`),
+    decideAppeal: (id, decision, reply) =>
+      call('PATCH', `/appeals/${encodeURIComponent(id)}`, reply ? { decision, reply } : { decision }),
     missions: () => call('GET', '/missions'),
     mission: (id) => call('GET', `/missions/${encodeURIComponent(id)}`),
     createMission: (body) => call('POST', '/missions', body),

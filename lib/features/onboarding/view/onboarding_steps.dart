@@ -178,6 +178,7 @@ class _AboutYouState extends State<_AboutYou> {
         hint: tr('Choose your country'),
         readOnly: true,
         onTap: _pickCountry,
+        helper: tr('Partners see this when you match.'),
         suffix: const Icon(Icons.expand_more_rounded),
       ),
       const SizedBox(height: 18),

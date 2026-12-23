@@ -1,54 +1,8 @@
 import { Ban, Flag, User, Zap } from 'lucide-react';
 
+import { Bars, Kpi } from '../components/charts.jsx';
 import { ErrorNotice, Pill, useLoad } from '../components/ui.jsx';
 import { ACTIONS, actionLabel, change, number, reasonLabel, when } from '../lib/format.js';
-
-function Kpi({ title, icon: Icon, value, extra, note }) {
-  return (
-    <div className="card kpi">
-      <div className="top">
-        <span>{title}</span>
-        <Icon size={20} aria-hidden="true" />
-      </div>
-      <div className="value">
-        <span>{value}</span>
-        {extra}
-      </div>
-      <div className={`small tone-${note.tone}`} style={{ fontWeight: 600 }}>
-        {note.text}
-      </div>
-    </div>
-  );
-}
-
-function Bars({ title, rows, purple = false, empty }) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return (
-    <section className="card pad">
-      <div className="card-head">
-        <h3>{title}</h3>
-        <span className="small muted">Last 7 days</span>
-      </div>
-      {rows.length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>
-          {empty}
-        </p>
-      ) : (
-        <div className={purple ? 'bars purple' : 'bars'}>
-          {rows.map((r) => (
-            <div className="bar" key={r.label}>
-              <span>{r.label}</span>
-              <div className="track">
-                <div className="fill" style={{ width: `${(r.value / max) * 100}%` }} />
-              </div>
-              <span className="n">{r.display ?? r.value}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
 
 export function Overview({ api, go }) {
   const { data, error, reload } = useLoad(() => api.overview(), []);
@@ -56,7 +10,6 @@ export function Overview({ api, go }) {
   if (!data) return <p className="muted">Loading…</p>;
 
   const { users, active, reports, suspended, pairs, categories, activity, sessionsThisWeek } = data;
-  const activeChange = change(active.today, active.yesterday);
   const sessions = Math.max(1, sessionsThisWeek);
   const deleted = new Set(activity.filter((a) => a.action === 'mission_deleted').map((a) => a.details?.missionId));
 
@@ -76,7 +29,7 @@ export function Overview({ api, go }) {
           title="Practised today"
           icon={Zap}
           value={number(active.today)}
-          note={{ ...activeChange, text: activeChange.text.replace('last week', 'the day before') }}
+          note={change(active.today, active.yesterday, 'the day before')}
         />
         <Kpi
           title="Open reports"
@@ -98,6 +51,7 @@ export function Overview({ api, go }) {
       <div className="two">
         <Bars
           title="Top language pairs"
+          note="Last 7 days"
           empty="No calls in the last 7 days."
           rows={pairs.map((p) => ({
             label: p.pair || 'Unknown',
@@ -107,6 +61,7 @@ export function Overview({ api, go }) {
         />
         <Bars
           title="Reports by category"
+          note="Last 7 days"
           purple
           empty="No reports in the last 7 days."
           rows={categories.map((c) => ({ label: reasonLabel(c.reason), value: c.count }))}
