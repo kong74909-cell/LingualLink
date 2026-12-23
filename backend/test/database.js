@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 
 import { HttpError } from '../src/errors.js';
+import { friendChatStore } from '../src/store/friend-chat.js';
 import { matchQueueStore } from '../src/store/match-queue.js';
 import { databaseError } from '../src/store/supabase-store.js';
 
@@ -75,8 +76,9 @@ export async function testDatabase() {
     rpc,
     reports,
 
-    /** The parts of the API's store that matching and safety use. */
+    /** The parts of the API's store that matching, safety and friend chat use. */
     store: {
+      ...friendChatStore({ rpc }, (error) => { throw databaseError(error); }),
       ...matchQueueStore({ rpc }, (error) => { throw databaseError(error); }),
       async getSession(id) {
         const [s] = await query('select user_a, user_b from practice_sessions where id = $1', [id]);
@@ -124,7 +126,7 @@ export async function testDatabase() {
     async reset() {
       reports.length = 0;
       await pg.exec(`truncate live_matches, match_tickets, match_events, library_locks,
-                       practice_results, user_blocks, practice_sessions cascade`);
+                       practice_results, user_blocks, practice_sessions, friend_chats cascade`);
     },
   };
 }

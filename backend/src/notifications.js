@@ -30,6 +30,13 @@ export const MESSAGES = {
     body: 'Thanks for your report. Our team has reviewed it.',
     tag: 'report',
   }),
+  friendMessage: (chatId) => ({
+    type: 'friend_message',
+    title: 'New message',
+    body: 'A friend sent you a message.',
+    tag: 'chat',
+    data: { chatId },
+  }),
   missionPublished: ({ id, kind, title }) => ({
     type: 'mission',
     title: kind === 'deck' ? 'New vocabulary deck' : 'New mission',
@@ -97,6 +104,9 @@ export function createNotifier({ store, sender, log = console }) {
     reportReviewed(reporterId) {
       toUser(reporterId, MESSAGES.reportReviewed());
     },
+    friendMessage(userId, chatId) {
+      toUser(userId, MESSAGES.friendMessage(chatId));
+    },
     missionPublished(mission) {
       background(() => sender.send(fcmMessage({ topic: MISSIONS_TOPIC }, MESSAGES.missionPublished(mission))));
     },
@@ -113,6 +123,7 @@ export const silentNotifier = Object.freeze({
   accountSuspended() {},
   accountRestored() {},
   reportReviewed() {},
+  friendMessage() {},
   missionPublished() {},
   settled: async () => [],
 });

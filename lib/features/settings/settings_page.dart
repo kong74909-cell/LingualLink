@@ -12,6 +12,9 @@ import '../../core/widgets/widgets.dart';
 import '../auth/session/session_cubit.dart';
 import '../notifications/push_notifications.dart';
 
+/// As in pubspec.yaml; settings_test.dart checks that they are the same.
+const appVersion = '1.1.0';
+
 /// "Account settings" from the Profile tab: appearance, app language,
 /// notifications, account and log out.
 /// The light/dark choice lives here, not in a top bar.
@@ -170,7 +173,7 @@ class SettingsPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'LinguaLink 1.0.0',
+                    'LinguaLink $appVersion',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: scheme.onSurfaceVariant,

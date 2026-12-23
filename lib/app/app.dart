@@ -9,6 +9,7 @@ import '../core/theme/lingua_theme.dart';
 import '../core/theme/theme_cubit.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/session/session_cubit.dart';
+import '../features/chat/friend_chat.dart';
 import '../features/notifications/push_notifications.dart';
 import '../features/profile/data/profile_repository.dart';
 import 'router.dart';
@@ -42,6 +43,8 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     beforeSignOut: widget.push?.unregister,
   )..start();
   late final GoRouter router = buildRouter(session);
+  late final inbox = ChatInbox(context.read<FriendChatRepository?>());
+  late final AppLifecycleListener _lifecycle;
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _subscriptions = <StreamSubscription<Object?>>[];
   String? _registeredUser;
@@ -52,8 +55,10 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     widget.auth.linkFailure.addListener(_onLinkFailure);
     _onLinkFailure();
     _languageOfMember();
+    _lifecycle = AppLifecycleListener(onResume: inbox.refresh);
     _subscriptions
       ..add(session.stream.listen((_) => _languageOfMember()))
+      ..add(session.stream.listen((s) => inbox.memberChanged(s.profile?.id)))
       ..add(widget.language.stream.listen((_) => _rebuildTexts()));
     final push = widget.push;
     if (push == null) return;
@@ -134,9 +139,13 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     }
   }
 
-  // Partner and mission notifications are handled by the tabs (HomeShell).
+  // Partner, mission and chat notifications are handled by the tabs
+  // (HomeShell).
   void _onReceived(PushMessage message) {
     switch (message.type) {
+      case PushType.friendMessage:
+        inbox.refresh();
+        return;
       case PushType.matchFound || PushType.mission:
         return;
       case PushType.account:
@@ -158,6 +167,8 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     widget.auth.linkFailure.removeListener(_onLinkFailure);
     session.recovering.removeListener(_recoveryChanged);
     router.dispose();
+    _lifecycle.dispose();
+    inbox.close();
     session.close();
     super.dispose();
   }
@@ -171,6 +182,7 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     child: MultiBlocProvider(
       providers: [
         BlocProvider.value(value: session),
+        BlocProvider.value(value: inbox),
         BlocProvider.value(value: widget.theme),
         BlocProvider.value(value: widget.language),
         if (widget.push case final push?) BlocProvider.value(value: push),

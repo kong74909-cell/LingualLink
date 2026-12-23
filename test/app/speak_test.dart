@@ -99,8 +99,17 @@ void main() {
     expect(find.text('0/4'), findsOneWidget);
     expect(find.text('4 XP · 0 words saved'), findsOneWidget);
     await tapAndSettle(t, find.text('XP'));
-    expect(find.text('This week · 4 XP'), findsOneWidget);
+    expect(find.text('4 XP'), findsOneWidget);
     expect(find.text('1-day streak'), findsOneWidget);
+  });
+
+  testWidgets('the next words start with one tap', (t) async {
+    await openWords(t);
+    // The language of the meanings can be changed here too.
+    expect(find.byTooltip('Language of the meanings'), findsOneWidget);
+    await tapAndSettle(t, key('speak-next'));
+    expect(find.byType(SpeakPage), findsOneWidget);
+    expect(speech.said.single.text, '水');
   });
 
   testWidgets('one word can be practised from the list', (t) async {

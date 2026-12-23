@@ -18,14 +18,17 @@ enum ProfileSection {
     OnboardingStep.speak,
     OnboardingStep.learn,
     OnboardingStep.goals,
-    OnboardingStep.interests,
   ]),
+  interests('Your interests', [OnboardingStep.interests]),
   photo('Edit profile photo', [OnboardingStep.photo]);
 
   const ProfileSection(this._title, this.steps);
   final String _title;
   String get title => tr(_title);
   final List<OnboardingStep> steps;
+
+  /// Languages and interests are chosen from lists that the API sends.
+  bool get choosesFromLists => this == languages || this == interests;
 }
 
 class ProfileEditor extends StatefulWidget {
@@ -89,15 +92,14 @@ class _ProfileEditorState extends State<ProfileEditor> {
         profiles: c.read<ProfileRepository>(),
         profile: c.read<SessionCubit>().state.profile,
       );
-      if (section == ProfileSection.languages) {
+      if (section.choosesFromLists) {
         bloc.add(const OnboardingStarted());
       }
       return bloc;
     },
     child: BlocBuilder<OnboardingBloc, OnboardingState>(
       builder: (c, state) {
-        final ready =
-            section != ProfileSection.languages || state.reference != null;
+        final ready = !section.choosesFromLists || state.reference != null;
         return PopScope(
           canPop: !saving,
           child: Scaffold(

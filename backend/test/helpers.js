@@ -45,6 +45,7 @@ export function recordingNotifier() {
     accountSuspended: record('accountSuspended'),
     accountRestored: record('accountRestored'),
     reportReviewed: record('reportReviewed'),
+    friendMessage: record('friendMessage'),
     missionPublished: record('missionPublished'),
     settled: async () => [],
   };

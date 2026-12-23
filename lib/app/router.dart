@@ -1,4 +1,6 @@
 import '../features/auth/view/password_page.dart';
+import '../features/chat/friend_chat_page.dart';
+import '../features/learn/learn_cubit.dart';
 import '../features/profile/view/friends_page.dart';
 
 import 'dart:async';
@@ -33,8 +35,13 @@ abstract final class Routes {
   static const settings = '/home/settings';
   static const photo = '/home/profile-photo';
   static const languages = '/home/language-preferences';
+  static const interests = '/home/interests';
   static const editProfile = '/home/edit-profile';
   static const friends = '/home/friends';
+
+  /// The chat of a friendship. Pass the [LearnCubit] as `extra`, so words can
+  /// be saved from it.
+  static String chat(String id) => '$friends/$id';
   static const privacy = '/home/privacy';
 
   static const signedOutPages = {welcome, login, register, verifyEmail, forgot};
@@ -97,7 +104,23 @@ GoRouter buildRouter(SessionCubit session) => GoRouter(
       path: Routes.home,
       builder: (_, _) => const HomeShell(),
       routes: [
-        GoRoute(path: 'friends', builder: (_, _) => const FriendsPage()),
+        GoRoute(
+          path: 'friends',
+          builder: (_, state) => FriendsPage(learn: _learn(state)),
+          routes: [
+            GoRoute(
+              path: ':id',
+              builder: (_, state) {
+                final id = state.pathParameters['id']!;
+                return FriendChatPage(
+                  key: ValueKey(id),
+                  id: id,
+                  learn: _learn(state),
+                );
+              },
+            ),
+          ],
+        ),
         GoRoute(
           path: 'password',
           builder: (_, _) => const PasswordPage(PasswordMode.change),
@@ -116,10 +139,19 @@ GoRouter buildRouter(SessionCubit session) => GoRouter(
           path: 'language-preferences',
           builder: (_, _) => const ProfileEditor(ProfileSection.languages),
         ),
+        GoRoute(
+          path: 'interests',
+          builder: (_, _) => const ProfileEditor(ProfileSection.interests),
+        ),
       ],
     ),
   ],
 );
+
+LearnCubit? _learn(GoRouterState state) => switch (state.extra) {
+  final LearnCubit learn => learn,
+  _ => null,
+};
 
 class _StreamListenable extends ChangeNotifier {
   _StreamListenable(Stream<Object?> stream) {

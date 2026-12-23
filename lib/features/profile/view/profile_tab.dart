@@ -9,26 +9,35 @@ import '../../../core/theme/lingua_theme.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/session/session_cubit.dart';
+import '../../chat/friend_chat.dart';
+import '../../learn/learn_cubit.dart';
 import '../data/models.dart';
 
-/// Figma "14 Profile & Connections": who you are, what you speak, and the
-/// way into preferences and settings.
+/// Figma "14 Profile & Connections": who you are, what partners are matched
+/// on, your friends, and settings. Each part has its own way to change it.
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
-
-  static String _skills(List<LanguageSkill> skills) =>
-      skills.map((s) => '${tr(s.name)} (${levelName(s.level)})').join(', ');
 
   @override
   Widget build(BuildContext context) {
     final profile = context.select((SessionCubit c) => c.state.profile);
     if (profile == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    final joined = profile.joinedAt?.toLocal();
-    final place = [
-      if (profile.country case final country?) tr(country),
-      if (joined != null) tr('Joined {date}', {'date': displayMonth(joined)}),
-    ].join(' · ');
+    const section = SizedBox(height: 22);
+    // A heading with a button is taller by itself.
+    const editable = SizedBox(height: 12);
+
+    Widget edit(String key, String page, String route) => Semantics(
+      label: '${tr('Edit')}: $page',
+      button: true,
+      excludeSemantics: true,
+      onTap: () => context.push(route),
+      child: TextButton(
+        key: ValueKey(key),
+        onPressed: () => context.push(route),
+        child: Text(tr('Edit')),
+      ),
+    );
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -39,126 +48,94 @@ class ProfileTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  _AvatarWithBadge(
-                    name: profile.displayName,
-                    url: profile.avatarUrl,
-                    onTap: () => context.push(Routes.photo),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile.displayName,
-                          style: const TextStyle(
-                            fontSize: 25,
-                            letterSpacing: -1,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          profile.nickname.isEmpty
-                              ? tr('Set your nickname')
-                              : tr('Nickname · {name}', {
-                                  'name': profile.nickname,
-                                }),
-                          style: TextStyle(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (place.isNotEmpty)
-                          Text(
-                            place,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+              _AboutCard(profile),
+              editable,
+              SectionHeading(
+                tr('Languages & goals'),
+                action: edit(
+                  'edit-languages',
+                  tr('Language preferences'),
+                  Routes.languages,
+                ),
               ),
-              if (profile.bio.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Text(profile.bio, style: const TextStyle(height: 1.4)),
-              ],
-              const SizedBox(height: 16),
               Panel(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      tr('Speaks: {languages}', {
-                        'languages': _skills(profile.speaks),
-                      }),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    _Skills(tr('Speaks'), profile.speaks),
+                    const SizedBox(height: 14),
+                    _Skills(tr('Learning'), profile.learning, learning: true),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Divider(height: 1, color: scheme.outline),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      tr('Learning: {languages}', {
-                        'languages': _skills(profile.learning),
-                      }),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    _Fact(tr('Weekly goal'), switch (profile
+                        .weeklyGoalMinutes) {
+                      null => '–',
+                      final m when m % 60 == 0 => tr('{n} hr', {'n': m ~/ 60}),
+                      final m => tr('{n} min', {'n': m}),
+                    }),
+                    const SizedBox(height: 10),
+                    _Fact(
+                      tr('Exchange type'),
+                      profile.exchangeType?.label ?? '–',
                     ),
-                    if (profile.interests.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                  ],
+                ),
+              ),
+              editable,
+              SectionHeading(
+                tr('Interests'),
+                action: edit(
+                  'edit-interests',
+                  tr('Your interests'),
+                  Routes.interests,
+                ),
+              ),
+              Panel(
+                child: profile.interests.isEmpty
+                    ? Text(tr('Shared topics make conversations easier.'))
+                    : Wrap(
+                        spacing: 7,
+                        runSpacing: 8,
                         children: [
                           for (final i in profile.interests)
                             Pill(tr(i.label), color: scheme.secondary),
                         ],
                       ),
-                    ],
-                  ],
-                ),
               ),
-              const SizedBox(height: 22),
-              Text(
-                tr('Connections'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 10),
+              section,
+              SectionHeading(tr('Connections')),
               Panel(
                 padding: EdgeInsets.zero,
                 child: _SettingsRow(
-                  icon: 'User12266',
+                  icon: Icons.group_outlined,
                   label: tr('Friends & requests'),
-                  onTap: () => context.push(Routes.friends),
+                  about: tr('Chat with friends and answer requests'),
+                  unread: context.watch<ChatInbox>().state,
+                  onTap: () => context.push(
+                    Routes.friends,
+                    extra: context.read<LearnCubit>(),
+                  ),
                 ),
               ),
-              const SizedBox(height: 22),
+              section,
+              SectionHeading(tr('Settings')),
               Panel(
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
                     _SettingsRow(
-                      icon: 'User2266',
-                      label: tr('Edit profile'),
-                      onTap: () => context.push(Routes.editProfile),
-                    ),
-                    Divider(height: 1, color: scheme.outline),
-                    _SettingsRow(
-                      icon: 'Languages2266',
-                      label: tr('Language preferences'),
-                      onTap: () => context.push(Routes.languages),
-                    ),
-                    Divider(height: 1, color: scheme.outline),
-                    _SettingsRow(
-                      icon: 'User2266',
+                      icon: Icons.settings_outlined,
                       label: tr('Account settings'),
+                      about: tr('Theme, app language, password and log out'),
                       onTap: () => context.push(Routes.settings),
                     ),
                     Divider(height: 1, color: scheme.outline),
                     _SettingsRow(
-                      icon: 'Shield2266',
+                      icon: Icons.shield_outlined,
                       label: tr('Privacy & safety'),
+                      about: tr('Blocked people and community guidelines'),
                       onTap: () => context.push(Routes.privacy),
                     ),
                   ],
@@ -170,6 +147,162 @@ class ProfileTab extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Photo, names, place and bio, with the button that changes them.
+class _AboutCard extends StatelessWidget {
+  const _AboutCard(this.profile);
+  final Profile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final joined = profile.joinedAt?.toLocal();
+    final place = [
+      if (profile.country case final country?) tr(country),
+      if (joined != null) tr('Joined {date}', {'date': displayMonth(joined)}),
+    ].join(' · ');
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _AvatarWithBadge(
+                name: profile.displayName,
+                url: profile.avatarUrl,
+                onTap: () => context.push(Routes.photo),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.displayName,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        letterSpacing: -.8,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      profile.nickname.isEmpty
+                          ? tr('Set your nickname')
+                          : tr('Nickname · {name}', {'name': profile.nickname}),
+                      style: TextStyle(
+                        color: scheme.tertiary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (place.isNotEmpty)
+                      Text(
+                        place,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (profile.bio.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text(profile.bio, style: const TextStyle(height: 1.4)),
+          ],
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              backgroundColor: scheme.surfaceContainerHighest,
+            ),
+            onPressed: () => context.push(Routes.editProfile),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text(tr('Edit profile')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Languages with their levels under a small label.
+class _Skills extends StatelessWidget {
+  const _Skills(this.label, this.skills, {this.learning = false});
+  final String label;
+  final List<LanguageSkill> skills;
+  final bool learning;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+        ),
+        for (final skill in skills)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: MergeSemantics(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr(skill.name),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Pill(
+                    levelName(skill.level),
+                    color: learning ? scheme.tertiary : scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A label with its value on the right.
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value);
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// The violet avatar with the lime camera badge from the design.
@@ -227,23 +360,39 @@ class _SettingsRow extends StatelessWidget {
   const _SettingsRow({
     required this.icon,
     required this.label,
+    required this.about,
     required this.onTap,
+    this.unread = 0,
   });
 
-  final String icon;
-  final String label;
+  final IconData icon;
+  final int unread;
+
+  /// The page it opens, and what can be done there.
+  final String label, about;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Glyph(icon, size: 18, color: scheme.tertiary),
+      leading: Icon(icon, size: 22, color: scheme.tertiary),
       title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-      trailing: Icon(
-        Icons.chevron_right_rounded,
-        size: 20,
-        color: scheme.onSurfaceVariant,
+      subtitle: Text(
+        about,
+        style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (unread > 0) CountBadge(unread),
+          const SizedBox(width: 6),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: scheme.onSurfaceVariant,
+          ),
+        ],
       ),
       onTap: onTap,
     );

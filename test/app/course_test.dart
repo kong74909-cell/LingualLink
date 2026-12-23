@@ -21,7 +21,9 @@ import 'flow_test.dart' show settle, tapAndSettle;
 import 'match_test.dart' show TestMatch;
 
 /// The course exactly as the migration puts it in the database.
-Course realCourse() {
+Course realCourse() => Course.fromJson(realCourseJson());
+
+LibraryData realCourseJson() {
   final sql = File('supabase/migrations/0008_courses.sql').readAsStringSync();
   final value = RegExp(r"'((?:[^']|'')*)'|\b(\d+|true|false)\b");
   List<List<String>> rows(String table) {
@@ -40,7 +42,7 @@ Course realCourse() {
   }
 
   final words = rows('course_words'), sentences = rows('course_sentences');
-  return Course.fromJson({
+  return {
     'units': [
       for (final [id, level, _, title, emoji] in rows('course_units'))
         {
@@ -76,7 +78,7 @@ Course realCourse() {
           ],
         },
     ],
-  });
+  };
 }
 
 Profile learner({String learning = 'ja', String level = 'beginner'}) {
@@ -425,7 +427,8 @@ void main() {
     expect(find.text('10/30'), findsOneWidget);
     expect(find.text('1/2'), findsOneWidget);
     await tapAndSettle(t, find.text('Vocabulary'));
-    expect(find.text('0 of 4 words said'), findsNWidgets(2));
+    // One level at a time, as in Missions.
+    expect(find.text('0 of 4 words said'), findsOneWidget);
     await tapAndSettle(t, find.text('Food'));
     await tapAndSettle(t, find.byTooltip('Keep in My words'));
     expect(find.text('My words (1)'), findsOneWidget);
@@ -459,6 +462,64 @@ void main() {
     await tapAndSettle(t, find.text('Start · +10 XP'));
     await play(t);
     expect(find.text('Perfect!'), findsOneWidget);
+  });
+
+  testWidgets('only the unit being worked on is unfolded', (t) async {
+    final repo = FakeLearnRepository();
+    await pumpLearn(t, repo: repo);
+    await tapAndSettle(t, key('unit-food'));
+    expect(key('lesson-food-1'), findsNothing);
+    await tapAndSettle(t, key('unit-food'));
+    expect(key('lesson-food-1'), findsOneWidget);
+
+    // Two units in a level: the second waits, folded, until the first is done.
+    final course = realCourse();
+    final beginner = course.level('beginner');
+    await t.pumpWidget(const SizedBox());
+    final real = _RealCourse();
+    await pumpLearn(t, repo: real);
+    expect(key('unit-${beginner[1].id}'), findsOneWidget);
+    expect(key('lesson-${beginner[0].id}-1'), findsOneWidget);
+    expect(key('lesson-${beginner[1].id}-1'), findsNothing);
+    real.data['lessons'] = {
+      for (var n = 1; n <= lessonsPerUnit; n++)
+        Course.key('ja', beginner[0].id, n): 3,
+    };
+    await t.fling(find.text('Learn').first, const Offset(0, 500), 1500);
+    await settle(t);
+    await settle(t);
+    expect(key('lesson-${beginner[0].id}-1'), findsNothing);
+    expect(key('lesson-${beginner[1].id}-1'), findsOneWidget);
+  });
+
+  testWidgets('another language starts at its own level', (t) async {
+    final two = learner().copyWithLearning([
+      ...learner().learning,
+      ...learner(learning: 'ms', level: 'intermediate').learning,
+    ]);
+    await pumpLearn(t, profile: two);
+    await tapAndSettle(t, key('level-advanced'));
+    // Chosen on Progress, not here.
+    await tapAndSettle(t, key('tab-Progress'));
+    await tapAndSettle(t, find.text('Malay'));
+    await tapAndSettle(t, key('tab-Learn'));
+    expect(find.text('Start · Words 1'), findsOneWidget);
+    expect(key('lesson-travel-1'), findsOneWidget);
+    await tapAndSettle(t, find.byType(DropdownButton<LanguageSkill>));
+    await tapAndSettle(t, find.text('Japanese').last);
+    expect(key('lesson-food-1'), findsOneWidget);
+  });
+
+  testWidgets('finished missions come last, with a tick', (t) async {
+    final repo = FakeLearnRepository();
+    repo.data['done'] = ['ja:food:0', 'ja:food:1', 'ja:food:2'];
+    await pumpLearn(t, repo: repo);
+    double top(String title) => t.getTopLeft(find.text(title)).dy;
+    expect(
+      top('Ordering Food at a Restaurant'),
+      greaterThan(top('Weekend Plans')),
+    );
+    expect(find.text('Beginner · 10 min · Completed'), findsOneWidget);
   });
 
   testWidgets('Malay words are typed from the intermediate level', (t) async {
@@ -547,4 +608,10 @@ void main() {
     await tapAndSettle(t, find.text('Retry'));
     expect(find.text('Daily quests'), findsOneWidget);
   });
+}
+
+/// The lessons that are really in the database.
+class _RealCourse extends FakeLearnRepository {
+  @override
+  Future<LibraryData> course() async => realCourseJson();
 }

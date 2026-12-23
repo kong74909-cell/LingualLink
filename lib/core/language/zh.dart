@@ -106,6 +106,9 @@ const zh = {
   'Weekly goal': '每周目标',
   'Learning': '正在学习',
   'Interests': '兴趣',
+  'Keep learning': '继续学习',
+  'Word of the day': '每日一词',
+  'Say it': '说说看',
   'Your languages': '你的语言',
   'Your interests': '你的兴趣',
   'Learning {language} · {level}': '正在学{language} · {level}',
@@ -140,6 +143,20 @@ const zh = {
   'Practise together or help someone in a language you speak.':
       '一起练习，或用你会说的语言帮助别人。',
   'Open practice': '自由练习',
+  'Choose one language': '只选一种语言',
+  'Missions to do together': '可以一起完成的任务',
+  'Recent calls': '最近的通话',
+  'See all': '查看全部',
+  'How it works': '怎么进行',
+  'Choose how to match': '选择配对方式',
+  'Quick Match looks in all your languages. With Preference Match you choose the language, level and topics.':
+      '快速配对会在你的所有语言里找伙伴；条件配对由你选择语言、程度和话题。',
+  'You both accept': '双方都接受',
+  'You see each other’s nickname, languages and interests first. The call starts only when both accept.':
+      '你们会先看到对方的昵称、语言和兴趣，双方都接受后通话才会开始。',
+  'Talk and practise': '开始对话练习',
+  'Talk by video and chat. Your speaking time counts towards your weekly goal.':
+      '用视频和文字聊天练习，对话时间会计入每周目标。',
   'Preference Match': '条件配对',
   'Choose level, interests and exchange type.': '选择程度、兴趣和交流方式。',
   'You can decline a match or leave at any time.': '你可以随时拒绝配对或离开。',
@@ -276,8 +293,11 @@ const zh = {
   'Saved to My words': '已存到“我的单词”',
 
   // Lessons
-  'Tap a microphone, listen to the word, then say it. A word is done when your phone understands you.':
-      '点麦克风，先听单词，再跟着说。手机听懂了，这个单词就算完成。',
+  'Say the next words': '说接下来的单词',
+  'Listen to a word, then say it. It is done when your phone understands you.':
+      '先听单词，再说出来。手机听懂了就算完成。',
+  'Lessons': '课程',
+  'No mistakes': '零错误',
   '{done} of {total} words said': '已说对 {done}/{total} 个单词',
   'Practise saying {words}': '练习说：{words}',
   'Said correctly': '已说对',
@@ -409,6 +429,14 @@ const zh = {
   'Finish a lesson or a call, say a course word, check off an objective or save a word to check in automatically.':
       '完成一课或一次通话、说对一个课程单词、勾选一个目标或保存一个单词，都会自动打卡。',
   'Your progress': '你的进度',
+  'All time': '累计',
+  '{n}s': '{n}秒',
+  '{n} min to go': '还差 {n} 分钟',
+  'Goal reached!': '目标达成！',
+  'No XP in this week.': '这周没有 XP。',
+  'No speaking time in this week.': '这周没有对话时间。',
+  'Week before · {amount}': '前一周 · {amount}',
+  'Tap a call to add that partner as a friend.': '点一下通话，可以把对方加为好友。',
   'Total speaking': '总对话时间',
   'Missions done': '完成的任务',
   '{n}-day streak': '连续 {n} 天',
@@ -429,9 +457,12 @@ const zh = {
   'Joined {date}': '{date}加入',
   'Set your nickname': '设置昵称',
   'Nickname · {name}': '昵称 · {name}',
-  'Speaks: {languages}': '会说：{languages}',
-  'Learning: {languages}': '正在学：{languages}',
-  'Connections': '账号与好友',
+  'Connections': '好友',
+  'Languages & goals': '语言与目标',
+  'Settings': '设置',
+  'Chat with friends and answer requests': '和好友聊天、回应好友请求',
+  'Theme, app language, password and log out': '主题、应用语言、密码和退出登录',
+  'Blocked people and community guidelines': '已屏蔽的人和社区守则',
   'Friends & requests': '好友与请求',
   'Edit profile': '编辑个人资料',
   'Language preferences': '学习语言设置',
@@ -450,8 +481,8 @@ const zh = {
   'Friend request sent.': '好友请求已发送。',
   'Remove friend?': '删除好友？',
   'Accept request?': '接受请求？',
-  'You and {name} will only see each other’s nicknames.':
-      '你和 {name} 将只能看到彼此的昵称。',
+  'You and {name} will only see each other’s nicknames, and your messages will be deleted for both of you.':
+      '你和 {name} 将只能看到彼此的昵称，两边的聊天消息也都会删除。',
   'You and {name} will be able to see each other’s real names.':
       '你和 {name} 将能看到彼此的真实姓名。',
   'After a call, tap Add friend in the summary or select a call in Progress → History.':
@@ -466,6 +497,28 @@ const zh = {
   'Requests': '收到的请求',
   'Sent requests': '已发送的请求',
 
+  // Chat with friends
+  'New message': '新消息',
+  'A friend sent you a message.': '有好友给你发了消息。',
+  '{n} unread': '{n} 条未读',
+  'Tap to start chatting': '点一下开始聊天',
+  'You: {text}': '你：{text}',
+  'More': '更多',
+  'Yesterday': '昨天',
+  'Sending…': '发送中…',
+  'Not sent. Tap to try again.': '没有发送成功，点一下重试。',
+  "This message can't be read any more.": '这条消息已无法读取。',
+  "Can't reach LinguaLink. Trying again…": '连不上 LinguaLink，正在重试…',
+  'Messages are encrypted on our server. They are deleted for both of you when you stop being friends.':
+      '消息在服务器上加密保存。你们不再是好友时，两边的消息都会删除。',
+  'You stop being friends, and your messages are deleted.':
+      '你们将不再是好友，聊天消息也会删除。',
+  "Your report goes to the LinguaLink team. {name} isn't told who reported them. The team doesn't see your messages, so add anything they should know.":
+      '举报会交给 LinguaLink 团队，{name} 不会知道是谁举报的。团队看不到你们的消息，请补充需要让他们知道的内容。',
+  'This chat is no longer available. You can only message your friends.':
+      '这个聊天已无法使用。你只能给好友发消息。',
+  'You are sending messages too fast. Wait a moment.': '你发得太快了，请稍等一下。',
+
   // Privacy and safety
   'When you practise saying a word, the speech service of your phone (Google on most phones) turns your voice into text, and may do so online. LinguaLink only keeps which words you said correctly, never a recording.': '练习发音时，手机的语音服务（大部分手机是 Google）会把你的声音变成文字，过程可能需要联网。LinguaLink 只记录你说对了哪些单词，不会保存录音。',
   'Unblock {name}?': '取消屏蔽 {name}？',
@@ -476,7 +529,7 @@ const zh = {
   "People you block are never matched with you, and they aren't told. To block or report someone, use the buttons on the summary after a call.":
       '你屏蔽的人不会再和你配对，对方也不会收到通知。要屏蔽或举报某人，请使用通话结束后总结页上的按钮。',
   'What LinguaLink keeps': 'LinguaLink 会保留什么',
-  'Who you practised with and when, so a report can point to a real call. Audio and video are never stored. Chat messages are encrypted while they wait on our server, and deleted once delivered or when the call ends. Your date of birth is never shown to other people.': '我们会保留你和谁、在什么时候练习过，这样举报时才能对应到真实的通话。声音和视频不会被保存。聊天消息在服务器上等待送达时会加密，送达后或通话结束时就会删除。你的出生日期不会让其他人看到。',
+  'Who you practised with and when, so a report can point to a real call. Audio and video are never stored. Chat messages in a call are encrypted while they wait on our server, and deleted once delivered or when the call ends. Messages between friends are encrypted and kept until you stop being friends. Your date of birth is never shown to other people.': '我们会保留你和谁、在什么时候练习过，这样举报时才能对应到真实的通话。声音和视频不会被保存。通话里的聊天消息在服务器上等待送达时会加密，送达后或通话结束时就会删除。好友之间的消息会加密保存，直到你们不再是好友。你的出生日期不会让其他人看到。',
   'Community guidelines': '社区守则',
   'Blocked people are not available.': '无法查看已屏蔽的人。',
   "You haven't blocked anyone.": '你还没有屏蔽任何人。',

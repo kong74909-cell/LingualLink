@@ -77,6 +77,40 @@ class Course {
           orElse: () => courseLevels.last,
         );
   }
+
+  /// The first lesson of the current level that is not done yet, or null when
+  /// all of them are. It is always open: the one before it is done.
+  ({CourseUnit unit, int number})? next(
+    Map<String, int> done,
+    String own,
+    String code,
+  ) {
+    for (final unit in level(currentLevel(done, own, code))) {
+      for (var n = 1; n <= lessonsPerUnit; n++) {
+        if (!done.containsKey(key(code, unit.id, n))) {
+          return (unit: unit, number: n);
+        }
+      }
+    }
+    return null;
+  }
+
+  /// A word of [level] for this date: another unit every day, until every
+  /// word had its turn.
+  ({CourseUnit unit, CourseWord word})? wordOf(DateTime date, String level) {
+    final units = this.level(level).where((u) => u.words.isNotEmpty).toList();
+    if (units.isEmpty) return null;
+    final day = DateTime.utc(
+      date.year,
+      date.month,
+      date.day,
+    ).difference(DateTime.utc(2026)).inDays;
+    final unit = units[day % units.length];
+    return (
+      unit: unit,
+      word: unit.words[day ~/ units.length % unit.words.length],
+    );
+  }
 }
 
 class CourseUnit {

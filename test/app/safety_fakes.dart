@@ -7,6 +7,10 @@ class FakeSafetyRepository extends Fake implements SafetyRepository {
   FakeSafetyRepository({List<BlockedPerson> blocked = const []})
     : people = [...blocked];
 
+  /// Only for what asks first; nothing is sent.
+  @override
+  final ApiClient api = _NoApi();
+
   final List<BlockedPerson> people;
   final reports = <Map<String, Object?>>[];
   final blockedSessions = <String>[];
@@ -47,3 +51,5 @@ class FakeSafetyRepository extends Fake implements SafetyRepository {
     people.removeWhere((p) => p.id == id);
   }
 }
+
+class _NoApi extends Fake implements ApiClient {}

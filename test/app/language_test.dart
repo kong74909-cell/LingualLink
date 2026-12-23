@@ -11,6 +11,7 @@ import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/core/validation/validators.dart';
 import 'package:lingual_link/core/widgets/widgets.dart';
+import 'package:lingual_link/features/chat/friend_chat.dart';
 import 'package:lingual_link/features/learn/course.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
 import 'package:lingual_link/features/learn/speech.dart';
@@ -24,10 +25,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'course_test.dart' show key, play, realCourse;
+import 'chat_fakes.dart';
 import 'fakes.dart';
 import 'flow_test.dart' show settle, tapAndSettle;
 import 'match_test.dart' show TestMatch, offer;
-import 'safety_fakes.dart';
 
 Future<void> pumpApp(
   WidgetTester t, {
@@ -35,6 +36,8 @@ Future<void> pumpApp(
   FakeAuthRepository? auth,
   TestMatch? match,
   Speech? speech,
+  FakeChats? chats,
+  FriendsSafety? friends,
   Size size = const Size(390, 844),
 }) async {
   t.view.physicalSize = size;
@@ -49,16 +52,21 @@ Future<void> pumpApp(
         RepositoryProvider<LearnRepository>.value(value: FakeLearnRepository()),
         RepositoryProvider<MatchRepository>.value(value: match ?? TestMatch()),
         RepositoryProvider<Speech>.value(value: speech ?? FakeSpeech()),
+        RepositoryProvider<FriendChatRepository>.value(
+          value: chats ?? FakeChats(),
+        ),
         RepositoryProvider<SafetyRepository>.value(
-          value: FakeSafetyRepository(
-            blocked: [
-              BlockedPerson(
-                id: 'b',
-                displayName: 'Lee',
-                blockedAt: DateTime(2026, 12, 3),
+          value:
+              friends ??
+              FriendsSafety(
+                blocked: [
+                  BlockedPerson(
+                    id: 'b',
+                    displayName: 'Lee',
+                    blockedAt: DateTime(2026, 12, 3),
+                  ),
+                ],
               ),
-            ],
-          ),
         ),
       ],
       child: LinguaLinkApp(
@@ -230,8 +238,8 @@ void main() {
     expect(find.text('App language'), findsNothing);
     await tapAndSettle(t, find.byTooltip('返回'));
     expect(find.text('首页'), findsOneWidget);
-    expect(find.text('会说：英文 (母语)'), findsOneWidget);
-    expect(find.text('正在学：日文 (初级)'), findsOneWidget);
+    expect(find.bySemanticsLabel('英文\n母语'), findsOneWidget);
+    expect(find.bySemanticsLabel('日文\n初级'), findsOneWidget);
 
     await choose(t, AppLanguage.ms);
     expect(find.text('Bahasa aplikasi'), findsOneWidget);
@@ -334,7 +342,23 @@ void main() {
       t.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
       final speech = FakeSpeech();
-      await pumpApp(t, size: size, speech: speech);
+      final chats = FakeChats()..count = 3;
+      final friends = FriendsSafety();
+      final now = DateTime.now();
+      friends.api.rows.addAll([
+        {'id': 'r', 'state': 'received', 'nickname': 'Mei'},
+        {'id': 's', 'state': 'sent', 'nickname': 'Ana'},
+        friendRow('f1', 'Naomi Sato', 'Nao'),
+        friendRow('f2', 'Kenji Ito', 'Ken', unread: 3, at: now),
+        friendRow('f3', 'Sol Kim', 'Sol', text: 'Hi', mine: true, at: now),
+      ]);
+      await pumpApp(
+        t,
+        size: size,
+        speech: speech,
+        chats: chats,
+        friends: friends,
+      );
       await choose(t, language);
       final left = <String, Set<String>>{};
       void check(String page, {Set<String> own = const {}}) {
@@ -357,6 +381,39 @@ void main() {
       await settle(t);
       await back();
       check('Profile');
+      await tapAndSettle(t, find.text(texts['Friends & requests']!));
+      check('Friends');
+      await tapAndSettle(t, find.byTooltip(texts['More']!).first);
+      check('Friend menu');
+      await tapAndSettle(t, find.text(texts['Remove friend']!));
+      check('Remove friend');
+      await tapAndSettle(t, find.text(texts['Cancel']!).last);
+      await tapAndSettle(t, key('friend-f1'));
+      check('Empty chat');
+      chats
+        ..add('Hi', at: now.subtract(const Duration(days: 1)))
+        ..add(null)
+        ..down = chatOffline;
+      await t.enterText(find.byType(TextField), 'Hello');
+      await tapAndSettle(t, find.byTooltip(texts['Send']!));
+      chats.drop(chatOffline);
+      await settle(t);
+      check('Chat');
+      for (final action in ['Report', 'Block']) {
+        await tapAndSettle(t, find.byTooltip(texts['More']!));
+        await tapAndSettle(t, find.text(texts[action]!));
+        check('$action a friend');
+        await t.binding.handlePopRoute();
+        await settle(t);
+      }
+      chats.drop(chatGone);
+      await t.pump(const Duration(seconds: 16));
+      await settle(t);
+      check('Chat that is over');
+      expect(find.byType(TextField), findsNothing);
+      chats.down = null;
+      await back();
+      await back();
 
       await tapAndSettle(t, find.text(texts['Edit profile']!));
       check('Edit profile');
@@ -370,8 +427,11 @@ void main() {
       expect(find.text(texts['Japan']!), findsOneWidget);
       await tapAndSettle(t, find.byType(CloseButton));
 
-      await tapAndSettle(t, find.text(texts['Language preferences']!));
+      await tapAndSettle(t, key('edit-languages'));
       check('Language preferences');
+      await tapAndSettle(t, find.byType(CloseButton));
+      await tapAndSettle(t, key('edit-interests'));
+      check('Your interests');
       await tapAndSettle(t, find.byType(CloseButton));
       await tapAndSettle(t, find.text(texts['Privacy & safety']!));
       check('Privacy & safety');
@@ -403,7 +463,7 @@ void main() {
       check('Lesson result');
       await tapAndSettle(t, find.text(texts['Continue']!));
       await tapAndSettle(t, find.text(texts['Vocabulary']!));
-      check('Vocabulary');
+      check('Vocabulary', own: {'English'});
       speech.hasVoice = false;
       await tapAndSettle(t, key('speak-food'));
       check('Pronunciation');
@@ -424,11 +484,11 @@ void main() {
       check('Pronunciation result');
       await tapAndSettle(t, find.text(texts['Continue']!));
       await tapAndSettle(t, find.text(texts['Food']!));
-      check('Course words');
+      check('Course words', own: {'English'});
       await tapAndSettle(t, find.textContaining('(0)'));
-      check('My words');
+      check('My words', own: {'English'});
       await tapAndSettle(t, find.byTooltip(texts['Add word']!));
-      check('Add word');
+      check('Add word', own: {'English'});
       expect(left, isEmpty);
     });
   }

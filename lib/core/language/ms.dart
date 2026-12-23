@@ -106,6 +106,9 @@ const ms = {
   'Weekly goal': 'Sasaran mingguan',
   'Learning': 'Sedang belajar',
   'Interests': 'Minat',
+  'Keep learning': 'Teruskan belajar',
+  'Word of the day': 'Perkataan hari ini',
+  'Say it': 'Sebutkan',
   'Your languages': 'Bahasa anda',
   'Your interests': 'Minat anda',
   'Learning {language} · {level}': 'Belajar {language} · {level}',
@@ -139,6 +142,17 @@ const ms = {
   'Practise together or help someone in a language you speak.':
       'Berlatih bersama atau bantu seseorang dalam bahasa yang anda tuturkan.',
   'Open practice': 'Latihan bebas',
+  'Choose one language': 'Pilih satu bahasa',
+  'Missions to do together': 'Misi untuk dibuat bersama',
+  'Recent calls': 'Panggilan terkini',
+  'See all': 'Lihat semua',
+  'How it works': 'Cara ia berfungsi',
+  'Choose how to match': 'Pilih cara padanan',
+  'Quick Match looks in all your languages. With Preference Match you choose the language, level and topics.': 'Padanan Pantas mencari dalam semua bahasa anda. Dengan Padanan Pilihan, anda memilih bahasa, tahap dan topik.',
+  'You both accept': 'Kedua-dua pihak terima',
+  'You see each other’s nickname, languages and interests first. The call starts only when both accept.': 'Anda melihat nama samaran, bahasa dan minat masing-masing dahulu. Panggilan bermula hanya apabila kedua-duanya menerima.',
+  'Talk and practise': 'Berbual dan berlatih',
+  'Talk by video and chat. Your speaking time counts towards your weekly goal.': 'Berbual melalui video dan sembang. Masa bertutur anda dikira ke arah matlamat mingguan.',
   'Preference Match': 'Padanan Pilihan',
   'Choose level, interests and exchange type.':
       'Pilih tahap, minat dan jenis pertukaran.',
@@ -282,7 +296,10 @@ const ms = {
   'Saved to My words': 'Disimpan dalam Perkataan saya',
 
   // Lessons
-  'Tap a microphone, listen to the word, then say it. A word is done when your phone understands you.': 'Ketik mikrofon, dengar perkataan itu, kemudian sebutkannya. Perkataan selesai apabila telefon anda memahami anda.',
+  'Say the next words': 'Sebut perkataan seterusnya',
+  'Listen to a word, then say it. It is done when your phone understands you.': 'Dengar perkataan, kemudian sebutkannya. Ia selesai apabila telefon memahami anda.',
+  'Lessons': 'Pelajaran',
+  'No mistakes': 'Tanpa silap',
   '{done} of {total} words said': '{done} daripada {total} perkataan disebut',
   'Practise saying {words}': 'Latih menyebut {words}',
   'Said correctly': 'Disebut dengan betul',
@@ -421,6 +438,15 @@ const ms = {
   'Speaking time': 'Masa bertutur',
   'Finish a lesson or a call, say a course word, check off an objective or save a word to check in automatically.': 'Tamatkan pelajaran atau panggilan, sebut perkataan kursus, tandakan objektif atau simpan perkataan untuk daftar masuk secara automatik.',
   'Your progress': 'Kemajuan anda',
+  'All time': 'Keseluruhan',
+  '{n}s': '{n}s',
+  '{n} min to go': '{n} min lagi',
+  'Goal reached!': 'Matlamat tercapai!',
+  'No XP in this week.': 'Tiada XP pada minggu ini.',
+  'No speaking time in this week.': 'Tiada masa bertutur pada minggu ini.',
+  'Week before · {amount}': 'Minggu sebelumnya · {amount}',
+  'Tap a call to add that partner as a friend.':
+      'Ketik panggilan untuk menambah rakan itu sebagai kawan.',
   'Total speaking': 'Jumlah bertutur',
   'Missions done': 'Misi selesai',
   '{n}-day streak': '{n} hari berturut-turut',
@@ -443,9 +469,15 @@ const ms = {
   'Joined {date}': 'Menyertai pada {date}',
   'Set your nickname': 'Tetapkan nama panggilan',
   'Nickname · {name}': 'Nama panggilan · {name}',
-  'Speaks: {languages}': 'Bertutur: {languages}',
-  'Learning: {languages}': 'Sedang belajar: {languages}',
   'Connections': 'Hubungan',
+  'Languages & goals': 'Bahasa & matlamat',
+  'Settings': 'Tetapan',
+  'Chat with friends and answer requests':
+      'Berbual dengan kawan dan jawab permintaan',
+  'Theme, app language, password and log out':
+      'Tema, bahasa aplikasi, kata laluan dan log keluar',
+  'Blocked people and community guidelines':
+      'Orang yang disekat dan garis panduan komuniti',
   'Friends & requests': 'Kawan & permintaan',
   'Edit profile': 'Edit profil',
   'Language preferences': 'Keutamaan bahasa',
@@ -464,8 +496,7 @@ const ms = {
   'Friend request sent.': 'Permintaan kawan dihantar.',
   'Remove friend?': 'Buang kawan?',
   'Accept request?': 'Terima permintaan?',
-  'You and {name} will only see each other’s nicknames.':
-      'Anda dan {name} hanya akan melihat nama panggilan masing-masing.',
+  'You and {name} will only see each other’s nicknames, and your messages will be deleted for both of you.': 'Anda dan {name} hanya akan melihat nama panggilan masing-masing, dan mesej anda akan dipadam untuk kedua-dua pihak.',
   'You and {name} will be able to see each other’s real names.':
       'Anda dan {name} akan dapat melihat nama sebenar masing-masing.',
   'After a call, tap Add friend in the summary or select a call in Progress → History.': 'Selepas panggilan, ketik Tambah kawan dalam ringkasan atau pilih panggilan di Kemajuan → Sejarah.',
@@ -480,6 +511,27 @@ const ms = {
   'Requests': 'Permintaan',
   'Sent requests': 'Permintaan dihantar',
 
+  // Chat with friends
+  'New message': 'Mesej baharu',
+  'A friend sent you a message.': 'Seorang kawan menghantar mesej kepada anda.',
+  '{n} unread': '{n} belum dibaca',
+  'Tap to start chatting': 'Ketik untuk mula berbual',
+  'You: {text}': 'Anda: {text}',
+  'More': 'Lagi',
+  'Yesterday': 'Semalam',
+  'Sending…': 'Menghantar…',
+  'Not sent. Tap to try again.': 'Tidak dihantar. Ketik untuk cuba lagi.',
+  "This message can't be read any more.": 'Mesej ini tidak dapat dibaca lagi.',
+  "Can't reach LinguaLink. Trying again…":
+      'Tidak dapat menghubungi LinguaLink. Mencuba lagi…',
+  'Messages are encrypted on our server. They are deleted for both of you when you stop being friends.': 'Mesej disulitkan di pelayan kami. Mesej dipadam untuk anda berdua apabila anda tidak lagi berkawan.',
+  'You stop being friends, and your messages are deleted.':
+      'Anda tidak lagi berkawan, dan mesej anda dipadam.',
+  "Your report goes to the LinguaLink team. {name} isn't told who reported them. The team doesn't see your messages, so add anything they should know.": 'Laporan anda dihantar kepada pasukan LinguaLink. {name} tidak diberitahu siapa yang melaporkan. Pasukan tidak melihat mesej anda, jadi tambah apa-apa yang mereka perlu tahu.',
+  'This chat is no longer available. You can only message your friends.': 'Sembang ini tidak lagi tersedia. Anda hanya boleh menghantar mesej kepada kawan.',
+  'You are sending messages too fast. Wait a moment.':
+      'Anda menghantar mesej terlalu cepat. Tunggu sebentar.',
+
   // Privacy and safety
   'When you practise saying a word, the speech service of your phone (Google on most phones) turns your voice into text, and may do so online. LinguaLink only keeps which words you said correctly, never a recording.': 'Apabila anda berlatih menyebut perkataan, perkhidmatan pertuturan telefon anda (Google pada kebanyakan telefon) menukar suara anda kepada teks dan mungkin melakukannya dalam talian. LinguaLink hanya menyimpan perkataan yang anda sebut dengan betul, bukan rakaman.',
   'Unblock {name}?': 'Nyahsekat {name}?',
@@ -490,7 +542,7 @@ const ms = {
   'Blocked people': 'Orang yang disekat',
   "People you block are never matched with you, and they aren't told. To block or report someone, use the buttons on the summary after a call.": 'Orang yang anda sekat tidak akan dipadankan dengan anda dan tidak akan diberitahu. Untuk menyekat atau melaporkan seseorang, gunakan butang pada ringkasan selepas panggilan.',
   'What LinguaLink keeps': 'Apa yang LinguaLink simpan',
-  'Who you practised with and when, so a report can point to a real call. Audio and video are never stored. Chat messages are encrypted while they wait on our server, and deleted once delivered or when the call ends. Your date of birth is never shown to other people.': 'Dengan siapa dan bila anda berlatih, supaya laporan dapat merujuk kepada panggilan sebenar. Audio dan video tidak pernah disimpan. Mesej sembang disulitkan semasa menunggu di pelayan kami, dan dipadamkan sebaik sahaja dihantar atau apabila panggilan tamat. Tarikh lahir anda tidak pernah ditunjukkan kepada orang lain.',
+  'Who you practised with and when, so a report can point to a real call. Audio and video are never stored. Chat messages in a call are encrypted while they wait on our server, and deleted once delivered or when the call ends. Messages between friends are encrypted and kept until you stop being friends. Your date of birth is never shown to other people.': 'Dengan siapa dan bila anda berlatih, supaya laporan boleh merujuk panggilan sebenar. Audio dan video tidak pernah disimpan. Mesej sembang dalam panggilan disulitkan semasa menunggu di pelayan kami, dan dipadam selepas dihantar atau apabila panggilan tamat. Mesej antara kawan disulitkan dan disimpan sehingga anda tidak lagi berkawan. Tarikh lahir anda tidak pernah ditunjukkan kepada orang lain.',
   'Community guidelines': 'Garis panduan komuniti',
   'Blocked people are not available.':
       'Senarai orang yang disekat tidak tersedia.',
