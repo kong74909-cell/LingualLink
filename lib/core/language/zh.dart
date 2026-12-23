@@ -148,6 +148,8 @@ const zh = {
   'Target language': '目标语言',
   'Partner level': '伙伴的程度',
   'Topics · optional': '话题 · 可不选',
+  'With Any, you can also meet someone who is learning the same language. Choose Fluent to meet fluent speakers only.':
+      '选“不限”时，也可能遇到学同一种语言的人。只想要流利的伙伴，请选“流利”。',
   'Start matching': '开始配对',
   'Looking for a partner…': '正在寻找伙伴…',
   'Your partner declined': '对方拒绝了',

@@ -27,7 +27,7 @@ function test(name, run) {
   }
 }
 
-async function fixture({relay}={}) {
+async function fixture({relay,skills={}}={}) {
   await db.reset();
   for (const name of ['a','b','c','d','x']) await db.addMember(idOf(name),name);
   const libraries = new Map();
@@ -44,6 +44,7 @@ async function fixture({relay}={}) {
         onboardingCompleted:true, interests:[{id:1},{id:2}],
         speaks:[{languageId:reverse?2:1,name:reverse?'Malay':'English',level:'native'}],
         learning:[{languageId:reverse?1:2,name:reverse?'English':'Malay',level:'beginner'}],
+        ...skills[name],
       };
     },
     async getAccountStatus(){return 'active';},
@@ -122,7 +123,7 @@ test('Preference Match enforces level, topic and exchange for both sides',async(
   const {a,b,c,user}=await fixture();
   const fellow={...pref,exchange:'fellow',level:'beginner'};
   const first=(await a.join(fellow).expect(200)).body;
-  for(const input of [{...fellow,topics:[2]}, {...fellow,level:'advanced'},pref]){
+  for(const input of [{...fellow,topics:[2]}, {...fellow,level:'advanced'},{...pref,level:'fluent'}]){
     const other=(await c.join(input)).body;
     assert.equal(other.state,'searching');
     await c.leave(other.ticket);
@@ -138,10 +139,66 @@ test('one-way requires an open fluent speaker, stale tickets cannot cancel a new
   const {a,b,c}=await fixture();
   const old=(await a.join()).body;
   await a.leave(old.ticket);
-  await a.join({...pref,exchange:'one_way'});
+  await a.join({...pref,exchange:'one_way',level:'fluent'});
   await a.leave(old.ticket);
   assert.equal((await c.join()).body.state,'searching');
   assert.equal((await b.join()).body.exchange,'one_way');
+});
+
+const skill=(languageId,name,level='beginner')=>({languageId,name,level});
+const [english,malay,mandarin,tamil,japanese]=
+  ['English','Malay','Mandarin','Tamil','Japanese'].map((name,i)=>skill(i+1,name));
+const native=s=>({...s,level:'native'});
+
+test('two people who choose the same language are matched, whatever exchange they prefer',async()=>{
+  const {a,c}=await fixture();
+  const kinds=['mutual','one_way','fellow'];
+  for (const mine of kinds) for (const theirs of kinds) {
+    const search=exchange=>({...pref,exchange,topics:[]});
+    const first=(await a.join(search(mine))).body;
+    const {body}=await c.join(search(theirs));
+    assert.deepEqual([body.state,body.exchange,body.languages],['found','fellow',['Malay']],`${mine} and ${theirs}`);
+    await c.leave(body.ticket);
+    await a.leave(first.ticket);
+  }
+});
+
+test('Quick Match looks in every language a member is learning',async()=>{
+  // Malay is not the first language of either.
+  const {a,c,sent}=await fixture({skills:{
+    a:{speaks:[native(english)],learning:[japanese,mandarin,malay]},
+    c:{speaks:[native(english)],learning:[tamil,malay]},
+  }});
+  await a.join({...quick,languageId:5});
+  const {body}=await c.join({...quick,languageId:4});
+  assert.deepEqual([body.state,body.exchange,body.languages],['found','fellow',['Malay']]);
+  assert.equal(sent[0][2],'Malay');
+});
+
+test('Quick Match lets a speaker help a learner who is also open',async()=>{
+  const {a,c,user}=await fixture({skills:{
+    a:{speaks:[native(mandarin)],learning:[malay]},
+    c:{speaks:[native(english)],learning:[japanese,mandarin]},
+    d:{speaks:[native(tamil)],learning:[japanese]},
+  }});
+  await a.join();
+  // Nothing in common with a: neither speaks what the other learns.
+  assert.equal((await user('d').join()).body.state,'searching');
+  // c could be a fellow learner of Japanese or be helped with Mandarin; a has
+  // waited longer.
+  const {body}=await c.join();
+  assert.deepEqual([body.state,body.exchange,body.languages,body.partner.nickname],
+    ['found','one_way',['Mandarin'],'a']);
+});
+
+test('a partner who is exactly what both asked for comes before one who only fits',async()=>{
+  const {a,b,c}=await fixture({skills:{c:{speaks:[native(tamil)],learning:[malay]}}});
+  const mutual={...pref,topics:[]};
+  // c also learns Malay and has waited longer, but b makes it a real exchange.
+  await c.join(mutual);
+  assert.equal((await b.join({...mutual,languageId:1})).body.state,'searching');
+  const {body}=await a.join(mutual);
+  assert.deepEqual([body.exchange,body.partner.nickname],['mutual','b']);
 });
 
 test('requires authentication, active profile and actual profile selections',async()=>{
