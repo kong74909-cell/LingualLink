@@ -153,29 +153,32 @@ is: accounts, lessons and chats are in Supabase, so nothing is moved.
 
 ### Put the admin panel online
 
-`render.yaml` also makes `lingualink-admin`, the website in `../admin`. It is
-only files, so it is free and never sleeps, but its data comes from the API,
-which does.
+The admin panel in `../admin` is only files, so
+[GitHub Pages](https://docs.github.com/pages) shows them for free and it never
+sleeps. Its data comes from the API, which does.
+[`admin-panel.yml`](../.github/workflows/admin-panel.yml) tests, builds and
+publishes it.
 
-1. Render makes the website when it reads the new `render.yaml`. It takes the
-   Supabase address from the API.
-2. Open **lingualink-admin → Environment** and set
-   `VITE_SUPABASE_PUBLISHABLE_KEY` to `SUPABASE_PUBLISHABLE_KEY` from
-   `../config/dev.json`. Never use the secret key: everyone can read what is in
-   a website.
-3. Choose **Save, rebuild, and deploy**. The values are built into the files, so
-   a change needs a new build.
-4. Open the address and sign in with an admin account.
+1. The **owner** of the repository opens **Settings → Pages** and chooses
+   **GitHub Actions** under *Source*. This is needed once.
+2. Under **Settings → Secrets and variables → Actions → Variables**, add
+   `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`: the same as
+   `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `../config/dev.json`. Never
+   use the secret key: everyone can read what is in a website.
+3. Under **Actions → Admin panel**, press **Run workflow**. When it is green,
+   the panel is at `https://<owner>.github.io/<repository>/`.
+4. Open it and sign in with an admin account.
 
-- **Another address:** when Render gives the website another name, put that in
-  `CORS_ORIGINS` in `render.yaml`. The API answers no other website, and the
-  panel says it cannot reach the API. The API's own address is in
-  `VITE_API_URL`.
+- **Updating:** a push to `main` that changes `admin/` publishes the panel by
+  itself. Update the API first when the panel needs something new from it.
+- **Another address:** put it in `CORS_ORIGINS` in `render.yaml`, without the
+  folder (`https://<owner>.github.io`). The API answers no other website, and
+  the panel would say it cannot reach the API. The API's own address is in
+  `admin-panel.yml`.
 - **Who gets in:** everyone can open the sign-in page, but the API checks the
   admin role on every request. Give admin accounts long passwords that are used
-  nowhere else.
-- **Updating:** press **Manual Deploy → Deploy latest commit** here too, after
-  the API.
+  nowhere else. All Pages websites of one owner share their saved sign-ins, so
+  do not publish other people's code under the same account.
 
 ## Test
 

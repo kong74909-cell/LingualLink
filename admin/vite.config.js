@@ -23,6 +23,8 @@ export default defineConfig(({ mode }) => {
   const app = appConfig();
   const supabaseUrl = env.VITE_SUPABASE_URL || app.SUPABASE_URL || '';
   return {
+    // GitHub Pages serves the panel from a folder, /LingualLink/.
+    base: './',
     plugins: [
       react(),
       {
