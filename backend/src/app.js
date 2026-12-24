@@ -36,7 +36,9 @@ export function createApp({
   const app = express();
   app.set('trust proxy', trustProxy);
   app.use(helmet());
-  app.use(cors({ origin: corsOrigins.length ? corsOrigins : false }));
+  // Browsers ask before each kind of request from another site; they may
+  // remember the answer for two hours.
+  app.use(cors({ origin: corsOrigins.length ? corsOrigins : false, maxAge: 7200 }));
   app.use(express.json({ limit: '100kb' }));
   app.use('/api/', perAddress({ identifier: 'address', minutes: 15, limit: 6000 }));
 

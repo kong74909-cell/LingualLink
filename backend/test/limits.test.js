@@ -78,3 +78,21 @@ test('The host sets the number of proxies', () => {
   assert.equal(loadConfig({ ...env, TRUST_PROXY: '3' }).trustProxy, 3);
   assert.throws(() => loadConfig({ ...env, TRUST_PROXY: 'yes' }), /TRUST_PROXY/);
 });
+
+test('Only the admin panel’s own address may call the API from a browser', async () => {
+  const panel = 'https://admin.example';
+  const server = app({ corsOrigins: [panel] });
+  const preflight = (origin) =>
+    request(server)
+      .options('/api/v1/admin/overview')
+      .set({ Origin: origin, 'Access-Control-Request-Method': 'PATCH', 'Access-Control-Request-Headers': 'authorization' });
+  const allowed = await preflight(panel).expect(204);
+  assert.equal(allowed.headers['access-control-allow-origin'], panel);
+  assert.equal(allowed.headers['access-control-allow-headers'], 'authorization');
+  assert.match(allowed.headers['access-control-allow-methods'], /PATCH/);
+  assert.equal(allowed.headers['access-control-max-age'], '7200');
+  const other = await preflight('https://elsewhere.example');
+  assert.equal(other.headers['access-control-allow-origin'], undefined);
+  const none = await request(app()).get('/api/v1/health').set('Origin', panel).expect(200);
+  assert.equal(none.headers['access-control-allow-origin'], undefined);
+});

@@ -63,8 +63,8 @@ App、API 和管理后台的主要功能已经可以使用。作业规定的 6 �
 | 项目 | 最近一次自动测试 |
 | --- | --- |
 | App | 245 个通过 |
-| API | 203 个通过 |
-| 管理后台 | 37 个通过 |
+| API | 204 个通过 |
+| 管理后台 | 39 个通过 |
 
 配对、双方位置、好友聊天、推送、重置密码、申诉（批准）、统计页面、公告和警告也用真实数据测过。
 
@@ -174,6 +174,8 @@ App、API 和管理后台的主要功能已经可以使用。作业规定的 6 �
 - [x] 决定演示方式：API 放到 Render，别人的手机也能连上
 - [x] 准备部署设置（`render.yaml`），请求次数改成按会员计算，同一个 Wi-Fi 的手机不会互相影响
 - [x] 在 Render 部署 API：<https://lingualink-api-hctl.onrender.com>（步骤在 [backend/README.md](backend/README.md#put-the-api-online)）
+- [x] 准备管理后台的部署设置（`render.yaml`），只有后台网站可以从浏览器调用 API
+- [ ] 在 Render 上线管理后台（步骤在 [backend/README.md](backend/README.md#put-the-admin-panel-online)）
 - [ ] 演示和评分前，把 Render 改成不会休眠的付费方案，或提前几分钟打开一次网址
 - [x] 打包正式版 APK，在模拟器连接线上的 API 测试
 - [ ] 在真手机上安装正式版 APK 测试
