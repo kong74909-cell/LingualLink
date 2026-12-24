@@ -314,6 +314,8 @@ class HomeTab extends StatelessWidget {
               const SizedBox(height: 22),
               HomeCards(onProgress: () => onOpenTab(AppTab.progress)),
               const SizedBox(height: 22),
+              const _PlacesCard(),
+              const SizedBox(height: 22),
               SectionHeading(tr('Your languages')),
               Panel(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -440,6 +442,46 @@ class _MatchCard extends StatelessWidget {
             icon: const Glyph('Zap507', size: 17, color: Colors.white),
             label: Text(tr('Quick Match')),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the map of public places to practise at.
+class _PlacesCard extends StatelessWidget {
+  const _PlacesCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return TapPanel(
+      key: const ValueKey('home-places'),
+      onTap: () => context.push(Routes.places),
+      child: Row(
+        children: [
+          Icon(Icons.map_outlined, color: scheme.primary),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Nearby facilities'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  tr('Libraries, cafés and more to practise at'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
         ],
       ),
     );

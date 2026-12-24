@@ -19,6 +19,7 @@ import 'package:lingual_link/features/learn/speech.dart';
 import 'package:lingual_link/features/match/match_controller.dart';
 import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
 import 'package:lingual_link/features/onboarding/data/countries.dart';
+import 'package:lingual_link/features/places/places.dart';
 import 'package:lingual_link/features/location/locator.dart';
 import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:lingual_link/features/profile/view/profile_editor.dart';
@@ -32,6 +33,7 @@ import 'fakes.dart';
 import 'flow_test.dart' show settle, tapAndSettle;
 import 'location_fakes.dart';
 import 'match_test.dart' show TestMatch, offer;
+import 'places_fakes.dart';
 
 Future<void> pumpApp(
   WidgetTester t, {
@@ -58,6 +60,7 @@ Future<void> pumpApp(
         RepositoryProvider<Speech>.value(value: speech ?? FakeSpeech()),
         RepositoryProvider<Locator>.value(value: phone ?? FakeLocator()),
         RepositoryProvider<TileProvider>.value(value: NoTiles()),
+        RepositoryProvider<PlacesRepository>.value(value: FakePlaces()),
         RepositoryProvider<FriendChatRepository>.value(
           value: chats ?? FakeChats(),
         ),
@@ -494,6 +497,33 @@ void main() {
           check('Progress, XP');
         }
       }
+      await tapAndSettle(t, key('tab-Home'));
+      // As if it had not been allowed for the city.
+      phone.granted = false;
+      await t.scrollUntilVisible(
+        key('home-places'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tapAndSettle(t, key('home-places'));
+      check('Nearby facilities, before asking');
+      phone.problem = LocationProblem.refused;
+      await tapAndSettle(t, find.text(texts['Use my location']!));
+      check('Nearby facilities, refused');
+      phone.problem = null;
+      await tapAndSettle(t, find.text(texts['Use my location']!));
+      expect(find.text(texts['Nearest']!), findsOneWidget);
+      check('Nearby facilities');
+      await tapAndSettle(t, find.byTooltip(texts['Choose a town']!));
+      check('Choose a town');
+      await tapAndSettle(t, key('town-${towns.first.name}'));
+      check('Nearby facilities, far away');
+      await tapAndSettle(t, find.byTooltip(texts['Use my location']!));
+      await tapAndSettle(t, key('pin-n1'));
+      check('Nearby facilities, one place');
+      await t.binding.handlePopRoute();
+      await settle(t);
+      await back();
       await tapAndSettle(t, key('tab-Match'));
       await tapAndSettle(t, find.text(texts['Preference Match']!));
       check('Matching preferences');

@@ -36,13 +36,22 @@ class LocationException implements Exception {
 
 /// What the app needs from the phone to know where the member is.
 abstract interface class Locator {
-  /// The city the phone is in, with a point about 11 km wide. Asks for the
-  /// permission if needed, and throws a [LocationException] when it cannot
-  /// tell.
+  /// Whether the member has already allowed it. Never asks.
+  Future<bool> get allowed;
+
+  /// Where the phone is. Asks for the permission if needed, and throws a
+  /// [LocationException] when there is no position.
+  Future<LatLng> locate();
+
+  /// The city the phone is in, with a point about 11 km wide. Asks and throws
+  /// like [locate].
   Future<MemberLocation> locateArea();
 
   /// Opens the settings that solve [problem].
   Future<void> openSettings(LocationProblem problem);
+
+  /// Shows a point in the member's own map app. False if none opened.
+  Future<bool> openMap(LatLng at, String name);
 
   /// Opens a web page.
   Future<void> openPage(Uri page);
@@ -54,7 +63,17 @@ class PhoneLocator implements Locator {
   static bool _ok(LocationPermission p) =>
       p == LocationPermission.whileInUse || p == LocationPermission.always;
 
-  Future<LatLng> _locate() async {
+  @override
+  Future<bool> get allowed async {
+    try {
+      return _ok(await Geolocator.checkPermission());
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
+  Future<LatLng> locate() async {
     try {
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -105,7 +124,7 @@ class PhoneLocator implements Locator {
 
   @override
   Future<MemberLocation> locateArea() async {
-    final at = await _locate();
+    final at = await locate();
     double rounded(double degrees, int places) =>
         double.parse(degrees.toStringAsFixed(places));
     Map<String, Object?>? area;
@@ -149,11 +168,30 @@ class PhoneLocator implements Locator {
   }
 
   @override
-  Future<void> openPage(Uri page) async {
+  Future<bool> openMap(LatLng at, String name) async {
+    final point = '${at.latitude},${at.longitude}';
+    // The name stands in brackets, so its own must not close them.
+    final label = Uri.encodeComponent(name)
+        .replaceAll('(', '%28')
+        .replaceAll(')', '%29');
+    // The map app decides how to get there. Without one, the browser shows it.
+    return await _open(Uri.parse('geo:$point?q=$point($label)')) ||
+        await _open(
+          Uri.parse(
+            'https://www.openstreetmap.org/?mlat=${at.latitude}'
+            '&mlon=${at.longitude}#map=17/${at.latitude}/${at.longitude}',
+          ),
+        );
+  }
+
+  @override
+  Future<void> openPage(Uri page) => _open(page);
+
+  static Future<bool> _open(Uri uri) async {
     try {
-      await launchUrl(page, mode: LaunchMode.externalApplication);
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
     } on PlatformException {
-      // Without a browser there is nothing to show.
+      return false;
     }
   }
 }

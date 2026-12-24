@@ -10,8 +10,8 @@ assignment, together with an API and an admin website.
 
 | | |
 | --- | --- |
-| **Status** | Complete, version 1.1.1 |
-| **Android app** | [Download LinguaLink-1.1.1.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.1.1/LinguaLink-1.1.1.apk) · [all releases](https://github.com/kong74909-cell/LingualLink/releases) |
+| **Status** | Complete, version 1.2.0 |
+| **Android app** | [Download LinguaLink-1.2.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.2.0/LinguaLink-1.2.0.apk) · [all releases](https://github.com/kong74909-cell/LingualLink/releases) |
 | **Admin panel** | <https://kong74909-cell.github.io/LingualLink/> (for accounts with the admin role) |
 | **API** | <https://lingualink-api-hctl.onrender.com/api/v1/health> |
 
@@ -32,14 +32,16 @@ no version for iPhone.
 | **Progress** | Weekly goal, streak, charts and call history, always the same numbers as Learn |
 | **Friends** | Requests after a call, and a chat with unread counts |
 | **Location** | Your country by GPS, your city if you choose to show it, and a map with the distance to your partner |
+| **Nearby facilities** | The nearest libraries, language schools, cafés and community centres in Malaysia, on a map and in a list, with directions |
 | **Offline** | Lessons, words and progress work without a connection and upload later |
 | **Notifications** | Partner found, new messages, announcements, and news about your account or reports |
 | **Safety** | Reports, blocks, warnings, suspensions with an appeal, and nicknames until you become friends |
 | **Settings** | Light and dark theme, and the app in English, 中文 or Bahasa Melayu |
 | **Admin panel** | Overview, statistics, members, reports, warnings, suspensions, appeals, missions, announcements and an audit log |
 
-New in 1.1.1: account deletion, the country by GPS, learning a language you
-already speak, and Quick Match looks first for the kind of partner you chose.
+New in 1.2.0: nearby facilities. Version 1.1.1 brought account deletion, the
+country by GPS, learning a language you already speak, and a Quick Match that
+looks first for the kind of partner you chose.
 
 [PROGRESS.md](PROGRESS.md) has the project log, the manual tests and ideas for
 later, in Chinese.
@@ -245,6 +247,18 @@ later, in Chinese.
   when you press this button or *Country*, never by itself; **Update** looks again and
   **Stop showing my city** deletes it. LinguaLink saves the city and an area
   about 11 km wide, not the exact position.
+- **Nearby facilities.** The card on Home finds the nearest public places to
+  practise at: libraries, language schools, cafés and community centres. They
+  stand on a map and in a list, the nearest first, with the distance in a
+  straight line. You can show one kind only, open a place for its address,
+  opening hours and Wi-Fi, and press **Get directions** to open it in the
+  phone's map app. Without the location you can choose one of 19 towns.
+  - The list has about 7,000 places in Malaysia from OpenStreetMap and is part
+    of the app. The phone searches it by itself, so the search works without a
+    connection and the location never leaves the phone. Map pictures that were
+    not seen before need a connection.
+  - The list is as complete as OpenStreetMap, and a place may have closed.
+    See [Nearby facilities](#nearby-facilities) to get a newer one.
 
 ### Offline
 
@@ -403,6 +417,7 @@ lib/
     profile/           Profile data, API calls and the Profile tab
     home/              Home screen and bottom tabs
     location/          The phone's location, the shared map, and where members are
+    places/            Nearby facilities: the search, the map and the list
     settings/          Account settings
   main_design.dart     The clickable Figma prototype (design reference)
 backend/               Express API (see backend/README.md)
@@ -414,6 +429,8 @@ test/frames_test.dart, test/widget_test.dart
                        Tests for the design prototype
 assets/design/         Figma export used by the prototype
 assets/icons/          Icons from the design
+assets/places-my.json  The places of Nearby facilities, from OpenStreetMap
+tool/places.mjs        Gets a newer list of these places
 ```
 
 ## Setting up
@@ -595,6 +612,18 @@ To keep the repository the same as the database, make the same change in
 `supabase/migrations/0008_courses.sql`, then run `npm test` in `backend`. It
 checks every row for missing words, repeats and tiles without a reading.
 
+### Nearby facilities
+
+The places are in `assets/places-my.json`. To get a newer list from
+OpenStreetMap, run this in the project folder and build the app again:
+
+```
+node tool/places.mjs
+```
+
+It leaves out places that are private, only for staff or on the map twice. If
+OpenStreetMap is busy, nothing changes; try again a few minutes later.
+
 ### App texts in Chinese and Malay
 
 Screens ask for their texts in English: `tr('Log out')`, or with a value
@@ -650,8 +679,8 @@ cd ../admin
 npm test              # admin panel tests; no API or Supabase needed
 ```
 
-For version 1.1.1 all of them pass: 255 for the app, 228 for the API and 41 for
-the admin panel. We also tried the features by hand on Android emulators against
+All of them passed when they were last run: 270 for the app, 228 for the API and
+41 for the admin panel. We also tried the features by hand on Android emulators against
 the live Supabase project. [PROGRESS.md](PROGRESS.md) lists these manual tests,
 and the ones that need physical phones.
 
@@ -696,6 +725,8 @@ and the ones that need physical phones.
   read the table, and a row is deleted when the member stops showing the city
   or their account is deleted. Showing the country cannot be switched off;
   onboarding and *Privacy & safety* say so.
+- Nearby facilities asks for the location only on its own page. The phone
+  searches a list inside the app, so the position is neither sent nor saved.
 - The map pictures come straight from OpenStreetMap, which can tell what part
   of the map is open. *Privacy & safety* tells members this.
 - The Firebase service-account key stays outside the project, and only its
@@ -734,6 +765,9 @@ flutter run -d chrome -t lib/main_design.dart
 variants that the prototype draws.
 
 ## Licences
+
+The places in `assets/places-my.json` are © OpenStreetMap contributors, under the
+[Open Database License](https://www.openstreetmap.org/copyright).
 
 The Noto Sans JP and KR font subsets in `assets/design` are under the SIL Open
 Font License (`assets/design/OFL.txt`). The Inter font licence is in
