@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
 import multer from 'multer';
 
 import { z } from 'zod';
 
 import { COURSE_LANGUAGES } from '../course.js';
 import { HttpError } from '../errors.js';
+import { perMember } from '../limits.js';
 import { locationSchema, onboardingSchema, parseBody } from '../validation.js';
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
@@ -98,7 +98,7 @@ export function userRoutes(store) {
 
   router.post(
     '/me/suspension/appeal',
-    rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false }),
+    perMember({ identifier: 'appeals', minutes: 60, limit: 10 }),
     async (req, res) => {
       const { message } = parseBody(appealBody, req.body);
       res.status(201).json({ suspension: await store.appealSuspension(req.user.id, message) });

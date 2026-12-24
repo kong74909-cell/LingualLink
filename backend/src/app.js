@@ -6,13 +6,13 @@ import { createMatching } from './matching.js';
 import { matchRoutes } from './routes/match.js';
 import cors from 'cors';
 import express from 'express';
-import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 
 import { requireAuth } from './auth.js';
 import { adminRoutes } from './routes/admin.js';
 import { announcementRoutes } from './routes/announcements.js';
 import { errorHandler, notFound } from './errors.js';
+import { perAddress, perMember } from './limits.js';
 import { referenceRoutes } from './routes/reference.js';
 import { safetyRoutes } from './routes/safety.js';
 import { userRoutes } from './routes/users.js';
@@ -25,24 +25,27 @@ import { createSealer } from './sealer.js';
  * checks access tokens, `notify` sends push notifications and `relay` hands
  * out call relay passwords; tests pass in fakes for all of them. `sealer`
  * encrypts live matches and `chatSealer` the messages between friends: API
- * servers that share a database need the same ones.
+ * servers that share a database need the same ones. `trustProxy` is how many
+ * proxies the host puts in front of the app.
  * `app.locals.matching.sweep()` should run now and then.
  */
 export function createApp({
   store, verifyToken, notify = silentNotifier, relay = createRelay(), sealer = createSealer(),
-  chatSealer = createSealer(), watch, corsOrigins = [],
+  chatSealer = createSealer(), watch, corsOrigins = [], trustProxy = 1,
 }) {
   const app = express();
-  app.set('trust proxy', 1); // Render and Azure put a proxy in front of the app.
+  app.set('trust proxy', trustProxy);
   app.use(helmet());
   app.use(cors({ origin: corsOrigins.length ? corsOrigins : false }));
   app.use(express.json({ limit: '100kb' }));
-  app.use(
-    '/api/',
-    rateLimit({ windowMs: 15 * 60 * 1000, limit: 600, standardHeaders: 'draft-8', legacyHeaders: false }),
-  );
+  app.use('/api/', perAddress({ identifier: 'address', minutes: 15, limit: 6000 }));
 
   const api = express.Router();
+  // A call with a lively chat can take a request a second.
+  const signedIn = [
+    requireAuth(verifyToken),
+    perMember({ identifier: 'member', minutes: 15, limit: 1500 }),
+  ];
   const progress = progressStore(store);
   const matching = createMatching({ store, progress, notify, relay, sealer, watch });
   app.locals.matching = matching;
@@ -52,15 +55,15 @@ export function createApp({
     res.json({ status: 'ok' });
   });
   api.use('/reference', referenceRoutes(store));
-  api.use('/learn', requireAuth(verifyToken), learnRoutes(store,progress));
-  api.use('/match', requireAuth(verifyToken), matchRoutes(store,matching));
+  api.use('/learn', signedIn, learnRoutes(store,progress));
+  api.use('/match', signedIn, matchRoutes(store,matching));
   const friends = friendships(store,progress.contacts,(a,b)=>chats.forget(a,b));
   const chats = friendChats({ store, friends, sealer: chatSealer, notify, watch });
-  api.use('/friends', requireAuth(verifyToken), friendRoutes(friends, chats));
-  api.use('/safety', requireAuth(verifyToken), safetyRoutes(store, friends));
-  api.use('/users', requireAuth(verifyToken), userRoutes(store));
-  api.use('/announcements', requireAuth(verifyToken), announcementRoutes(store));
-  api.use('/admin', requireAuth(verifyToken), adminRoutes(store, notify));
+  api.use('/friends', signedIn, friendRoutes(friends, chats));
+  api.use('/safety', signedIn, safetyRoutes(store, friends));
+  api.use('/users', signedIn, userRoutes(store));
+  api.use('/announcements', signedIn, announcementRoutes(store));
+  api.use('/admin', signedIn, adminRoutes(store, notify));
 
   app.use('/api/v1', api);
   app.use(notFound);

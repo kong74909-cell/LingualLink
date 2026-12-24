@@ -396,6 +396,7 @@ lib/
 backend/               Express API (see backend/README.md)
 admin/                 Admin panel website (React + Vite)
 supabase/              Database migrations and seed data
+render.yaml            Settings for putting the API online
 test/app/              Tests for the real app
 test/frames_test.dart, test/widget_test.dart
                        Tests for the design prototype
@@ -474,6 +475,29 @@ emulator, and a free [Supabase](https://supabase.com) project.
    In Android Studio, open **Run → Edit Configurations → main.dart** and put
    `--dart-define-from-file=config/dev.json` in **Additional run args**.
    Without it, the app opens a screen saying its settings are missing.
+
+### An APK for other phones
+
+The emulator reaches the API on your own computer, but other phones cannot.
+
+1. Put the API online: see [Put the API online](backend/README.md#put-the-api-online).
+2. Copy `config/dev.json` to `config/release.json` and set `API_BASE_URL` to the
+   new address, for example `https://lingualink-api.onrender.com/api/v1`. Git
+   ignores this file too.
+3. Build it:
+
+   ```
+   flutter build apk --release --dart-define-from-file=config/release.json
+   ```
+
+   The file is `build/app/outputs/flutter-apk/app-release.apk`. It works on
+   phones and emulators. Add `--target-platform android-arm64` for a smaller
+   file that only fits phones.
+
+A release only accepts an address that starts with `https://`; otherwise it
+opens a screen that says so. It is signed with the debug key of the computer
+that built it, so a phone can only update it with an APK from the same
+computer. Google Play needs a signing key and an application ID of your own.
 
 ## Running the app
 

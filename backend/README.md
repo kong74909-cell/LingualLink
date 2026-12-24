@@ -102,6 +102,55 @@ one. They only need the same `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 - **Cleaning up**: every server looks for abandoned matches every 30 seconds
   (`match_sweep`).
 
+Limits on how often something may be asked (`src/limits.js`) are counted by
+each server for itself: 1,500 requests in 15 minutes per member, 6,000 per
+address, and fewer for messages, friend requests, reports and appeals.
+
+## Put the API online
+
+Phones can only use the app when they can reach the API. `../render.yaml` puts
+it on [Render](https://render.com), with HTTPS. Everything else stays where it
+is: accounts, lessons and chats are in Supabase, so nothing is moved.
+
+1. Push the code to GitHub, and run every migration it needs in Supabase.
+2. Sign up at Render. In the dashboard choose **New → Blueprint**, connect
+   GitHub, choose this repository and the branch to run.
+3. Render reads `render.yaml` and asks for five values. They are the same as in
+   `backend/.env`, except for the Firebase key:
+
+   | Name | Value |
+   | --- | --- |
+   | `SUPABASE_URL` | As in `.env` |
+   | `SUPABASE_SERVICE_ROLE_KEY` | As in `.env`. The same key, or friends' older messages can no longer be read |
+   | `FIREBASE_SERVICE_ACCOUNT` | Everything **inside** the service-account file, not its path |
+   | `CLOUDFLARE_TURN_KEY_ID` | As in `.env` |
+   | `CLOUDFLARE_TURN_KEY_API_TOKEN` | As in `.env` |
+
+   Paste them only there. Never put them in `render.yaml`, in Git or in a chat.
+4. Choose **Deploy Blueprint**. When it says *Live*, open
+   `https://<name>.onrender.com/api/v1/health?deep=1`: it shows
+   `{"status":"ok"}` when the API is up and reaches the database. The log says
+   whether notifications and the call relay are on.
+5. Check the number of proxies. Open that address on two networks, such as
+   Wi-Fi and mobile data, and compare `pk=` in the `RateLimit-Policy` header
+   (browser → developer tools → Network). When they are the same, everyone
+   seems to have one address: raise `TRUST_PROXY` by one under **Environment**
+   and compare again.
+6. Build the app with the new address (see *An APK for other phones* in the
+   main README).
+
+- **Updating:** a push changes nothing by itself. Run new migrations first,
+  then press **Manual Deploy → Deploy latest commit**.
+- **Free plan:** the API sleeps after 15 minutes without requests, and the next
+  request waits about a minute. Meanwhile the app shows what it has saved. To
+  keep it awake, for a demonstration say, change the plan under **Settings** or
+  open the health address a few minutes before.
+- **Region:** `frankfurt`, because the database is in Ireland. Render cannot
+  change it later. Next to the database matters more than next to the phones,
+  because one request often asks the database several times.
+- The API on your own computer keeps working next to it, on the same data. Run
+  the same version on both.
+
 ## Test
 
 ```

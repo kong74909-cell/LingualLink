@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 
 import { HttpError } from '../errors.js';
+import { perMember } from '../limits.js';
 import { parseBody } from '../validation.js';
 
 /** Report reasons, matching the admin "Feedback & Reports" design. */
@@ -55,7 +55,7 @@ export function safetyRoutes(store, friends) {
 
   router.post(
     '/reports',
-    rateLimit({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false }),
+    perMember({ identifier: 'reports', minutes: 60, limit: 20 }),
     async (req, res) => {
       const input = parseBody(reportBody, req.body);
       const reported = await partnerIn(input.sessionId, req.user.id);
