@@ -6,6 +6,7 @@ import { App } from '../App.jsx';
 import { ticks } from '../components/charts.jsx';
 import { ApiError } from '../lib/api.js';
 import { contentPolicy } from '../lib/content-policy.js';
+import { framed } from '../lib/framed.js';
 import { points } from '../pages/Statistics.jsx';
 
 const MEMBER = {
@@ -888,6 +889,11 @@ describe('Warnings', () => {
 });
 
 describe('The built website', () => {
+  it('knows when another page shows it in a frame', () => {
+    expect(framed()).toBe(false);
+    expect(framed({ self: {}, top: {} })).toBe(true);
+  });
+
   it('may only talk to its own API and Supabase', () => {
     const rules = Object.fromEntries(
       contentPolicy({ supabaseUrl: 'https://project.supabase.co', apiUrl: 'https://api.example/api/v1' })
