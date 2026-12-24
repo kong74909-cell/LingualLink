@@ -9,10 +9,10 @@ import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../widgets/avatar_camera.dart';
 import '../../learn/course.dart';
+import '../../location/country_field.dart';
 import '../../profile/data/models.dart';
 import '../bloc/onboarding_bloc.dart';
 import '../bloc/onboarding_draft.dart';
-import '../data/countries.dart';
 
 class OnboardingStepView extends StatelessWidget {
   const OnboardingStepView({
@@ -83,7 +83,6 @@ class _AboutYouState extends State<_AboutYou> {
         ? ''
         : displayDate(widget.draft.dateOfBirth!),
   );
-  late final _country = TextEditingController(text: tr(widget.draft.country));
 
   @override
   void initState() {
@@ -101,7 +100,7 @@ class _AboutYouState extends State<_AboutYou> {
 
   @override
   void dispose() {
-    for (final c in [_nickname, _name, _bio, _birth, _country]) {
+    for (final c in [_nickname, _name, _bio, _birth]) {
       c.dispose();
     }
     super.dispose();
@@ -122,17 +121,6 @@ class _AboutYouState extends State<_AboutYou> {
     if (picked == null) return;
     _birth.text = displayDate(picked);
     widget.onChanged(widget.draft.copyWith(dateOfBirth: picked));
-  }
-
-  Future<void> _pickCountry() async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const _CountrySheet(),
-    );
-    if (picked == null) return;
-    _country.text = tr(picked);
-    widget.onChanged(widget.draft.copyWith(country: picked));
   }
 
   @override
@@ -171,15 +159,10 @@ class _AboutYouState extends State<_AboutYou> {
         validator: (_) => Validators.dateOfBirth(widget.draft.dateOfBirth),
       ),
       const SizedBox(height: 18),
-      LabeledField(
-        label: tr('Country'),
-        fieldKey: const ValueKey('about-country'),
-        controller: _country,
-        hint: tr('Choose your country'),
-        readOnly: true,
-        onTap: _pickCountry,
-        helper: tr('Partners see this when you match.'),
-        suffix: const Icon(Icons.expand_more_rounded),
+      CountryField(
+        country: widget.draft.country,
+        onChanged: (country) =>
+            widget.onChanged(widget.draft.copyWith(country: country)),
       ),
       const SizedBox(height: 18),
       LabeledField(
@@ -196,54 +179,6 @@ class _AboutYouState extends State<_AboutYou> {
       ),
     ],
   );
-}
-
-class _CountrySheet extends StatefulWidget {
-  const _CountrySheet();
-  @override
-  State<_CountrySheet> createState() => _CountrySheetState();
-}
-
-class _CountrySheetState extends State<_CountrySheet> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final matches = countries
-        .where(
-          (c) => '$c ${tr(c)}'.toLowerCase().contains(_query.toLowerCase()),
-        )
-        .toList();
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * .75,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: tr('Search countries'),
-                prefixIcon: const Icon(Icons.search),
-              ),
-              onChanged: (v) => setState(() => _query = v),
-            ),
-          ),
-          Expanded(
-            child: matches.isEmpty
-                ? Center(child: Text(tr('No country matches that search.')))
-                : ListView.builder(
-                    itemCount: matches.length,
-                    itemBuilder: (context, i) => ListTile(
-                      title: Text(tr(matches[i])),
-                      onTap: () => Navigator.pop(context, matches[i]),
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // Languages -------------------------------------------------------------------
@@ -271,21 +206,23 @@ class _Languages extends StatelessWidget {
     final max = learning
         ? OnboardingDraft.maxLearning
         : OnboardingDraft.maxSpoken;
-    // Only languages with practice in Learn are offered for learning, and not
-    // the ones the user speaks. One chosen before this rule stays until the
-    // user removes it.
+    // Only languages with practice in Learn are offered for learning. One
+    // chosen before this rule stays until the user removes it.
     bool practised(Language l) => Course.languages.containsKey(l.code);
     final languages = [
       for (final l in reference.languages)
-        if (!learning ||
-            !draft.speaks.containsKey(l.id) &&
-                (practised(l) || chosen.containsKey(l.id)))
-          l,
+        if (!learning || practised(l) || chosen.containsKey(l.id)) l,
     ];
 
+    // The highest level opens every lesson below it, so someone who speaks the
+    // language can start anywhere.
+    bool spoken(Language l) => learning && draft.speaks.containsKey(l.id);
     void toggle(Language language) => onChanged(
       learning
-          ? draft.toggleLearning(language.id, levels.first.code)
+          ? draft.toggleLearning(
+              language.id,
+              (spoken(language) ? levels.last : levels.first).code,
+            )
           : draft.toggleSpoken(language.id, levels.first.code),
     );
 
@@ -336,13 +273,9 @@ class _Languages extends StatelessWidget {
                 ],
               ),
               for (final note in [
-                if (!learning && draft.learning.isNotEmpty)
+                if (learning)
                   tr(
-                    'Picking a language from your learning list moves it here.',
-                  ),
-                if (learning && languages.isEmpty)
-                  tr(
-                    'You speak every language that has practice in Learn. To learn one of them, remove it from the languages you speak.',
+                    'You can also choose a language you speak, to refresh the basics or go further.',
                   ),
                 if (learning)
                   for (final l in languages)
@@ -367,7 +300,11 @@ class _Languages extends StatelessWidget {
         for (final language in chosenLanguages) ...[
           const SizedBox(height: 18),
           SectionTitle(
-            tr('My {language} level', {'language': tr(language.name)}),
+            spoken(language)
+                ? tr('{language} level to practise', {
+                    'language': tr(language.name),
+                  })
+                : tr('My {language} level', {'language': tr(language.name)}),
           ),
           Wrap(
             spacing: 7,
@@ -439,6 +376,13 @@ class _Goals extends StatelessWidget {
       ),
       const SizedBox(height: 24),
       SectionTitle(tr('Who do you want to practise with?')),
+      Text(
+        tr(
+          'Quick Match looks for this first. If nobody fits, you meet someone else you can practise with.',
+        ),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+      const SizedBox(height: 12),
       for (final type in ExchangeType.values) ...[
         OptionCard(
           title: type.label,

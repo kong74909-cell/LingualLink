@@ -82,26 +82,23 @@ class OnboardingDraft extends Equatable {
     interestIds: interestIds ?? this.interestIds,
   );
 
-  /// Speaking a language removes it from the learning list, and the reverse.
   OnboardingDraft toggleSpoken(int languageId, String defaultLevel) {
     final next = Map.of(speaks);
     if (next.remove(languageId) == null) {
       if (next.length >= maxSpoken) return this;
       next[languageId] = defaultLevel;
     }
-    return copyWith(
-      speaks: next,
-      learning: Map.of(learning)..remove(languageId),
-    );
+    return copyWith(speaks: next);
   }
 
+  /// A language in [speaks] can be learned too, to refresh it or go further.
   OnboardingDraft toggleLearning(int languageId, String defaultLevel) {
     final next = Map.of(learning);
     if (next.remove(languageId) == null) {
       if (next.length >= maxLearning) return this;
       next[languageId] = defaultLevel;
     }
-    return copyWith(learning: next, speaks: Map.of(speaks)..remove(languageId));
+    return copyWith(learning: next);
   }
 
   OnboardingDraft toggleInterest(int id) {
@@ -125,7 +122,7 @@ class OnboardingDraft extends Equatable {
       Validators.displayName(displayName) ??
           Validators.nickname(nickname) ??
           Validators.dateOfBirth(dateOfBirth) ??
-          (country.trim().isEmpty ? tr('Choose your country.') : null) ??
+          (country.trim().isEmpty ? tr('Add your country.') : null) ??
           Validators.bio(bio),
     OnboardingStep.speak =>
       speaks.isEmpty ? tr('Pick at least one language you speak.') : null,

@@ -19,6 +19,7 @@ import '../features/home/home_shell.dart';
 import '../features/onboarding/view/onboarding_page.dart';
 import '../features/safety/privacy_page.dart';
 import '../features/safety/suspended_page.dart';
+import '../features/settings/delete_account_page.dart';
 import '../features/settings/settings_page.dart';
 
 abstract final class Routes {
@@ -35,6 +36,7 @@ abstract final class Routes {
   static const onboarding = '/onboarding';
   static const home = '/home';
   static const settings = '/home/settings';
+  static const deleteAccount = '/home/delete-account';
   static const photo = '/home/profile-photo';
   static const languages = '/home/language-preferences';
   static const interests = '/home/interests';
@@ -129,6 +131,10 @@ GoRouter buildRouter(SessionCubit session) => GoRouter(
           builder: (_, _) => const PasswordPage(PasswordMode.change),
         ),
         GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
+        GoRoute(
+          path: 'delete-account',
+          builder: (_, _) => const DeleteAccountPage(),
+        ),
         GoRoute(path: 'privacy', builder: (_, _) => const PrivacySafetyPage()),
         GoRoute(
           path: 'announcements',

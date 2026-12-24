@@ -44,16 +44,26 @@ class PrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.loading = false,
+    this.danger = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool loading;
 
+  /// In red, for what cannot be undone.
+  final bool danger;
+
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
     child: FilledButton(
+      style: danger
+          ? FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            )
+          : null,
       onPressed: loading ? null : onPressed,
       child: loading
           ? const SizedBox.square(

@@ -95,23 +95,26 @@ export function progressStore(store, {retryMs = 150, giveUpMs = 25000} = {}) {
     catch { console.error('Could not add a finished call to Progress yet. It will be retried.'); }
   }
 
+  /** Runs `use` while nobody else can write this member's files. */
+  async function hold(id, use) {
+    const holder = randomUUID();
+    await open(id, holder);
+    try { return await use(); }
+    finally { await store.closeLibrary(id, holder, []); }
+  }
+
   return {
     change,
+    hold,
     // Contacts use their own private file. Share the member lease, but never
     // acknowledge pending calls when updating a different file.
     contacts: {
       read: id => store.readLibrary(id,'contacts.json'),
-      async change(id, apply) {
-        const holder = randomUUID();
-        await open(id, holder);
-        try {
-          const data = await store.readLibrary(id,'contacts.json');
-          apply(data);
-          await store.writeLibrary(id,data,'contacts.json');
-        } finally {
-          await store.closeLibrary(id, holder, []);
-        }
-      },
+      change: (id, apply) => hold(id, async () => {
+        const data = await store.readLibrary(id,'contacts.json');
+        apply(data);
+        await store.writeLibrary(id,data,'contacts.json');
+      }),
     },
     settle,
     /** The member's file, including a call that ended a moment ago on any server. */

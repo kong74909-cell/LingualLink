@@ -218,6 +218,25 @@ void main() {
     await tapAndSettle(t, find.text('Cancel'));
   });
 
+  testWidgets('Preference Match starts with the partner in the profile', (
+    t,
+  ) async {
+    final profiles = FakeProfileRepository(profile: completedProfile());
+    await profiles.saveOnboarding(
+      OnboardingDraft.fromProfile(profiles.profile!)
+          .copyWith(exchangeType: ExchangeType.any),
+    );
+    await home(t, profile: profiles.profile);
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Match')));
+    await tapAndSettle(t, find.text('Preference Match'));
+    // Someone fluent can be asked for, but not a learner's level.
+    expect(find.text('Fluent'), findsOneWidget);
+    expect(find.text('Beginner'), findsNothing);
+    await tapAndSettle(t, find.text('Start matching'));
+    expect((repo.sent!['exchange'], repo.sent!['level']), ('any', 'any'));
+    await tapAndSettle(t, find.text('Cancel'));
+  });
+
   testWidgets('Preference Match says how to meet fluent speakers only', (
     t,
   ) async {

@@ -1,80 +1,52 @@
 # LinguaLink
 
-LinguaLink is a language-exchange app built with Flutter for our Mobile
-Application Development group assignment. Learners build a language profile,
-get matched with fluent speakers or fellow learners, and practise speaking
-face to face.
+LinguaLink is a language-exchange app for Android. Learners build a language
+profile, get matched with fluent speakers or fellow learners, and practise face
+to face by video call and chat. Between calls they learn with short lessons in
+English, Mandarin, Malay and Japanese.
 
-**Current version: 1.1.0 (build 2)**, set in `pubspec.yaml`. Latest additions:
-practice lessons, pronunciation practice by voice, Progress in step with Learn,
-the app in Chinese and Malay, friends with a chat of their own, password reset,
-a call page with both videos side by side above the chat, appeals against
-a suspension, where your partner is on a map when you match, and announcements
-and warnings from the admins.
+We built it with Flutter for our Mobile Application Development group
+assignment, together with an API and an admin website.
 
-## Feature checklist by priority
+| | |
+| --- | --- |
+| **Status** | Complete, version 1.1.1 |
+| **Android app** | [Download LinguaLink-1.1.1.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.1.1/LinguaLink-1.1.1.apk) · [all releases](https://github.com/kong74909-cell/LingualLink/releases) |
+| **Admin panel** | <https://kong74909-cell.github.io/LingualLink/> (for accounts with the admin role) |
+| **API** | <https://lingualink-api-hctl.onrender.com/api/v1/health> |
 
-[PROGRESS.md](PROGRESS.md) lists what is done and what is left, in Chinese.
+**Install the app:** open the APK on an Android phone, allow installing from
+this source when Android asks, then sign up. The API runs on a free plan that
+sleeps when nobody uses it, so the first start can take about a minute. There is
+no version for iPhone.
 
-Checked items are implemented in the main app or API. Device verification
-and deployment are tracked separately. Prototype screens do not count.
+## Features
 
-### P0 — Account and live practice
+| | |
+| --- | --- |
+| **Account** | Sign-up, login, password reset by email, a seven-step profile with camera or gallery photo, and account deletion |
+| **Matching** | Quick Match and Preference Match by language, exchange type, level and topic; the call starts only when both accept |
+| **Calls** | Video and voice with live chat, camera and microphone controls, and a relay for networks that block direct calls |
+| **Learn** | 18 units, 180 words and 72 sentences in each of four languages, daily quests, XP and stars, and pronunciation practice by voice |
+| **Conversation missions** | Topics with objectives, notes and vocabulary to do with a partner, and your own word cards |
+| **Progress** | Weekly goal, streak, charts and call history, always the same numbers as Learn |
+| **Friends** | Requests after a call, and a chat with unread counts |
+| **Location** | Your country by GPS, your city if you choose to show it, and a map with the distance to your partner |
+| **Offline** | Lessons, words and progress work without a connection and upload later |
+| **Notifications** | Partner found, new messages, announcements, and news about your account or reports |
+| **Safety** | Reports, blocks, warnings, suspensions with an appeal, and nicknames until you become friends |
+| **Settings** | Light and dark theme, and the app in English, 中文 or Bahasa Melayu |
+| **Admin panel** | Overview, statistics, members, reports, warnings, suspensions, appeals, missions, announcements and an audit log |
 
-- [x] Email registration, login, session handling and sign out
-- [x] Password reset by email link that opens the app, and password change while signed in
-- [x] Seven-step onboarding, with separate pages to edit the profile, photo and language preferences
-- [x] Home and Profile with account data, camera and gallery avatars
-- [x] Authenticated API, Supabase profile storage and suspended account checks
-- [x] Quick Match and Preference Match with language, exchange, level and topic filters
-- [x] Mutual acceptance, decline, cancellation and invitation expiry
-- [x] Temporary live chat, always open under the two videos
-- [x] See when a partner mutes or turns off the camera
-- [x] WebRTC audio and video, permissions, mute, camera controls and hang-up
-- [ ] Verify the full flow with two physical Android devices, including one on a network that blocks direct calls
-- [x] TURN relay (Cloudflare) with one password per person per call; relay-only connections checked over UDP, TCP and TLS on port 443
+New in 1.1.1: account deletion, the country by GPS, learning a language you
+already speak, and Quick Match looks first for the kind of partner you chose.
 
-### P1 — Learning, progress and safety
+[PROGRESS.md](PROGRESS.md) has the project log, the manual tests and ideas for
+later, in Chinese.
 
-- [x] Practice lessons in English, Mandarin, Malay and Japanese: three levels, 18 units, 180 words and 72 sentences per language
-- [x] Daily quests, XP, stars and levels that open in order
-- [x] Pronunciation practice for every course word, completed by voice
-- [ ] Try the pronunciation practice in all four languages on a physical phone
-- [x] Five conversation missions, objectives and private notes
-- [x] Partner practice from a mission and in-call mission access
-- [x] Vocabulary deck and word lists for 16 languages
-- [x] Save words from missions and chat, add cards, search, reveal, edit and remove
-- [x] Private per-account cloud storage for learning records
-- [x] Light, dark and system themes
-- [x] App language: English by default, 中文 or Bahasa Melayu from Settings after logging in
-- [x] Saved connected call duration and recent practice history
-- [x] Offline: lessons, words, progress and profile stay on the phone, and lessons done offline upload later
-- [ ] Try airplane mode on a physical phone
-- [x] Progress dashboard with weekly goals, completed missions and streaks, and the same lessons, XP and words as Learn
-- [x] Dedicated post-call summary screen
-- [x] Reporting and blocking with enforcement in matching
-- [x] Nicknames for partners, and friend requests that reveal real names once accepted
-- [x] Chat between friends, with saved messages, unread counts and notifications
+## Features in detail
 
-### P2 — Administration and operations
-
-- [x] Admin web sign-in, dashboard and moderation tools (reports, timed suspensions, audit log)
-- [x] Appeals: suspended members ask for a second look in the app, and admins decide in the panel
-- [x] Statistics: charts of new members, calls and lessons, top languages and course completion
-- [x] Admin mission editing and publication
-- [x] Warnings: admins tell a member what they did wrong before suspending them, and see when it was read
-- [ ] Warn a member on a physical phone
-- [x] Announcements: admins write to every member, who gets a notification and can read it again in the app
-- [ ] Send an announcement to two physical phones
-- [x] Location: both people see where the other one is when they match and in calls, with a map and the distance
-- [ ] Try the location on a physical phone, also indoors
-- [x] Push notifications: partner found, account suspended or restored, appeal and report reviewed, new missions
-- [x] Shared matchmaking queue for multiple API processes
-
-## What works today
-
-The first module, **accounts and profiles**, is complete and runs against a
-real Supabase backend:
+### Accounts and profile
 
 - **Sign up and log in** with email and password, with clear error messages
   (wrong password, email already used, weak password, no connection, etc.).
@@ -89,7 +61,14 @@ real Supabase backend:
   goals and weekly practice time, interests, and an optional profile photo
   (camera or gallery). Only languages with practice in Learn can be chosen to
   learn: English, Mandarin, Malay and Japanese. The API checks this too. A
-  member who chose another language earlier keeps it until they remove it.
+  member who chose another language earlier keeps it until they remove it. A
+  language you speak can be learned too, to refresh the basics or go further:
+  it starts at Advanced, which opens every lesson below it.
+- **Country.** Tapping *Country*, when signing up and in *Edit profile*, finds
+  the country you are in with the phone's location. Only the country is saved.
+  A list to choose from appears only when the phone cannot tell, for example
+  without permission or a signal, so everybody can finish signing up. It stays
+  the same until you tap it again.
 - **Home** greets you in the language you are learning and shows what to do
   next: find a partner, the next lesson, this week's streak and goal, today's
   quests, a word of the day to hear, say and keep, a mission, and your
@@ -133,12 +112,26 @@ real Supabase backend:
   wait until a call, a search or a chat is closed. Pressed without a
   connection, the app tells the API later. A warning limits nothing, and the
   member never sees who sent it or who reported them.
+- **Delete account** in *Account settings* deletes the account for good, at
+  once. The page first says what goes and what stays, then asks for the
+  password and once more to be sure. The profile, photo, city, lessons, words,
+  call history, friends and both sides of every chat are deleted; a call that
+  is going on ends. People you practised with keep the call, with your
+  nickname, in their own history. Reports you made stay with the admins
+  without your name, so leaving does not protect someone you reported. Admin
+  accounts lose their admin role first, and suspended members wait until the
+  suspension is over, or a new account would be a way around it.
 - A friendly screen explains missing settings or an unreachable server.
+
+### Matching
 
 - **Quick Match** searches with every language you are learning and also lets
   you help a learner of a language you speak. **Preference Match** is for one
   language, with a mutual exchange, one-way practice with an open Quick Match
   speaker, or a fellow learner.
+- *Who do you want to practise with?* in the profile decides whom Quick Match
+  looks for first, and what Preference Match starts with. *Open to all* takes
+  whoever has waited longest. Nobody only helps while both could practise.
 - The exchange type you choose comes first, but does not keep apart two people
   learning the same language: without a better partner they meet as fellow
   learners. To meet fluent speakers only, choose *Fluent* as the partner level.
@@ -155,6 +148,8 @@ real Supabase backend:
   when it cannot reach the API. See
   [Several API servers](backend/README.md#several-api-servers).
 
+### Calls
+
 - **Live chat and video** open after both partners accept. Messages are temporary
   and travel through the authenticated API. Tap **Join video** on both devices
   to grant camera and microphone access and connect via WebRTC. Use HTTPS for
@@ -163,6 +158,13 @@ real Supabase backend:
   they go through a Cloudflare TURN relay (step 6 of setup), over TLS on
   port 443 if necessary. Each person gets their own relay password per call,
   cancelled when the call ends.
+- **Session summary** opens after every call, whether you press **End call**,
+  press back, or your partner hangs up first. It shows the connected video
+  time, the mission objectives you have ticked (you can tick more there) and
+  the new words you saved during the call, then reloads Progress. A call that
+  never connected video says so and adds no speaking time.
+
+### Learn
 
 - **Learn → Missions** is a path of short practice lessons for English,
   Mandarin, Malay and Japanese, written by the team. Each language has three
@@ -211,6 +213,8 @@ real Supabase backend:
   write if missing. Keep this bucket private with no client access policies.
   Writes are serialized per account within one API process.
 
+### Progress
+
 - **Progress** starts with this week: how far the weekly goal is, the streak and
   the check-in. Below are a chart, the totals of all time, one learning language
   at a time, and the latest 100 calls (*See all* on Match opens the page there).
@@ -229,6 +233,8 @@ real Supabase backend:
   be assigned to past days. No audio, video or message content is stored
   in progress history.
 
+### Location
+
 - **Where your partner is.** When two people match, both see the country of
   the other's profile with its flag, on the match page, under the name in the
   call and in the summary. Under *Your location* in Profile, **Show my city**
@@ -236,9 +242,11 @@ real Supabase backend:
   puts them on a map, and if you show yours too, it draws both of you and says
   about how many kilometres are between you. Someone who is abroad shows both:
   *Kuala Lumpur, Malaysia* and *From Japan*. The phone's location is used only
-  when you press the button, never by itself; **Update** looks again and
+  when you press this button or *Country*, never by itself; **Update** looks again and
   **Stop showing my city** deletes it. LinguaLink saves the city and an area
   about 11 km wide, not the exact position.
+
+### Offline
 
 - **Without a connection** the app opens with what it saved last: the profile,
   lessons, words, missions and progress. A line above the tabs says how old it
@@ -259,11 +267,7 @@ real Supabase backend:
   - The data is in a SQLite database that only the app can read
     (`lib/core/storage/offline_store.dart`).
 
-- **Session summary** opens after every call, whether you press **End call**,
-  press back, or your partner hangs up first. It shows the connected video
-  time, the mission objectives you have ticked (you can tick more there) and
-  the new words you saved during the call, then reloads Progress. A call that
-  never connected video says so and adds no speaking time.
+### Safety
 
 - **Report and block** from the session summary. A report needs a reason
   (harassment, unwanted messages, inappropriate content, spam, promotion,
@@ -274,6 +278,8 @@ real Supabase backend:
   never matched with you, in either direction, and are not told. See and
   undo blocks in **Profile → Privacy & safety**. Reports wait in the
   database with a priority and an *open* status for the admin panel.
+
+### Notifications and announcements
 
 - **Notifications** through Firebase Cloud Messaging, also when the app is
   closed:
@@ -306,7 +312,11 @@ real Supabase backend:
   number while there are new ones. The page keeps them all, newest first, also
   without a connection. Announcements and their page are in English in every app
   language.
-- **Admin panel** ([admin/](admin/)), a React website for the LinguaLink
+
+### Admin website
+
+- **Admin panel** ([admin/](admin/)), online at
+  <https://kong74909-cell.github.io/LingualLink/>, a React website for the LinguaLink
   team, styled on the Figma *Admin Web* board. Admins sign in with their
   LinguaLink account; only accounts with the admin role get in.
   - **Overview:** total users and new sign-ups, members who practised in the
@@ -325,7 +335,9 @@ real Supabase backend:
   - **Feedback & Reports:** the queue of open reports, most urgent first.
     Open a report to see both people and the call it names (when, how long,
     which languages and mission), then mark it in review, resolve or dismiss
-    it with a note, reopen it, or warn or suspend the reported member.
+    it with a note, reopen it, or warn or suspend the reported member. A report
+    from someone who has deleted their account since says *Deleted account* and
+    can still be decided.
   - **Warnings:** press **Warn member** on a member or a report, choose a reason
     and write what the member will read. The member's page keeps every warning,
     with who sent it and when the member read it. Warning from a report resolves
@@ -421,7 +433,9 @@ emulator, and a free [Supabase](https://supabase.com) project.
    `supabase/migrations/0011_statistics.sql`,
    `supabase/migrations/0012_member_locations.sql`,
    `supabase/migrations/0013_announcements.sql`,
-   `supabase/migrations/0014_warnings.sql`.
+   `supabase/migrations/0014_warnings.sql`,
+   `supabase/migrations/0015_account_deletion.sql`,
+   `supabase/migrations/0016_learn_spoken_languages.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -542,10 +556,12 @@ the project:
 | The admin Statistics page asks for a database update | The statistics migration has not been run | Run `supabase/migrations/0011_statistics.sql` in the Supabase SQL Editor, then press **Try again** |
 | **Show my city** in Profile shows "LinguaLink had a problem. Try again in a moment." | The member locations migration has not been run. Countries work without it | Run `supabase/migrations/0012_member_locations.sql` in the Supabase SQL Editor, then press it again |
 | A member's page in the admin panel asks for a database update, and **Warn member** is missing | The warnings migration has not been run. Everything else works without it | Run `supabase/migrations/0014_warnings.sql` in the Supabase SQL Editor, then open the member again |
+| **Delete account** says "LinguaLink had a problem. Try again in a moment." | The account deletion migration has not been run, so nothing was deleted | Run `supabase/migrations/0015_account_deletion.sql` in the Supabase SQL Editor, then press it again |
+| Saving a language in both *Languages you speak* and *Languages you want to learn* says "LinguaLink had a problem. Try again in a moment." | The migration that allows it has not been run. The profile stays as it was | Run `supabase/migrations/0016_learn_spoken_languages.sql` in the Supabase SQL Editor, then save again |
 | The admin Announcements page asks for a database update, or the app says the announcements could not be loaded | The announcements migration has not been run | Run `supabase/migrations/0013_announcements.sql` in the Supabase SQL Editor, then press **Try again** |
-| **Show my city** says the phone could not find its approximate location | Only the approximate location is allowed. Android then uses Wi-Fi and mobile masts, not GPS, and an emulator has neither | Press **Open settings**, then **Permissions → Location → Use precise location** |
-| **Show my city** says the city could not be looked up | Android asks Google for the name of the city, which needs a connection and Google's services | Check the connection and try again |
-| **Show my city** shows Mountain View, United States on an emulator | Emulators start at Google's office | Set another point under **Extended controls (⋮) → Location** |
+| **Show my city** or **Country** says the phone could not find its approximate location | Only the approximate location is allowed. Android then uses Wi-Fi and mobile masts, not GPS, and an emulator has neither | Press **Open settings**, then **Permissions → Location → Use precise location** |
+| **Show my city** or **Country** says the area could not be looked up | Android asks Google for the name of the place, which needs a connection and Google's services | Check the connection and try again, or press **Choose from a list** under *Country* |
+| **Show my city** shows Mountain View, or **Country** finds the United States, on an emulator | Emulators start at Google's office | Set another point under **Extended controls (⋮) → Location** |
 | The build fails with `Plugin directory does not exist: ...\flutter_tts-...` | The packages are missing from your Pub cache, or were downloaded by a program that keeps its own copy of it | Run `flutter pub get` in your own terminal, then build again |
 | Pronunciation practice always says "No words heard" on an emulator | The emulator does not use the computer's microphone by default | Turn on **Extended controls (⋮) → Microphone → Virtual microphone uses host audio input**, or use a real phone |
 | Pronunciation practice says the phone has no speech recognition, voice or language | Google's speech service is off, missing or without that language | Install or update *Speech Recognition & Synthesis* by Google from the Play Store and download the language in its settings |
@@ -633,6 +649,11 @@ npm test              # API tests; no Supabase project needed
 cd ../admin
 npm test              # admin panel tests; no API or Supabase needed
 ```
+
+For version 1.1.1 all of them pass: 255 for the app, 228 for the API and 41 for
+the admin panel. We also tried the features by hand on Android emulators against
+the live Supabase project. [PROGRESS.md](PROGRESS.md) lists these manual tests,
+and the ones that need physical phones.
 
 ## Security and privacy
 

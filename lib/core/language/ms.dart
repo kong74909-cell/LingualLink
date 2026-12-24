@@ -161,7 +161,7 @@ const ms = {
   'See all': 'Lihat semua',
   'How it works': 'Cara ia berfungsi',
   'Choose how to match': 'Pilih cara padanan',
-  'Quick Match looks in all your languages. With Preference Match you choose the language, level and topics.': 'Padanan Pantas mencari dalam semua bahasa anda. Dengan Padanan Pilihan, anda memilih bahasa, tahap dan topik.',
+  'Quick Match looks in all your languages, first for the kind of partner in your profile. With Preference Match you choose the language, level and topics.': 'Padanan Pantas mencari dalam semua bahasa anda, bermula dengan jenis rakan dalam profil anda. Dengan Padanan Pilihan, anda memilih bahasa, tahap dan topik.',
   'You both accept': 'Kedua-dua pihak terima',
   'You see each other’s nickname, languages and interests first. The call starts only when both accept.': 'Anda melihat nama samaran, bahasa dan minat masing-masing dahulu. Panggilan bermula hanya apabila kedua-duanya menerima.',
   'Talk and practise': 'Berbual dan berlatih',
@@ -555,7 +555,7 @@ const ms = {
   'Blocked people': 'Orang yang disekat',
   "People you block are never matched with you, and they aren't told. To block or report someone, use the buttons on the summary after a call.": 'Orang yang anda sekat tidak akan dipadankan dengan anda dan tidak akan diberitahu. Untuk menyekat atau melaporkan seseorang, gunakan butang pada ringkasan selepas panggilan.',
   'What LinguaLink keeps': 'Apa yang LinguaLink simpan',
-  'Who you practised with and when, so a report can point to a real call. Audio and video are never stored. Chat messages in a call are encrypted while they wait on our server, and deleted once delivered or when the call ends. Messages between friends are encrypted and kept until you stop being friends. Your date of birth is never shown to other people.': 'Dengan siapa dan bila anda berlatih, supaya laporan boleh merujuk panggilan sebenar. Audio dan video tidak pernah disimpan. Mesej sembang dalam panggilan disulitkan semasa menunggu di pelayan kami, dan dipadam selepas dihantar atau apabila panggilan tamat. Mesej antara kawan disulitkan dan disimpan sehingga anda tidak lagi berkawan. Tarikh lahir anda tidak pernah ditunjukkan kepada orang lain.',
+  'Who you practised with and when, so a report can point to a real call. Audio and video are never stored. Chat messages in a call are encrypted while they wait on our server, and deleted once delivered or when the call ends. Messages between friends are encrypted and kept until you stop being friends. Your date of birth is never shown to other people. You can delete your account, and this with it, in Account settings.': 'Dengan siapa dan bila anda berlatih, supaya laporan boleh merujuk panggilan sebenar. Audio dan video tidak pernah disimpan. Mesej sembang dalam panggilan disulitkan semasa menunggu di pelayan kami, dan dipadam selepas dihantar atau apabila panggilan tamat. Mesej antara kawan disulitkan dan disimpan sehingga anda tidak lagi berkawan. Tarikh lahir anda tidak pernah ditunjukkan kepada orang lain. Anda boleh memadam akaun anda, bersama-sama semua ini, dalam Tetapan akaun.',
   'Community guidelines': 'Garis panduan komuniti',
   'Blocked people are not available.':
       'Senarai orang yang disekat tidak tersedia.',
@@ -618,6 +618,20 @@ const ms = {
   'Repeat new password': 'Ulang kata laluan baharu',
   'Save password': 'Simpan kata laluan',
   'Cancel and log out': 'Batal dan log keluar',
+  'Delete account': 'Padam akaun',
+  'Your account and everything in it is deleted right away. This cannot be undone.': 'Akaun anda dan segala isinya akan dipadam serta-merta. Tindakan ini tidak boleh dibatalkan.',
+  'What is deleted': 'Apa yang dipadam',
+  'Your profile, photo, city and login': 'Profil, foto, bandar dan log masuk anda',
+  'Your lessons, saved words, notes and call history': 'Pelajaran, perkataan yang disimpan, nota dan sejarah panggilan anda',
+  'Your friends and all messages with them, for both of you': 'Kawan anda dan semua mesej dengan mereka, untuk kedua-dua pihak',
+  'What stays': 'Apa yang kekal',
+  'People you practised with still see your nickname in their own call history.': 'Orang yang pernah berlatih dengan anda masih melihat nama panggilan anda dalam sejarah panggilan mereka sendiri.',
+  'Reports you made stay with the moderators, without your name.': 'Laporan yang anda buat kekal dengan moderator, tanpa nama anda.',
+  'Delete my account': 'Padam akaun saya',
+  'Delete your account for good?': 'Padam akaun anda untuk selama-lamanya?',
+  'This cannot be undone.': 'Tindakan ini tidak boleh dibatalkan.',
+  'Delete': 'Padam',
+  'Your account was deleted.': 'Akaun anda telah dipadam.',
 
   // Starting up and account status
   'Waking up the server. This can take up to a minute.':
@@ -656,7 +670,6 @@ const ms = {
 
   // Language profile and photo
   '{language} has no practice in Learn. Once you remove it, you cannot choose it again.': '{language} tiada latihan dalam Belajar. Selepas dibuang, anda tidak boleh memilihnya semula.',
-  'You speak every language that has practice in Learn. To learn one of them, remove it from the languages you speak.': 'Anda bertutur dalam semua bahasa yang mempunyai latihan dalam Belajar. Untuk belajar salah satunya, buang bahasa itu daripada bahasa yang anda tuturkan.',
   'About you': 'Tentang anda',
   'Partners see your nickname instead of your name.':
       'Rakan melihat nama panggilan anda, bukan nama anda.',
@@ -688,7 +701,10 @@ const ms = {
   'Never shown to other users.':
       'Tidak pernah ditunjukkan kepada pengguna lain.',
   'Country': 'Negara',
-  'Choose your country': 'Pilih negara anda',
+  'Tap to find your country': 'Ketik untuk mencari negara anda',
+  'Finding your country…': 'Mencari negara anda…',
+  'Your phone’s location is used once, when you tap here. Only the country is saved, and partners see it when you match.': 'Lokasi telefon anda digunakan sekali, apabila anda mengetik di sini. Hanya negara disimpan, dan rakan melihatnya semasa dipadankan.',
+  'Choose from a list': 'Pilih daripada senarai',
   'Short bio (optional)': 'Bio ringkas (pilihan)',
   'For example: Nurse in KL, learning Japanese for a trip to Osaka.': 'Contohnya: Jururawat di KL, belajar Bahasa Jepun untuk melancong ke Osaka.',
   'Search countries': 'Cari negara',
@@ -696,11 +712,13 @@ const ms = {
   'I want to learn': 'Saya ingin belajar',
   'I speak fluently': 'Saya fasih bertutur',
   '{n} of {max} chosen': '{n} daripada {max} dipilih',
-  'Picking a language from your learning list moves it here.': 'Memilih bahasa daripada senarai belajar anda akan memindahkannya ke sini.',
+  'You can also choose a language you speak, to refresh the basics or go further.': 'Anda juga boleh memilih bahasa yang anda tuturkan, untuk mengukuhkan asas atau maju lagi.',
   'My {language} level': 'Tahap {language} saya',
+  '{language} level to practise': 'Tahap {language} untuk dilatih',
   'Why are you learning?': 'Mengapa anda belajar?',
   'Weekly practice goal': 'Sasaran latihan mingguan',
   'Who do you want to practise with?': 'Dengan siapa anda ingin berlatih?',
+  'Quick Match looks for this first. If nobody fits, you meet someone else you can practise with.': 'Padanan Pantas mencari jenis ini dahulu. Jika tiada yang sesuai, anda bertemu orang lain yang boleh berlatih bersama.',
   'You can change these any time from your Profile.':
       'Anda boleh menukarnya pada bila-bila masa dari Profil anda.',
   '{n} chosen · pick {min} to {max}': '{n} dipilih · pilih {min} hingga {max}',
@@ -738,6 +756,7 @@ const ms = {
       'Anda mesti berumur 18 tahun ke atas untuk menggunakan LinguaLink.',
   'Check the date of birth.': 'Semak tarikh lahir.',
   'Choose your country.': 'Pilih negara anda.',
+  'Add your country.': 'Tambahkan negara anda.',
   'Pick at least one language you speak.':
       'Pilih sekurang-kurangnya satu bahasa yang anda tuturkan.',
   'Pick a language you want to learn.':
@@ -778,13 +797,13 @@ const ms = {
   'Choose at least 3 interests.': 'Pilih sekurang-kurangnya 3 minat.',
   'Choose up to 10 interests.': 'Pilih sehingga 10 minat.',
   'A language is listed twice.': 'Satu bahasa disenaraikan dua kali.',
-  'A language cannot be both spoken and learned.':
-      'Satu bahasa tidak boleh dituturkan dan dipelajari serentak.',
   'Some of your choices are no longer available. Refresh and try again.':
       'Sebahagian pilihan anda tidak lagi tersedia. Muat semula dan cuba lagi.',
   'The photo must be 2 MB or smaller.': 'Foto mestilah 2 MB atau lebih kecil.',
   'Use a JPEG or PNG photo.': 'Gunakan foto JPEG atau PNG.',
   'This account no longer exists.': 'Akaun ini tidak lagi wujud.',
+  'Enter your password again to delete your account.': 'Masukkan kata laluan anda sekali lagi untuk memadam akaun.',
+  'This is an admin account. Its admin role has to be removed before it can be deleted.': 'Ini akaun pentadbir. Peranan pentadbirnya perlu dibuang dahulu sebelum akaun ini boleh dipadam.',
   'Your account is suspended.': 'Akaun anda digantung.',
   'Write why you are appealing.': 'Tulis sebab anda merayu.',
   'Keep your appeal to 1000 characters.':
@@ -860,9 +879,9 @@ const ms = {
       'Lokasi dimatikan pada telefon ini. Hidupkannya dan cuba lagi.',
   'Your phone could not find its location. Try again near a window.': 'Telefon anda tidak dapat mencari lokasinya. Cuba lagi berdekatan tingkap.',
   'Your phone could not find its approximate location. Allow precise location in Settings and try again.': 'Telefon anda tidak dapat mencari lokasi anggarannya. Benarkan lokasi tepat dalam Tetapan dan cuba lagi.',
-  'Your city could not be looked up. Check your connection and try again.':
-      'Bandar anda tidak dapat dicari. Semak sambungan anda dan cuba lagi.',
-  'Partners see the country of your profile when you match and in calls. They see your city only after you press Show my city in Profile, and you can stop that there at any time. LinguaLink saves the city and an area about 11 km wide, never your exact position and not where you were before. Android asks Google for the name of your city, with your position rounded to about 1 km. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': 'Rakan melihat negara dalam profil anda semasa dipadankan dan dalam panggilan. Mereka melihat bandar anda hanya selepas anda menekan Tunjukkan bandar saya dalam Profil, dan anda boleh menghentikannya di situ pada bila-bila masa. LinguaLink menyimpan bandar dan kawasan kira-kira 11 km lebar, bukan kedudukan tepat anda atau tempat anda sebelum ini. Android meminta nama bandar anda daripada Google, dengan kedudukan anda dibundarkan kepada kira-kira 1 km. Gambar peta datang daripada OpenStreetMap, yang boleh mengetahui bahagian peta yang dibuka.',
+  'Your area could not be looked up. Check your connection and try again.':
+      'Kawasan anda tidak dapat dicari. Semak sambungan anda dan cuba lagi.',
+  'Partners see the country of your profile when you match and in calls. Your phone finds it when you tap Country, and only the country is saved. They see your city only after you press Show my city in Profile, and you can stop that there at any time. LinguaLink saves the city and an area about 11 km wide, never your exact position and not where you were before. Android asks Google for the name of the place, with your position rounded to about 1 km. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': 'Rakan melihat negara dalam profil anda semasa dipadankan dan dalam panggilan. Telefon anda mencarinya apabila anda mengetik Negara, dan hanya negara disimpan. Mereka melihat bandar anda hanya selepas anda menekan Tunjukkan bandar saya dalam Profil, dan anda boleh menghentikannya di situ pada bila-bila masa. LinguaLink menyimpan bandar dan kawasan kira-kira 11 km lebar, bukan kedudukan tepat anda atau tempat anda sebelum ini. Android meminta nama tempat itu daripada Google, dengan kedudukan anda dibundarkan kepada kira-kira 1 km. Gambar peta datang daripada OpenStreetMap, yang boleh mengetahui bahagian peta yang dibuka.',
 
   // Taking a profile photo
   'Allow camera access in browser site settings, then retry.':

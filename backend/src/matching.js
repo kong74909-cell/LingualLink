@@ -22,6 +22,9 @@ export function searchEntry(profile, input) {
   }
   return {
     target, topics, lesson: input.lesson, exchange: input.exchange, level: input.level,
+    // Quick Match asks nothing, so it goes by "Who do you want to practise
+    // with?" in the profile.
+    wish: input.exchange ?? profile.exchangeType,
     // Quick Match without a mission: any language they learn, or helping
     // someone in one they speak.
     open: input.mode === 'quick' && !input.lesson,
@@ -51,50 +54,71 @@ function wanted({ open, target, partner }) {
 }
 
 const speaks = (entry, skill) => entry.partner.speaks.some(s => s.languageId === skill.languageId);
-const levelFits = (entry, skill) => !entry.level || entry.level === 'any' || entry.level === skill.level;
 const wantsFellow = entry => entry.exchange === 'fellow';
+
+/** Whether the level someone asked for is that of a partner who learns `skill`. */
+function levelFits({ level = 'any' }, partner, skill) {
+  if (level === 'any') return true;
+  // A fluent speaker can be learning the language too.
+  return level === 'fluent' ? speaks(partner, skill) : level === skill.level;
+}
 
 // Whether a practising x and b practising y work together, and the languages
 // they would use. Someone who asked for a fellow learner only gets one, and
-// someone who asked for a fluent partner never does (levelFits).
+// someone who asked for a fluent partner always does (levelFits).
 const EXCHANGES = {
-  mutual: (a, x, b, y) => !wantsFellow(a) && !wantsFellow(b) &&
-    speaks(a, y) && speaks(b, x) && [x.name, y.name],
+  // Two languages: people who both speak and learn the same one are fellows.
+  mutual: (a, x, b, y) => x.languageId !== y.languageId && !wantsFellow(a) && !wantsFellow(b) &&
+    speaks(a, y) && speaks(b, x) && [[x.name, y.name]],
   fellow: (a, x, b, y) => x.languageId === y.languageId &&
-    levelFits(a, y) && levelFits(b, x) && [x.name],
+    levelFits(a, b, y) && levelFits(b, a, x) && [[x.name]],
   // Only an open Quick Match volunteers as the fluent side.
-  one_way: (a, x, b, y) =>
-    (b.open && !wantsFellow(a) && speaks(b, x) && [x.name]) ||
-    (a.open && !wantsFellow(b) && speaks(a, y) && [y.name]),
+  one_way: (a, x, b, y) => [
+    ...(b.open && !wantsFellow(a) && speaks(b, x) ? [[x.name]] : []),
+    ...(a.open && !wantsFellow(b) && speaks(a, y) ? [[y.name]] : []),
+  ],
 };
 
-/**
- * The exchange type they asked for comes first, but is no reason to keep
- * apart two people who can practise together: both still decide whether to
- * accept, and see how they would practise.
- */
-function exchangeFor(a, b) {
-  if (!accepts(a, b) || !accepts(b, a)) return;
-  const asked = [a.exchange, b.exchange].filter(Boolean);
-  for (const exchange of new Set([...asked, 'mutual', 'fellow', 'one_way'])) {
+/** Every way two people could practise together, the usual choice first. */
+function* plansFor(a, b) {
+  for (const exchange of ['mutual', 'fellow', 'one_way']) {
     for (const x of wanted(a)) {
       for (const y of wanted(b)) {
-        const languages = EXCHANGES[exchange](a, x, b, y);
-        if (languages) return { exchange, languages };
+        for (const languages of EXCHANGES[exchange](a, x, b, y) || []) yield { exchange, languages };
       }
     }
   }
 }
 
-/** Whether a plan is what someone asked for, not only something that fits. */
-const suits = (entry, plan) => !entry.exchange || entry.exchange === plan.exchange;
+/**
+ * How far a plan is from what someone wants: 0 is exactly that, 1 is another
+ * way to practise and 2 is only helping the other person. What they chose for
+ * this search counts more than the wish in their profile.
+ */
+function distance(entry, { exchange, languages }) {
+  if (!entry.wish || entry.wish === 'any') return 0;
+  const practises = exchange !== 'one_way' || wanted(entry).some(s => s.name === languages[0]);
+  return (practises ? Number(exchange !== entry.wish) : 2) * (entry.exchange ? 3 : 1);
+}
 
-/** How two people would practise together, or undefined if they do not fit. */
+/**
+ * How two people would practise together, and how far that is from what they
+ * want, or undefined if they do not fit. A wish decides between the ways that
+ * are possible, but is no reason to keep apart two people who can practise
+ * together: both still decide whether to accept, and see how they would
+ * practise.
+ */
 export function planFor(a, b) {
   if (a.lesson && b.lesson && a.lesson !== b.lesson) return;
-  const plan = exchangeFor(a, b);
+  if (!accepts(a, b) || !accepts(b, a)) return;
+  let best;
+  for (const plan of plansFor(a, b)) {
+    const off = distance(a, plan) + distance(b, plan);
+    if (!best || off < best.off) best = { plan, off };
+  }
   const lesson = a.lesson || b.lesson;
-  return plan && lesson ? { ...plan, lesson } : plan;
+  if (best && lesson) best.plan.lesson = lesson;
+  return best;
 }
 
 /**
@@ -147,11 +171,11 @@ export function createMatching({ store, progress, notify, relay, sealer, watch: 
       const { candidates, ended } = await store.joinMatch(userId, ticket, entry);
       wrapUp(ended);
       const choices = candidates.flatMap((c) => {
-        const plan = planFor(entry, c.entry);
-        return plan ? [{ ...c, plan, exact: suits(entry, plan) && suits(c.entry, plan) }] : [];
+        const fit = planFor(entry, c.entry);
+        return fit ? [{ ...c, ...fit }] : [];
       });
-      // Whoever has waited longest, after anyone who is exactly what both asked for.
-      choices.sort((a, b) => b.exact - a.exact);
+      // Whoever is closest to what both want, then whoever has waited longest.
+      choices.sort((a, b) => a.off - b.off);
       if (!choices.length) return { ticket, state: 'searching' };
       const partnerId = await store.pairMatch(userId, ticket, choices);
       if (partnerId) {

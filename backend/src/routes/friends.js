@@ -98,7 +98,28 @@ export function friendships(store, progress, ended = async () => {}) {
     await progress.change(owner, book => { if (book.contacts) delete book.contacts[other]; });
     await ended(a,b);
   }
-  return {send,list,peer,change,disconnect};
+
+  // An account is being deleted: takes them off everyone's list, with their
+  // chats and requests. May run twice.
+  async function leave(me) {
+    const {contacts = {}, contactIndex = {}} = await progress.read(me);
+    const peers = [...new Set([...Object.keys(contacts),...Object.keys(contactIndex)])];
+    for (let i=0; i<peers.length; i+=6) {
+      await Promise.all(peers.slice(i,i+6).map(async other => {
+        await ended(me,other);
+        try {
+          await progress.change(other, book => {
+            if (book.contacts) delete book.contacts[me];
+            if (book.contactIndex) delete book.contactIndex[me];
+          });
+        } catch (error) {
+          // They have deleted their account too.
+          if (error.code !== 'account_deleted') throw error;
+        }
+      }));
+    }
+  }
+  return {send,list,peer,change,disconnect,leave};
 }
 
 const messagesQuery = z.strictObject({

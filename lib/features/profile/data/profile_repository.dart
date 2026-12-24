@@ -17,6 +17,9 @@ abstract interface class ProfileRepository {
   /// Shows [location] to partners, and returns it as it was saved.
   Future<MemberLocation?> saveLocation(MemberLocation location);
   Future<void> removeLocation();
+
+  /// Deletes the account and everything in it, for good.
+  Future<void> deleteAccount();
 }
 
 class ApiProfileRepository implements ProfileRepository {
@@ -64,4 +67,7 @@ class ApiProfileRepository implements ProfileRepository {
 
   @override
   Future<void> removeLocation() => _api.delete('users/me/location');
+
+  @override
+  Future<void> deleteAccount() => _api.delete('users/me');
 }

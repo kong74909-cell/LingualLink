@@ -79,7 +79,7 @@ describe('PUT /users/me/onboarding', () => {
     ['an under-18 user', { dateOfBirth: `${new Date().getUTCFullYear() - 17}-01-01` }, 'dateOfBirth'],
     ['an impossible date', { dateOfBirth: '2001-02-30' }, 'dateOfBirth'],
     ['no spoken language', { speaks: [] }, 'speaks'],
-    ['a language both spoken and learned', { learning: [{ languageId: 1, level: 'beginner' }] }, 'learning'],
+    ['a language to learn listed twice', { learning: [{ languageId: 5, level: 'beginner' }, { languageId: 5, level: 'advanced' }] }, 'learning'],
     ['a language to learn without practice lessons', { learning: [{ languageId: 6, level: 'beginner' }] }, 'learning'],
     ['an unknown language to learn', { learning: [{ languageId: 99, level: 'beginner' }] }, 'learning'],
     ['a learning level used for a spoken language', { speaks: [{ languageId: 1, level: 'beginner' }] }, 'speaks.0.level'],
@@ -116,6 +116,14 @@ describe('PUT /users/me/onboarding', () => {
     // Once it has been removed it cannot come back.
     await save([japanese, korean]).expect(422);
     assert.deepEqual(store.saved.onboarding.learning, [japanese]);
+  });
+
+  it('lets a member learn a language they speak', async () => {
+    const { app, store } = testApp();
+    const learning = [{ languageId: 1, level: 'advanced' }];
+    await request(app).put('/api/v1/users/me/onboarding').set(auth).send(validOnboarding({ learning })).expect(200);
+    assert.deepEqual(store.saved.onboarding.learning, learning);
+    assert.equal(store.saved.onboarding.speaks[0].languageId, 1);
   });
 
   it('lets members speak languages without practice lessons', async () => {

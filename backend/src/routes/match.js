@@ -3,14 +3,14 @@ import { z } from 'zod';
 import { HttpError } from '../errors.js';
 import { searchEntry } from '../matching.js';
 import { MISSION_ID } from '../missions.js';
-import { parseBody } from '../validation.js';
+import { EXCHANGE_TYPES, parseBody } from '../validation.js';
 
 const request = z.discriminatedUnion('mode', [
   z.strictObject({ mode: z.literal('quick'), lesson:z.string().regex(MISSION_ID).optional(), languageId: z.int().positive().optional() }),
   z.strictObject({
     mode: z.literal('preference'),
     languageId: z.int().positive(),
-    exchange: z.enum(['mutual', 'one_way', 'fellow']),
+    exchange: z.enum(EXCHANGE_TYPES),
     level: z.enum(['any', 'fluent', 'beginner', 'intermediate', 'advanced']),
     topics: z.array(z.int().positive()).max(50),
   }),

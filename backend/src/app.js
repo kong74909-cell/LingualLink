@@ -1,3 +1,4 @@
+import { accountDeletion } from './accounts.js';
 import { friendChats } from './chats.js';
 import { friendships, friendRoutes } from './routes/friends.js';
 import { progressStore } from './store/progress.js';
@@ -63,7 +64,7 @@ export function createApp({
   const chats = friendChats({ store, friends, sealer: chatSealer, notify, watch });
   api.use('/friends', signedIn, friendRoutes(friends, chats));
   api.use('/safety', signedIn, safetyRoutes(store, friends));
-  api.use('/users', signedIn, userRoutes(store));
+  api.use('/users', signedIn, userRoutes(store, accountDeletion({ store, progress, friends, matching })));
   api.use('/announcements', signedIn, announcementRoutes(store));
   api.use('/admin', signedIn, adminRoutes(store, notify));
 

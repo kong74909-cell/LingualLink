@@ -1,5 +1,19 @@
 const bucket = 'lingualink-learn';
 
+/** Deletes everything in one member's folder of a storage bucket. */
+export async function emptyFolder(files, id) {
+  // An empty name would mean the whole bucket.
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Not a member id.');
+  for (;;) {
+    const listed = await files.list(id,{limit:100});
+    if (listed.error) throw listed.error;
+    if (!listed.data.length) return;
+    const removed = await files.remove(listed.data.map(item=>id+'/'+item.name));
+    if (removed.error) throw removed.error;
+    if (!removed.data.length) throw new Error('Could not delete the files of a member.');
+  }
+}
+
 // Only the API service account reads these objects. Never use public avatar URLs.
 export function libraryStore(supabase) {
   const storage = supabase.storage;
@@ -41,6 +55,9 @@ export function libraryStore(supabase) {
         contentType:'application/json', cacheControl:'0', upsert:true,
       });
       if (error) throw error;
+    },
+    async removeLibrary(id) {
+      if (await available(false)) await emptyFolder(files,id);
     },
   };
 }

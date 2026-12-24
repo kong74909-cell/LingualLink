@@ -1,12 +1,14 @@
 import { HttpError } from '../errors.js';
 
-// Errors raised by the match_* functions in 0007_match_queue.sql.
+// Errors raised by the match_* functions in 0007_match_queue.sql, and by
+// library_open in 0015_account_deletion.sql.
 const MATCH_ERRORS = {
   match_busy: ['busy', 'Already matching. Close the other search or retry in 35 seconds.'],
   no_session: ['no_session', 'This conversation is not active.'],
   invalid_signal: ['invalid_signal', 'Both partners must join video first.'],
   duplicate: ['duplicate', 'Already negotiated.'],
   not_negotiated: ['not_negotiated', 'Both partners must join first.'],
+  account_deleted: ['account_deleted', 'This account no longer exists.'],
 };
 
 /**

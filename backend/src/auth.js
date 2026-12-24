@@ -1,6 +1,17 @@
-import { createRemoteJWKSet, errors, jwtVerify } from 'jose';
+import { createRemoteJWKSet, decodeJwt, errors, jwtVerify } from 'jose';
 
 import { HttpError } from './errors.js';
+
+/**
+ * When the member last typed their password in this session, in milliseconds,
+ * or null. A renewed token keeps the time of the sign-in it came from.
+ */
+function passwordTime({ amr }) {
+  const times = (Array.isArray(amr) ? amr : [])
+    .filter((m) => m?.method === 'password' && Number.isFinite(m.timestamp))
+    .map((m) => m.timestamp * 1000);
+  return times.length ? Math.max(...times) : null;
+}
 
 /**
  * Checks Supabase Auth access tokens.
@@ -26,14 +37,15 @@ export function createTokenVerifier({ supabaseUrl, jwtSecret, fetchUser }) {
       if (!secret && legacyToken && fetchUser) {
         const user = await fetchUser(token);
         if (!user) throw err;
-        return { id: user.id, email: user.email ?? null };
+        // Supabase has just said that this token is genuine.
+        return { id: user.id, email: user.email ?? null, passwordAt: passwordTime(decodeJwt(token)) };
       }
       throw err;
     }
     if (payload.role !== 'authenticated' || typeof payload.sub !== 'string') {
       throw new Error('Not a signed-in user token');
     }
-    return { id: payload.sub, email: payload.email ?? null };
+    return { id: payload.sub, email: payload.email ?? null, passwordAt: passwordTime(payload) };
   };
 }
 

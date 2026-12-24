@@ -8,7 +8,7 @@ its access token to this API as `Authorization: Bearer <token>`.
 
 1. In Supabase, open **SQL Editor** and run `../supabase/migrations/0001_accounts.sql`,
    then `../supabase/seed.sql`, then the other files in `../supabase/migrations`
-   in number order (0002 to 0014).
+   in number order (0002 to 0016).
 2. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`.
 3. Install and run (Node 20 or later):
@@ -190,9 +190,13 @@ Tests need no Supabase project. Matching, calls and Progress run against real
 PostgreSQL inside the test process ([PGlite](https://pglite.dev), a
 development-only package) with every file in `supabase/migrations`, once with
 one API server and once with two that share the database. Appeals,
-statistics, member locations, announcements and warnings run against the same SQL with
-one server. The
-other tests use an in-memory store. All use fake tokens.
+statistics, member locations, announcements, warnings and account deletion run
+against the same SQL with one server. The other tests use an in-memory store.
+All use fake tokens.
+
+A new table that belongs to a member needs `on delete cascade` to `profiles`
+and a row in `test/deletion.test.js`, which fails until it has one. The test
+then checks that deleting an account leaves the member's id nowhere.
 
 ## Endpoints
 
@@ -201,6 +205,7 @@ other tests use an in-memory store. All use fake tokens.
 | GET | /health | — | Liveness. `?deep=1` also queries the database. |
 | GET | /reference | — | Languages, levels, interests, goals |
 | GET | /users/me | user | The signed-in user's profile |
+| DELETE | /users/me | user | Delete the account and everything in it. Needs an access token from a password login at most 10 minutes ago (403 `password_needed`). Not for admins (409 `cannot_delete_admin`) or while suspended. If it fails it can be tried again |
 | PUT | /users/me/onboarding | user | Save the onboarding form (validated) |
 | POST | /users/me/avatar | user | Upload a JPEG or PNG photo, 2 MB max (`avatar` field) |
 | DELETE | /users/me/avatar | user | Remove the photo |

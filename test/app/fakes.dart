@@ -69,6 +69,16 @@ class FakeAuthRepository implements AuthRepository {
     recovering.value = false;
   }
 
+  @override
+  Future<void> confirmPassword(String password) async {
+    if (!accounts.containsValue(password)) {
+      throw const AuthFailure(
+        AuthFailureKind.invalidCredentials,
+        'Email or password is incorrect.',
+      );
+    }
+  }
+
   final bool confirmEmail;
   final _changes = StreamController<String?>.broadcast();
   final accounts = <String, String>{};
@@ -209,6 +219,16 @@ class FakeProfileRepository implements ProfileRepository {
   /// What was sent to show to partners. Null after it was taken back.
   MemberLocation? shown;
   ApiException? locationError;
+
+  /// How often the account was deleted, and what the API says instead.
+  int deletions = 0;
+  ApiException? deleteError;
+
+  @override
+  Future<void> deleteAccount() async {
+    if (deleteError != null) throw deleteError!;
+    deletions++;
+  }
 
   @override
   Future<MemberLocation?> saveLocation(MemberLocation location) async {

@@ -92,13 +92,6 @@ export const onboardingSchema = z
     if (hasDuplicates(learning)) {
       ctx.addIssue({ code: 'custom', path: ['learning'], message: 'A language is listed twice.' });
     }
-    if (learning.some((l) => spoken.includes(l))) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['learning'],
-        message: 'A language cannot be both spoken and learned.',
-      });
-    }
     if (hasDuplicates(v.goals) || hasDuplicates(v.interestIds)) {
       ctx.addIssue({ code: 'custom', path: ['interestIds'], message: 'Remove duplicates.' });
     }

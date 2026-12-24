@@ -11,6 +11,7 @@ import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/core/storage/offline_store.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/core/validation/validators.dart';
+import 'package:lingual_link/features/auth/data/auth_repository.dart';
 import 'package:lingual_link/features/auth/session/session_cubit.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
 import 'package:lingual_link/features/learn/offline_book.dart';
@@ -565,6 +566,49 @@ void main() {
       expect(await store.pending(me), isEmpty);
       expect(await store.read(me, OfflineStore.profile), null);
     });
+
+    test('deleting the account empties the phone', () async {
+      auth.accounts['aina@example.com'] = 'lingua2026';
+      final session = start();
+      await until(session, SessionStatus.ready);
+      await store.add(me, lesson(1), today);
+
+      await expectLater(
+        session.deleteAccount('wrong'),
+        throwsA(isA<AuthFailure>()),
+      );
+      profiles.deleteError = _noNetwork;
+      await expectLater(
+        session.deleteAccount('lingua2026'),
+        throwsA(_noNetwork),
+      );
+      expect(session.state.status, SessionStatus.ready);
+      expect(await store.pending(me), hasLength(1));
+
+      profiles.deleteError = null;
+      await session.deleteAccount('lingua2026');
+      await until(session, SessionStatus.signedOut);
+      expect(profiles.deletions, 1);
+      expect(await store.pending(me), isEmpty);
+      expect(await store.read(me, OfflineStore.profile), null);
+    });
+
+    test(
+      'an account that is gone counts as deleted when the answer was lost',
+      () async {
+        final session = start();
+        await until(session, SessionStatus.ready);
+        // The password of a deleted account is always wrong.
+        profiles.fetchError = const ApiException(
+          ApiErrorKind.unauthorized,
+          'This account no longer exists.',
+          code: 'account_deleted',
+        );
+        await session.deleteAccount('lingua2026');
+        await until(session, SessionStatus.signedOut);
+        expect(auth.signOuts, 1);
+      },
+    );
   });
 
   testWidgets('a whole lesson in airplane mode, uploaded when back online', (

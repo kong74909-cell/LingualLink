@@ -14,10 +14,10 @@ import '../auth/session/session_cubit.dart';
 import '../notifications/push_notifications.dart';
 
 /// As in pubspec.yaml; settings_test.dart checks that they are the same.
-const appVersion = '1.1.0';
+const appVersion = '1.1.1';
 
 /// "Account settings" from the Profile tab: appearance, app language,
-/// notifications, account and log out.
+/// notifications, account, log out and deleting the account.
 /// The light/dark choice lives here, not in a top bar.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -181,6 +181,24 @@ class SettingsPage extends StatelessWidget {
                             style: TextStyle(color: scheme.error),
                           ),
                           onTap: () => _confirmSignOut(context),
+                        ),
+                        Divider(height: 1, color: scheme.outline),
+                        ListTile(
+                          leading: Icon(
+                            Icons.delete_outline_rounded,
+                            color: scheme.error,
+                            size: 20,
+                          ),
+                          title: Text(
+                            tr('Delete account'),
+                            style: TextStyle(color: scheme.error),
+                          ),
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          onTap: () => context.push(Routes.deleteAccount),
                         ),
                       ],
                     ),

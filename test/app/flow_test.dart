@@ -1,17 +1,21 @@
 import 'dart:async';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/app/app.dart';
 import 'package:lingual_link/core/language/language.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/core/widgets/brand.dart';
 import 'package:lingual_link/features/auth/data/auth_repository.dart';
+import 'package:lingual_link/features/location/locator.dart';
 import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
 import 'package:lingual_link/features/profile/data/models.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
+import 'location_fakes.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -21,16 +25,20 @@ void main() {
     FakeAuthRepository? auth,
     FakeProfileRepository? profiles,
     ThemeCubit? theme,
+    FakeLocator? phone,
   }) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.625;
     addTearDown(t.view.reset);
     await t.pumpWidget(
-      LinguaLinkApp(
-        auth: auth ?? FakeAuthRepository(),
-        profiles: profiles ?? FakeProfileRepository(),
-        theme: theme ?? ThemeCubit(),
-        language: LanguageCubit(),
+      RepositoryProvider<Locator>.value(
+        value: phone ?? FakeLocator(),
+        child: LinguaLinkApp(
+          auth: auth ?? FakeAuthRepository(),
+          profiles: profiles ?? FakeProfileRepository(),
+          theme: theme ?? ThemeCubit(),
+          language: LanguageCubit(),
+        ),
       ),
     );
     await settle(t);
@@ -52,7 +60,14 @@ void main() {
       ),
     );
     final theme = ThemeCubit();
-    await pumpApp(t, auth: auth, profiles: profiles, theme: theme);
+    final phone = FakeLocator();
+    await pumpApp(
+      t,
+      auth: auth,
+      profiles: profiles,
+      theme: theme,
+      phone: phone,
+    );
 
     expect(find.text('Speak a new language with real people.'), findsOneWidget);
     await tapAndSettle(t, find.text('Create account'));
@@ -87,11 +102,12 @@ void main() {
     expect(find.text('Step 2 of 7'), findsOneWidget);
     expect(find.text('About you'), findsOneWidget);
     await tapAndSettle(t, find.text('Continue'));
-    expect(find.text('Choose your country.'), findsOneWidget);
+    expect(find.text('Add your country.'), findsOneWidget);
+    // Nobody is asked for their location before they tap.
+    expect(phone.asked, 0);
     await tapAndSettle(t, field('about-country'));
-    await t.enterText(find.byType(TextField).last, 'Malay');
-    await settle(t);
-    await tapAndSettle(t, find.text('Malaysia').last);
+    expect(phone.asked, 1);
+    expect(find.text('Malaysia'), findsOneWidget);
     await tapAndSettle(t, find.text('Continue'));
 
     // Step 3: languages spoken.
@@ -101,10 +117,10 @@ void main() {
     expect(find.text('Native'), findsOneWidget);
     await tapAndSettle(t, find.text('Continue'));
 
-    // Step 4: languages to learn; English is no longer offered, and Korean
-    // has no practice in Learn.
+    // Step 4: languages to learn; English is offered although it is spoken,
+    // and Korean has no practice in Learn.
     expect(find.text('Languages you want to learn'), findsOneWidget);
-    expect(find.byKey(const ValueKey('language-en')), findsNothing);
+    expect(find.byKey(const ValueKey('language-en')), findsOneWidget);
     expect(find.byKey(const ValueKey('language-ko')), findsNothing);
     expect(find.byKey(const ValueKey('language-ms')), findsOneWidget);
     await tapAndSettle(t, find.byKey(const ValueKey('language-ja')));
@@ -307,6 +323,54 @@ void main() {
     await tapAndSettle(t, find.text('Save password'));
     expect(auth.updatedPassword, 'Lingua123');
   });
+  testWidgets('delete the account from account settings', (t) async {
+    final auth = FakeAuthRepository(signedInAs: 'user-1')
+      ..accounts['aina@example.com'] = 'lingua2026';
+    final profiles = FakeProfileRepository(profile: completedProfile());
+    await pumpApp(t, auth: auth, profiles: profiles);
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Profile')));
+    await tapAndSettle(t, find.text('Account settings'));
+    await tapAndSettle(t, find.text('Delete account'));
+    final button = field('delete-account-button');
+    final sure = field('delete-account-confirm');
+    Future<void> type(String password) => t.enterText(
+      find.descendant(
+        of: field('delete-account-password'),
+        matching: find.byType(EditableText),
+      ),
+      password,
+    );
+
+    // Not without a password, not by accident and not with a wrong password.
+    await tapAndSettle(t, button);
+    expect(find.text('Enter your password.'), findsOneWidget);
+    await type('lingua2026');
+    await tapAndSettle(t, button);
+    await tapAndSettle(t, find.text('Cancel'));
+    await type('wrong');
+    await tapAndSettle(t, button);
+    await tapAndSettle(t, sure);
+    expect(find.text('Email or password is incorrect.'), findsOneWidget);
+    expect((profiles.deletions, auth.signOuts), (0, 0));
+
+    // What the API answers is shown, and the member stays logged in.
+    profiles.deleteError = const ApiException(
+      ApiErrorKind.unknown,
+      'This is an admin account.',
+    );
+    await type('lingua2026');
+    await tapAndSettle(t, button);
+    await tapAndSettle(t, sure);
+    expect(find.text('This is an admin account.'), findsOneWidget);
+    expect(auth.signOuts, 0);
+
+    profiles.deleteError = null;
+    await tapAndSettle(t, button);
+    await tapAndSettle(t, sure);
+    expect((profiles.deletions, auth.signOuts), (1, 1));
+    expect(find.text('Your account was deleted.'), findsOneWidget);
+    expect(find.text('Speak a new language with real people.'), findsOneWidget);
+  });
   group('languages to learn', () {
     Future<FakeProfileRepository> openLanguages(
       WidgetTester t, {
@@ -336,7 +400,7 @@ void main() {
     testWidgets('one without practice stays until it is removed', (t) async {
       final profiles = await openLanguages(t, speaks: [1], learning: [6, 5]);
       expect(chips('ko'), findsNWidgets(2));
-      expect(chips('en'), findsOneWidget);
+      expect(chips('en'), findsNWidgets(2));
       final note = find.textContaining('Korean has no practice in Learn.');
       expect(note, findsOneWidget);
 
@@ -349,16 +413,38 @@ void main() {
       ]);
     });
 
-    testWidgets('someone who speaks them all is told what to do', (t) async {
-      await openLanguages(t, speaks: [1, 2], learning: [5]);
-      final note = find.textContaining('You speak every language that has');
-      expect(note, findsNothing);
-      await tapAndSettle(t, chips('ja'));
-      expect(note, findsOneWidget);
-      // Not speaking one of them offers it again.
-      await tapAndSettle(t, chips('ms'));
-      expect(note, findsNothing);
-      expect(chips('ms'), findsNWidgets(2));
+    testWidgets('a language they speak can be learned too', (t) async {
+      final profiles = await openLanguages(t, speaks: [1, 2], learning: [5]);
+      Map<String, Object> skill(int id, String level) => {
+        'languageId': id,
+        'level': level,
+      };
+
+      // It starts at the highest level, which opens every lesson below it. A
+      // new language starts at the lowest.
+      await tapAndSettle(t, chips('ms').last);
+      expect(find.text('My Malay level'), findsOneWidget);
+      expect(find.text('Malay level to practise'), findsOneWidget);
+      await tapAndSettle(t, find.text('Save changes'));
+      expect(profiles.savedJson!['speaks'], [
+        skill(1, 'native'),
+        skill(2, 'native'),
+      ]);
+      expect(profiles.savedJson!['learning'], [
+        skill(5, 'beginner'),
+        skill(2, 'advanced'),
+      ]);
+
+      // Both lists are shown again, and one changes without the other.
+      await tapAndSettle(t, field('edit-languages'));
+      await tapAndSettle(t, field('level-ms-beginner'));
+      await tapAndSettle(t, chips('ms').first);
+      await tapAndSettle(t, find.text('Save changes'));
+      expect(profiles.savedJson!['speaks'], [skill(1, 'native')]);
+      expect(profiles.savedJson!['learning'], [
+        skill(5, 'beginner'),
+        skill(2, 'beginner'),
+      ]);
     });
   });
 
