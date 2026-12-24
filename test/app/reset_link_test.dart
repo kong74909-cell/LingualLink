@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/features/auth/data/auth_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -45,6 +48,77 @@ void main() {
     await auth.signOut(scope: SignOutScope.local);
     await pumpEventQueue();
     expect(users, [null]);
+    await listening.cancel();
+    auth.dispose();
+  });
+
+  test('confirming the password logs the same member in again', () async {
+    final asked = <Object?>[];
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      final body = jsonDecode(await utf8.decodeStream(request)) as Map;
+      asked.add((request.uri.path, body['email'], body['password']));
+      final right = body['password'] == 'lingua2026';
+      final user = {
+        'id': 'user-1',
+        'aud': 'authenticated',
+        'email': 'aina@example.com',
+        'app_metadata': <String, Object?>{},
+        'user_metadata': <String, Object?>{},
+        'created_at': '2026-12-24T00:00:00Z',
+      };
+      request.response
+        ..statusCode = right ? 200 : 400
+        ..headers.contentType = ContentType.json
+        ..write(
+          jsonEncode(
+            right
+                ? {
+                    'access_token': 'token-${asked.length}',
+                    'token_type': 'bearer',
+                    'expires_in': 3600,
+                    'refresh_token': 'refresh',
+                    'user': user,
+                  }
+                : {
+                    'code': 400,
+                    'error_code': 'invalid_credentials',
+                    'msg': 'Invalid login credentials',
+                  },
+          ),
+        );
+      await request.response.close();
+    });
+    final auth = GoTrueClient(
+      url: 'http://127.0.0.1:${server.port}/auth/v1',
+      autoRefreshToken: false,
+      flowType: AuthFlowType.implicit,
+    );
+    final repo = repository(auth);
+    final users = <String?>[];
+    final listening = repo.userChanges.listen(users.add);
+    await expectLater(repo.confirmPassword('x'), throwsA(isA<AuthFailure>()));
+    expect(asked, isEmpty, reason: 'nobody is logged in');
+
+    await repo.signIn(email: 'aina@example.com', password: 'lingua2026');
+    await expectLater(
+      repo.confirmPassword('wrong'),
+      throwsA(
+        isA<AuthFailure>().having(
+          (e) => e.kind,
+          'kind',
+          AuthFailureKind.invalidCredentials,
+        ),
+      ),
+    );
+    expect(repo.accessToken, 'token-1');
+    await repo.confirmPassword('lingua2026');
+    // The API needs the new token: it says when the password was entered.
+    expect(repo.accessToken, 'token-3');
+    expect(asked.last, ('/auth/v1/token', 'aina@example.com', 'lingua2026'));
+    await pumpEventQueue();
+    expect(users.whereType<String>(), ['user-1']);
     await listening.cancel();
     auth.dispose();
   });

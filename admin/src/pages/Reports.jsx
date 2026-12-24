@@ -93,7 +93,7 @@ export function Reports({ api, reportId, go }) {
                     <td>
                       <div className="strong">{reasonLabel(r.reason)}</div>
                       <div className="small">
-                        {r.reporter.displayName || 'Member'} → {r.reported.displayName || 'Member'}
+                        {r.reporter.id ? r.reporter.displayName || 'Member' : 'Deleted account'} → {r.reported.displayName || 'Member'}
                       </div>
                     </td>
                     <td>
@@ -242,18 +242,29 @@ function ReportDialog({ api, id, go, onClose, onChanged }) {
             </div>
             <div className="card pad section" style={{ background: 'var(--chrome)' }}>
               <span className="small muted">Reported by</span>
-              <Person
-                name={report.reporter.displayName}
-                sub={report.reporter.country}
-                url={report.reporter.avatarUrl}
-              />
-              <span className="small muted">
-                {report.reporter.reportsMade} report{report.reporter.reportsMade === 1 ? '' : 's'} made ·{' '}
-                {report.reporter.blockedReported ? 'blocked this member' : 'did not block this member'}
-              </span>
-              <button className="link" type="button" style={{ justifySelf: 'start' }} onClick={() => go(`/users/${report.reporter.id}`)}>
-                View member →
-              </button>
+              {report.reporter.id ? (
+                <>
+                  <Person
+                    name={report.reporter.displayName}
+                    sub={report.reporter.country}
+                    url={report.reporter.avatarUrl}
+                  />
+                  <span className="small muted">
+                    {report.reporter.reportsMade} report{report.reporter.reportsMade === 1 ? '' : 's'} made ·{' '}
+                    {report.reporter.blockedReported ? 'blocked this member' : 'did not block this member'}
+                  </span>
+                  <button className="link" type="button" style={{ justifySelf: 'start' }} onClick={() => go(`/users/${report.reporter.id}`)}>
+                    View member →
+                  </button>
+                </>
+              ) : (
+                <>
+                  <b>Deleted account</b>
+                  <span className="small muted">
+                    They deleted their account after making this report. You can still decide it.
+                  </span>
+                </>
+              )}
             </div>
           </div>
           <div className="section">

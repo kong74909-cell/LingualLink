@@ -479,7 +479,7 @@ class _Mission extends StatelessWidget {
     final note = book.notes[key] ?? '';
     final enabled = book.loaded && !book.busy;
     final deck = lesson.deck;
-    final words = wordsFor(lesson, skill.code, book.native);
+    final words = wordsFor(lesson, skill.code, book.nativeFor(skill.code));
     Widget heading(String label) => Padding(
       padding: const EdgeInsets.only(top: 17, bottom: 9),
       child: Text(

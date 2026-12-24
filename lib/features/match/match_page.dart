@@ -203,7 +203,7 @@ class MatchTab extends StatelessWidget {
                       1,
                       tr('Choose how to match'),
                       tr(
-                        'Quick Match looks in all your languages. With Preference Match you choose the language, level and topics.',
+                        'Quick Match looks in all your languages, first for the kind of partner in your profile. With Preference Match you choose the language, level and topics.',
                       ),
                     ),
                     _gap,
@@ -398,9 +398,7 @@ class _Preferences extends StatefulWidget {
 class _PreferencesState extends State<_Preferences> {
   late final profile = widget.profile;
   late var target = widget.target ?? profile.learning.firstOrNull;
-  late ExchangeType exchange = profile.exchangeType == ExchangeType.any
-      ? ExchangeType.mutual
-      : profile.exchangeType ?? ExchangeType.mutual;
+  late var exchange = profile.exchangeType ?? ExchangeType.mutual;
   String level = 'any';
   final topics = <int>{};
   @override
@@ -432,9 +430,7 @@ class _PreferencesState extends State<_Preferences> {
                     child: Column(
                       children: [
                         group(tr('Exchange type'), [
-                          for (final type in ExchangeType.values.where(
-                            (t) => t != ExchangeType.any,
-                          ))
+                          for (final type in ExchangeType.values)
                             SizedBox(
                               width: double.infinity,
                               child: OptionCard(

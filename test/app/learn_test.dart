@@ -6,6 +6,7 @@ import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/features/learn/catalog.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
 import 'package:lingual_link/features/match/match_controller.dart';
+import 'package:lingual_link/features/onboarding/bloc/onboarding_draft.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,6 +31,29 @@ void main() {
     final deck = Lesson.fromJson(testCatalog()['decks'][0] as LibraryData);
     expect(deck.deck, true);
     expect(deck.goals, isEmpty);
+  });
+  test('a language is never explained in itself', () async {
+    final draft = OnboardingDraft.fromProfile(completedProfile());
+    Future<(String, String)> explained(Set<int> speaks) async {
+      final profiles = FakeProfileRepository(profile: completedProfile());
+      final book = LearnCubit(
+        FakeLearnRepository(),
+        await profiles.saveOnboarding(
+          draft.copyWith(
+            speaks: {for (final id in speaks) id: 'native'},
+            learning: {2: 'advanced'},
+          ),
+        ),
+      );
+      final shown = (book.meanings, book.nativeFor('ms'));
+      await book.close();
+      return shown;
+    }
+
+    // Someone who speaks Malay and learns it: another language they speak, or
+    // English.
+    expect(await explained({2}), ('en', 'en'));
+    expect(await explained({2, 5}), ('ja', 'ja'));
   });
   test(
     'failed writes can be retried and loaded by a fresh controller',

@@ -163,8 +163,8 @@ const zh = {
   'See all': '查看全部',
   'How it works': '怎么进行',
   'Choose how to match': '选择配对方式',
-  'Quick Match looks in all your languages. With Preference Match you choose the language, level and topics.':
-      '快速配对会在你的所有语言里找伙伴；条件配对由你选择语言、程度和话题。',
+  'Quick Match looks in all your languages, first for the kind of partner in your profile. With Preference Match you choose the language, level and topics.':
+      '快速配对会在你的所有语言里找伙伴，先找你在个人资料里选择的那一种；条件配对由你选择语言、程度和话题。',
   'You both accept': '双方都接受',
   'You see each other’s nickname, languages and interests first. The call starts only when both accept.':
       '你们会先看到对方的昵称、语言和兴趣，双方都接受后通话才会开始。',
@@ -543,7 +543,7 @@ const zh = {
   "People you block are never matched with you, and they aren't told. To block or report someone, use the buttons on the summary after a call.":
       '你屏蔽的人不会再和你配对，对方也不会收到通知。要屏蔽或举报某人，请使用通话结束后总结页上的按钮。',
   'What LinguaLink keeps': 'LinguaLink 会保留什么',
-  'Who you practised with and when, so a report can point to a real call. Audio and video are never stored. Chat messages in a call are encrypted while they wait on our server, and deleted once delivered or when the call ends. Messages between friends are encrypted and kept until you stop being friends. Your date of birth is never shown to other people.': '我们会保留你和谁、在什么时候练习过，这样举报时才能对应到真实的通话。声音和视频不会被保存。通话里的聊天消息在服务器上等待送达时会加密，送达后或通话结束时就会删除。好友之间的消息会加密保存，直到你们不再是好友。你的出生日期不会让其他人看到。',
+  'Who you practised with and when, so a report can point to a real call. Audio and video are never stored. Chat messages in a call are encrypted while they wait on our server, and deleted once delivered or when the call ends. Messages between friends are encrypted and kept until you stop being friends. Your date of birth is never shown to other people. You can delete your account, and this with it, in Account settings.': '我们会保留你和谁、在什么时候练习过，这样举报时才能对应到真实的通话。声音和视频不会被保存。通话里的聊天消息在服务器上等待送达时会加密，送达后或通话结束时就会删除。好友之间的消息会加密保存，直到你们不再是好友。你的出生日期不会让其他人看到。你可以在“账号设置”里注销账号，这些资料会一起删除。',
   'Community guidelines': '社区守则',
   'Blocked people are not available.': '无法查看已屏蔽的人。',
   "You haven't blocked anyone.": '你还没有屏蔽任何人。',
@@ -606,6 +606,20 @@ const zh = {
   'Repeat new password': '再输入一次新密码',
   'Save password': '保存密码',
   'Cancel and log out': '取消并退出登录',
+  'Delete account': '注销账号',
+  'Your account and everything in it is deleted right away. This cannot be undone.': '你的账号和里面的所有资料会立即删除，之后无法恢复。',
+  'What is deleted': '会删除的资料',
+  'Your profile, photo, city and login': '你的个人资料、照片、城市和登录账号',
+  'Your lessons, saved words, notes and call history': '你的课程进度、收藏的单词、笔记和通话记录',
+  'Your friends and all messages with them, for both of you': '你的好友，以及你们之间的所有消息（双方都会删除）',
+  'What stays': '会保留的资料',
+  'People you practised with still see your nickname in their own call history.': '和你练习过的人，在他们自己的通话记录里仍会看到你的昵称。',
+  'Reports you made stay with the moderators, without your name.': '你提交过的举报会留给管理员处理，但不再显示你的名字。',
+  'Delete my account': '注销我的账号',
+  'Delete your account for good?': '确定永久注销账号吗？',
+  'This cannot be undone.': '注销后无法恢复。',
+  'Delete': '注销',
+  'Your account was deleted.': '你的账号已注销。',
 
   // Starting up and account status
   'Waking up the server. This can take up to a minute.': '正在启动服务器，最多需要一分钟。',
@@ -645,8 +659,6 @@ const zh = {
   // Language profile and photo
   '{language} has no practice in Learn. Once you remove it, you cannot choose it again.':
       '“学习”里没有{language}的练习。取消后就不能再选它。',
-  'You speak every language that has practice in Learn. To learn one of them, remove it from the languages you speak.':
-      '“学习”里有练习的语言你都会说了。想学其中一种，请先把它从你会说的语言里移除。',
   'About you': '关于你',
   'Partners see your nickname instead of your name.': '伙伴看到的是你的昵称，不是姓名。',
   'Languages you speak': '你会说的语言',
@@ -670,7 +682,11 @@ const zh = {
   'Choose a date': '选择日期',
   'Never shown to other users.': '不会让其他用户看到。',
   'Country': '国家或地区',
-  'Choose your country': '选择国家或地区',
+  'Tap to find your country': '点这里找出你在哪个国家或地区',
+  'Finding your country…': '正在找出你在哪个国家或地区…',
+  'Your phone’s location is used once, when you tap here. Only the country is saved, and partners see it when you match.':
+      '点这里时，手机会定位一次。只会保存国家或地区，配对时伙伴会看到。',
+  'Choose from a list': '从列表选择',
   'Short bio (optional)': '简介（可不填）',
   'For example: Nurse in KL, learning Japanese for a trip to Osaka.':
       '例如：在吉隆坡当护士，为了去大阪旅行学日文。',
@@ -679,12 +695,15 @@ const zh = {
   'I want to learn': '我想学',
   'I speak fluently': '我说得流利的语言',
   '{n} of {max} chosen': '已选 {n}/{max}',
-  'Picking a language from your learning list moves it here.':
-      '如果选择正在学的语言，它会移到这里。',
+  'You can also choose a language you speak, to refresh the basics or go further.':
+      '也可以选择你会说的语言，用来巩固基础或继续提升。',
   'My {language} level': '我的{language}程度',
+  '{language} level to practise': '想练习的{language}程度',
   'Why are you learning?': '你为什么学语言？',
   'Weekly practice goal': '每周练习目标',
   'Who do you want to practise with?': '你想和谁练习？',
+  'Quick Match looks for this first. If nobody fits, you meet someone else you can practise with.':
+      '快速配对会先找这种伙伴；没有适合的人时，会找其他可以一起练习的人。',
   'You can change these any time from your Profile.': '你可以随时在“我的”里更改。',
   '{n} chosen · pick {min} to {max}': '已选 {n} 个 · 请选 {min} 到 {max} 个',
   '{n} chosen': '已选 {n} 个',
@@ -717,6 +736,7 @@ const zh = {
   'You must be 18 or older to use LinguaLink.': '必须年满 18 岁才能使用 LinguaLink。',
   'Check the date of birth.': '请检查出生日期。',
   'Choose your country.': '请选择国家或地区。',
+  'Add your country.': '请加上国家或地区。',
   'Pick at least one language you speak.': '请至少选择一种你会说的语言。',
   'Pick a language you want to learn.': '请选择你想学的语言。',
   'Pick at least one goal.': '请至少选择一个目标。',
@@ -750,12 +770,13 @@ const zh = {
   'Choose at least 3 interests.': '请至少选择 3 个兴趣。',
   'Choose up to 10 interests.': '最多选择 10 个兴趣。',
   'A language is listed twice.': '有一种语言重复了。',
-  'A language cannot be both spoken and learned.': '同一种语言不能既会说又在学。',
   'Some of your choices are no longer available. Refresh and try again.':
       '有些选项已经不能使用。请刷新后再试。',
   'The photo must be 2 MB or smaller.': '照片不能超过 2 MB。',
   'Use a JPEG or PNG photo.': '请使用 JPEG 或 PNG 照片。',
   'This account no longer exists.': '这个账号已不存在。',
+  'Enter your password again to delete your account.': '请重新输入密码，才能注销账号。',
+  'This is an admin account. Its admin role has to be removed before it can be deleted.': '这是管理员账号，要先取消管理员身份才能注销。',
   'Your account is suspended.': '你的账号已被停用。',
   'Write why you are appealing.': '请写下申诉的原因。',
   'Keep your appeal to 1000 characters.': '申诉内容不能超过 1000 个字。',
@@ -823,9 +844,9 @@ const zh = {
       '手机找不到目前的位置。请到窗边再试一次。',
   'Your phone could not find its approximate location. Allow precise location in Settings and try again.':
       '手机用大概位置找不到你在哪里。请在设置里允许准确位置，再试一次。',
-  'Your city could not be looked up. Check your connection and try again.':
-      '查不到你的城市。请检查网络后再试一次。',
-  'Partners see the country of your profile when you match and in calls. They see your city only after you press Show my city in Profile, and you can stop that there at any time. LinguaLink saves the city and an area about 11 km wide, never your exact position and not where you were before. Android asks Google for the name of your city, with your position rounded to about 1 km. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': '配对和通话时，伙伴会看到你个人资料里的国家。只有在你按下“我的”页面里的“显示我的城市”后，他们才会看到城市，你也可以随时在那里关掉。LinguaLink 只保存城市和约 11 公里范围的区域，不会保存准确位置，也不会保存你以前去过哪里。Android 会用约 1 公里精度的位置向 Google 查询城市名称。地图图片来自 OpenStreetMap，它会知道你打开的是地图的哪个部分。',
+  'Your area could not be looked up. Check your connection and try again.':
+      '查不到你在哪里。请检查网络后再试一次。',
+  'Partners see the country of your profile when you match and in calls. Your phone finds it when you tap Country, and only the country is saved. They see your city only after you press Show my city in Profile, and you can stop that there at any time. LinguaLink saves the city and an area about 11 km wide, never your exact position and not where you were before. Android asks Google for the name of the place, with your position rounded to about 1 km. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': '配对和通话时，伙伴会看到你个人资料里的国家。你点“国家或地区”时，手机会找出它，而且只保存国家。只有在你按下“我的”页面里的“显示我的城市”后，他们才会看到城市，你也可以随时在那里关掉。LinguaLink 只保存城市和约 11 公里范围的区域，不会保存准确位置，也不会保存你以前去过哪里。Android 会用约 1 公里精度的位置向 Google 查询地点名称。地图图片来自 OpenStreetMap，它会知道你打开的是地图的哪个部分。',
 
   // Taking a profile photo
   'Allow camera access in browser site settings, then retry.':

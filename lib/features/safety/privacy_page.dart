@@ -142,7 +142,9 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                           'they wait on our server, and deleted once delivered '
                           'or when the call ends. Messages between friends are '
                           'encrypted and kept until you stop being friends. '
-                          'Your date of birth is never shown to other people.',
+                          'Your date of birth is never shown to other people. '
+                          'You can delete your account, and this with it, in '
+                          'Account settings.',
                         ),
                         style: muted,
                       ),
@@ -165,15 +167,16 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                       child: Text(
                         tr(
                           'Partners see the country of your profile when you '
-                          'match and in calls. They see your city only after '
-                          'you press Show my city in Profile, and you can stop '
-                          'that there at any time. LinguaLink saves the city '
-                          'and an area about 11 km wide, never your exact '
-                          'position and not where you were before. Android '
-                          'asks Google for the name of your city, with your '
-                          'position rounded to about 1 km. The map pictures '
-                          'come from OpenStreetMap, which can tell what part '
-                          'of the map is open.',
+                          'match and in calls. Your phone finds it when you '
+                          'tap Country, and only the country is saved. They '
+                          'see your city only after you press Show my city in '
+                          'Profile, and you can stop that there at any time. '
+                          'LinguaLink saves the city and an area about 11 km '
+                          'wide, never your exact position and not where you '
+                          'were before. Android asks Google for the name of '
+                          'the place, with your position rounded to about '
+                          '1 km. The map pictures come from OpenStreetMap, '
+                          'which can tell what part of the map is open.',
                         ),
                         style: muted,
                       ),

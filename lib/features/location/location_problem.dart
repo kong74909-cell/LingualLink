@@ -28,7 +28,7 @@ class LocationProblemBanner extends StatelessWidget {
         'location in Settings and try again.',
       ),
       LocationProblem.unknownArea => tr(
-        'Your city could not be looked up. Check your connection and try '
+        'Your area could not be looked up. Check your connection and try '
         'again.',
       ),
     },

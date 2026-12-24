@@ -48,7 +48,10 @@ class LearnCubit extends Cubit<int> {
   final void Function()? onOnline;
   final Profile profile;
   late LanguageSkill target = profile.learning.first;
-  String get native => profile.speaks.firstOrNull?.code ?? 'en';
+
+  /// The language to explain [code] in: the first other one the learner speaks.
+  String nativeFor(String code) =>
+      profile.speaks.where((s) => s.code != code).firstOrNull?.code ?? 'en';
   List<LibraryData> words = [];
   Set<String> done = {};
   Map<String, int> days = {};

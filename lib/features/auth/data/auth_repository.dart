@@ -64,6 +64,10 @@ abstract interface class AuthRepository implements AccessTokenSource {
   Future<void> sendReset(String email);
   Future<void> verifyReset(String email, String proof);
   Future<void> changePassword(String password, {String? current});
+
+  /// Logs the signed-in member in once more. The API only deletes an account
+  /// right after this.
+  Future<void> confirmPassword(String password);
 }
 
 class SupabaseAuthRepository implements AuthRepository {
@@ -119,11 +123,7 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> changePassword(String password, {String? current}) =>
       _guard(() async {
         if (current != null) {
-          final email = _auth.currentUser?.email;
-          if (email == null) {
-            throw const AuthFailure(AuthFailureKind.unknown, 'Log in again.');
-          }
-          await _auth.signInWithPassword(email: email, password: current);
+          await _confirm(current);
         } else if (!recovering.value) {
           throw const AuthFailure(
             AuthFailureKind.unknown,
@@ -135,6 +135,18 @@ class SupabaseAuthRepository implements AuthRepository {
         );
         recovering.value = false;
       });
+  @override
+  Future<void> confirmPassword(String password) =>
+      _guard(() => _confirm(password));
+
+  Future<void> _confirm(String password) async {
+    final email = _auth.currentUser?.email;
+    if (email == null) {
+      throw const AuthFailure(AuthFailureKind.unknown, 'Log in again.');
+    }
+    await _auth.signInWithPassword(email: email, password: password);
+  }
+
   @override
   Stream<String?> get userChanges => _auth.onAuthStateChange
       // Links that fail arrive here as errors, and so do lost connections,

@@ -392,6 +392,24 @@ void main() {
       expect(find.text(texts['Enter your password.']!), findsOneWidget);
       check('Change password');
       await back();
+      await tapAndSettle(t, find.text(texts['Delete account']!));
+      check('Delete account');
+      await t.enterText(
+        find.descendant(
+          of: key('delete-account-password'),
+          matching: find.byType(TextField),
+        ),
+        'wrong',
+      );
+      await tapAndSettle(t, key('delete-account-button'));
+      check('Delete account, asking again');
+      await tapAndSettle(t, key('delete-account-confirm'));
+      expect(
+        find.text(texts['Email or password is incorrect.']!),
+        findsOneWidget,
+      );
+      check('Delete account, wrong password');
+      await back();
       await tapAndSettle(t, find.text(texts['Community guidelines']!));
       check('Community guidelines', own: {'English'});
       await t.binding.handlePopRoute();
@@ -447,9 +465,13 @@ void main() {
       await tapAndSettle(t, key('about-birth'));
       check('Date of birth');
       await tapAndSettle(t, find.text(texts['Cancel']!).last);
+      phone.problem = LocationProblem.off;
       await tapAndSettle(t, key('about-country'));
+      check('Country not found');
+      await tapAndSettle(t, key('country-list'));
       await t.enterText(find.byType(TextField).last, 'japan');
       await settle(t);
+      check('List of countries');
       await tapAndSettle(t, find.text(texts['Japan']!));
       expect(find.text(texts['Japan']!), findsOneWidget);
       await tapAndSettle(t, find.byType(CloseButton));

@@ -270,12 +270,13 @@ void main() {
       ],
     );
 
-    test('a language moves between spoken and learning lists', () {
-      var d = const OnboardingDraft().toggleLearning(1, 'beginner');
-      expect(d.learning, {1: 'beginner'});
+    test('a language can be spoken and learned at the same time', () {
+      var d = const OnboardingDraft()
+          .toggleLearning(1, 'advanced')
+          .toggleSpoken(1, 'native');
+      expect((d.speaks, d.learning).toString(), '({1: native}, {1: advanced})');
       d = d.toggleSpoken(1, 'native');
-      expect(d.speaks, {1: 'native'});
-      expect(d.learning, isEmpty);
+      expect((d.speaks, d.learning).toString(), '({}, {1: advanced})');
     });
 
     test('interests stop at 10', () {

@@ -62,6 +62,9 @@ const REPORT = {
   reported: { id: MEMBER.id, displayName: 'Sofia', avatarUrl: null },
 };
 
+// As the API sends it after the reporter deleted their account.
+const NOBODY = { id: null, displayName: null, avatarUrl: null, country: null, reportsMade: 0, blockedReported: false };
+
 const APPEAL = {
   id: 'appeal-1',
   user: { id: MEMBER.id, displayName: 'Sofia', avatarUrl: null },
@@ -384,6 +387,22 @@ describe('Admin panel', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Resolve' }));
     expect(api.setReportStatus).toHaveBeenCalledWith(REPORT.id, 'resolved', 'Warned by email');
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Report resolved.');
+  });
+
+  it('keeps a report whose reporter deleted their account', async () => {
+    const { api, user } = start({ hash: '#/overview' });
+    const { report, reports } = { report: await api.report(), reports: await api.reports() };
+    api.report.mockResolvedValue({ ...report, reporter: NOBODY });
+    api.reports.mockResolvedValue({ ...reports, reports: [{ ...REPORT, reporter: NOBODY }] });
+    window.location.hash = '#/reports';
+
+    expect(await screen.findByText('Deleted account → Sofia')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'View details' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Report detail' });
+    expect(await within(dialog).findByText('Deleted account')).toBeTruthy();
+    // Only the reported member can still be opened, warned and suspended.
+    expect(within(dialog).getAllByRole('button', { name: 'View member →' })).toHaveLength(1);
+    expect(within(dialog).getByRole('button', { name: 'Suspend member' })).toBeTruthy();
   });
 
   it('suspends the reported member from the report, which resolves it', async () => {

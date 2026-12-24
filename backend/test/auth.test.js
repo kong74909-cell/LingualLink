@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { SignJWT } from 'jose';
+import { generateKeyPair, SignJWT } from 'jose';
 
 import { createTokenVerifier } from '../src/auth.js';
 import { loadConfig } from '../src/config.js';
@@ -10,8 +10,8 @@ const supabaseUrl = 'https://example.supabase.co';
 const jwtSecret = 'test-secret-that-is-long-enough-1234567890';
 const key = new TextEncoder().encode(jwtSecret);
 
-function token({ issuer = `${supabaseUrl}/auth/v1`, audience = 'authenticated', role = 'authenticated', expires = '5m' } = {}) {
-  return new SignJWT({ role, email: 'aina@example.com' })
+function token({ issuer = `${supabaseUrl}/auth/v1`, audience = 'authenticated', role = 'authenticated', expires = '5m', amr } = {}) {
+  return new SignJWT({ role, email: 'aina@example.com', amr })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject('user-1')
     .setIssuer(issuer)
@@ -25,7 +25,30 @@ describe('createTokenVerifier with a shared secret', () => {
   const verify = createTokenVerifier({ supabaseUrl, jwtSecret });
 
   it('accepts a valid user token', async () => {
-    assert.deepEqual(await verify(await token()), { id: 'user-1', email: 'aina@example.com' });
+    assert.deepEqual(await verify(await token()), { id: 'user-1', email: 'aina@example.com', passwordAt: null });
+  });
+
+  it('knows when the password was last entered', async () => {
+    const passwordAt = async (amr) => (await verify(await token({ amr }))).passwordAt;
+    assert.equal(await passwordAt([{ method: 'password', timestamp: 1000 }]), 1000000);
+    assert.equal(await passwordAt([{ method: 'password', timestamp: 1000 }, { method: 'password', timestamp: 2000 }]), 2000000);
+    // Opening a link from an email is not entering a password.
+    assert.equal(await passwordAt([{ method: 'otp', timestamp: 1000 }]), null);
+    assert.equal(await passwordAt(['password']), null);
+    assert.equal(await passwordAt('password'), null);
+  });
+
+  it('reads it from a token that only Supabase can check too, once it has', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => Response.json({ keys: [] }));
+    const old = createTokenVerifier({
+      supabaseUrl,
+      fetchUser: async () => ({ id: 'user-1', email: 'aina@example.com' }),
+    });
+    const { privateKey } = await generateKeyPair('ES256');
+    const unknown = await new SignJWT({ amr: [{ method: 'password', timestamp: 1000 }] })
+      .setProtectedHeader({ alg: 'ES256' })
+      .sign(privateKey);
+    assert.deepEqual(await old(unknown), { id: 'user-1', email: 'aina@example.com', passwordAt: 1000000 });
   });
 
   it('rejects an expired token', async () => {

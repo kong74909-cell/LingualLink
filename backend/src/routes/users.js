@@ -3,6 +3,7 @@ import multer from 'multer';
 
 import { z } from 'zod';
 
+import { requirePassword } from '../accounts.js';
 import { COURSE_LANGUAGES } from '../course.js';
 import { HttpError } from '../errors.js';
 import { perMember } from '../limits.js';
@@ -58,13 +59,16 @@ const appealBody = z.strictObject({
     .max(1000, 'Keep your appeal to 1000 characters.'),
 });
 
-export function userRoutes(store) {
+export function userRoutes(store, deleteAccount) {
   const router = Router();
 
   // Suspended accounts can read their profile and suspension, and appeal it,
   // but change nothing.
   async function requireActive(req, _res, next) {
     const status = await store.getAccountStatus(req.user.id);
+    if (status === 'deleted') {
+      return next(new HttpError(401, 'account_deleted', 'This account no longer exists.'));
+    }
     if (status === 'suspended') {
       return next(
         new HttpError(403, 'account_suspended', 'Your account is suspended.'),
@@ -89,6 +93,18 @@ export function userRoutes(store) {
   router.get('/me', async (req, res) => {
     res.json(await store.getProfile(req.user.id, req.user.email));
   });
+
+  // Not while suspended: a new account would be a way around the suspension.
+  router.delete(
+    '/me',
+    perMember({ identifier: 'account-deletion', minutes: 60, limit: 10 }),
+    requirePassword,
+    requireActive,
+    async (req, res) => {
+      await deleteAccount(req.user.id);
+      res.status(204).end();
+    },
+  );
 
   // Never says who reported the member or what the admins noted.
   router.get('/me/suspension', async (req, res) => {

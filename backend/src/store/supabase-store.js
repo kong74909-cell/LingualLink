@@ -1,6 +1,6 @@
 import { nicknameSchema } from '../validation.js';
 import { friendChatStore } from './friend-chat.js';
-import { libraryStore } from './library.js';
+import { emptyFolder, libraryStore } from './library.js';
 import { matchQueueStore } from './match-queue.js';
 import { randomUUID } from 'node:crypto';
 
@@ -17,10 +17,13 @@ const PROFILE_COLUMNS = `
 // Postgres and PostgREST codes for a column, table or function that does not
 // exist: the database is missing a migration from supabase/migrations.
 const MISSING_SCHEMA = new Set(['42703', '42P01', '42883', 'PGRST202', 'PGRST204', 'PGRST205']);
+// Before 0016 a language could not be both spoken and learned. validation.js
+// refuses a language twice in one list, so nothing else can break this rule.
+const ONE_LIST_ONLY = /user_languages_pkey/;
 
 /** Turns a Supabase error into the error the API sends back. */
 export function databaseError(error) {
-  if (MISSING_SCHEMA.has(error.code)) {
+  if (MISSING_SCHEMA.has(error.code) || ONE_LIST_ONLY.test(error.message)) {
     console.error(`The database is missing a migration: ${error.message}`);
     return new HttpError(
       503,
@@ -42,8 +45,8 @@ export function effectiveStatus(row, now = new Date()) {
   return 'suspended';
 }
 
-// Errors raised by the admin_* functions in 0004, 0005, 0010, 0013 and 0014, by member_appeal
-// and by member_acknowledge_warning.
+// Errors raised by the admin_* functions in 0004, 0005, 0010, 0013 and 0014, by member_appeal,
+// member_acknowledge_warning and member_deletion_start.
 const ADMIN_ERRORS = {
   user_not_found: [404, 'This account no longer exists.'],
   report_not_found: [404, 'This report no longer exists.'],
@@ -64,11 +67,13 @@ const ADMIN_ERRORS = {
   mission_not_found: [404, 'This mission no longer exists.'],
   mission_kind_locked: [409, 'A mission cannot be turned into a vocabulary deck, or a deck into a mission.'],
   mission_published: [409, 'This has been published before, so learners may have progress on it. Unpublish it instead.'],
+  cannot_delete_admin: [409, 'This is an admin account. Its admin role has to be removed before it can be deleted.'],
   last_mission: [409, 'Keep at least one mission published, so learners always have one to practise.'],
 };
 
 /** Database access for the API, through Supabase with the service-role key. */
 export function createSupabaseStore(supabase, { avatarBucket }) {
+  const library = libraryStore(supabase);
   const avatarUrl = (path) => supabase.storage.from(avatarBucket).getPublicUrl(path).data.publicUrl;
 
   async function readNickname(userId) {
@@ -166,7 +171,7 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
   }
 
   return {
-    ...libraryStore(supabase),
+    ...library,
     ...matchQueueStore(supabase, fail),
     ...friendChatStore(supabase, fail),
     async ping() {
@@ -201,6 +206,7 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       return data.map((row) => row.id);
     },
 
+    /** 'active', 'suspended', or 'deleted' while an old access token still works. */
     async getAccountStatus(userId) {
       const { data, error } = await supabase
         .from('profiles')
@@ -208,7 +214,7 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
         .eq('id', userId)
         .maybeSingle();
       if (error) fail(error);
-      return data ? effectiveStatus(data) : 'active';
+      return data ? effectiveStatus(data) : 'deleted';
     },
 
     /** Why and until when a member is suspended and their appeal, or null. */
@@ -237,6 +243,11 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
         const { error } = await supabase
           .from('profiles')
           .upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
+        // No sign-in with this id either: the account was deleted, and this is
+        // an access token from before.
+        if (error?.code === '23503') {
+          throw new HttpError(401, 'account_deleted', 'This account no longer exists.');
+        }
         if (error) fail(error);
         row = await readProfileRow(userId);
       }
@@ -677,6 +688,25 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
         .maybeSingle();
       if (error) fail(error);
       return data && { kind: data.kind, title: data.title, firstPublishedAt: data.first_published_at };
+    },
+
+    // Account deletion (0015_account_deletion.sql) ---------------------------
+
+    /** Throws if this account cannot be deleted. Resolves to their match ticket, or null. */
+    startDeletion(userId) {
+      return rpc('member_deletion_start', { p_user: userId });
+    },
+
+    /** Everything kept as files, which the database cannot delete by itself. */
+    async removeFiles(userId) {
+      await emptyFolder(supabase.storage.from(avatarBucket), userId);
+      await library.removeLibrary(userId);
+    },
+
+    /** Deletes the sign-in, and with it everything the database keeps. */
+    async deleteUser(userId) {
+      const { error } = await supabase.auth.admin.deleteUser(userId);
+      if (error && error.status !== 404) fail(error);
     },
 
     async removeAvatar(userId) {

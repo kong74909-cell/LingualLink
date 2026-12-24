@@ -257,6 +257,100 @@ void main() {
     }
   });
 
+  group('The country in Edit profile', () {
+    final field = key('about-country');
+    final list = key('country-list');
+
+    Future<void> edit(
+      WidgetTester t, {
+      Size size = const Size(390, 844),
+    }) async {
+      await open(t, size: size);
+      await tapAndSettle(t, key('tab-Profile'));
+      await tapAndSettle(t, find.text('Edit profile'));
+      await t.ensureVisible(field);
+      await settle(t);
+    }
+
+    testWidgets('comes from the phone, and only the country is saved', (
+      t,
+    ) async {
+      await edit(t);
+      expect(find.text('Malaysia'), findsOneWidget);
+      expect(phone.asked, 0);
+      phone
+        ..area = tokyo
+        ..wait = Completer();
+      await t.tap(field);
+      await t.pump();
+      expect(find.text('Finding your country…'), findsOneWidget);
+      // A second tap does not ask again.
+      await t.tap(field);
+      phone.wait!.complete();
+      await settle(t);
+      expect(phone.asked, 1);
+      expect(find.text('Japan'), findsOneWidget);
+      expect(list, findsNothing);
+
+      await tapAndSettle(t, find.text('Save changes'));
+      expect(profiles.savedJson!['country'], 'Japan');
+      expect('${profiles.savedJson}', isNot(contains('Tokyo')));
+      expect('${profiles.savedJson}', isNot(contains('139')));
+      expect(profiles.profile!.location, isNull);
+    });
+
+    testWidgets('can be chosen from a list when the phone cannot tell', (
+      t,
+    ) async {
+      await edit(t);
+      for (final problem in LocationProblem.values) {
+        phone.problem = problem;
+        await tapAndSettle(t, field);
+        // The country from before stays.
+        expect(find.text('Malaysia'), findsOneWidget);
+        expect(list, findsOneWidget, reason: '$problem');
+      }
+      phone.problem = LocationProblem.blocked;
+      await tapAndSettle(t, field);
+      await tapAndSettle(t, find.text('Open settings'));
+      expect(phone.settings, [LocationProblem.blocked]);
+
+      await t.ensureVisible(list);
+      await tapAndSettle(t, list);
+      await t.enterText(find.byType(TextField).last, 'indon');
+      await settle(t);
+      await tapAndSettle(t, find.text('Indonesia'));
+      expect(list, findsNothing);
+      await tapAndSettle(t, find.text('Save changes'));
+      expect(profiles.savedJson!['country'], 'Indonesia');
+    });
+
+    testWidgets('an answer after closing the page changes nothing', (t) async {
+      await edit(t);
+      phone
+        ..area = tokyo
+        ..wait = Completer();
+      await t.tap(field);
+      await t.pump();
+      await t.tap(find.byType(CloseButton));
+      await settle(t);
+      phone.wait!.complete();
+      await settle(t);
+      expect(t.takeException(), isNull);
+      expect(profiles.savedJson, isNull);
+    });
+
+    testWidgets('fits a small phone with large text', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await edit(t, size: const Size(320, 568));
+      phone.problem = LocationProblem.approximate;
+      await tapAndSettle(t, field);
+      await t.ensureVisible(list);
+      expect(t.takeException(), isNull);
+    });
+  });
+
   test('every country has a code of its own', () {
     expect(countries, hasLength(countryCodes.values.toSet().length));
     expect(countryCodes.values, everyElement(matches(RegExp(r'^[A-Z]{2}$'))));

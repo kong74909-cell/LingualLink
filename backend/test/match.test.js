@@ -213,6 +213,76 @@ test('a partner who is exactly what both asked for comes before one who only fit
   assert.deepEqual([body.exchange,body.partner.nickname],['mutual','b']);
 });
 
+test('people who speak the language they learn practise it together, and are fluent partners',async()=>{
+  const both={speaks:[native(malay)],learning:[skill(2,'Malay','advanced')]};
+  const {a,b,c,user}=await fixture({skills:{a:both,b:both}});
+  // Not an exchange of Malay for Malay.
+  const first=(await a.join()).body;
+  const second=(await b.join()).body;
+  assert.deepEqual([second.exchange,second.languages],['fellow',['Malay']]);
+  await b.leave(second.ticket);
+  await a.leave(first.ticket);
+  // c learns Malay and speaks only English, d asks for someone fluent.
+  await c.join({...pref,topics:[]});
+  await a.join({...pref,topics:[]}).then(r=>assert.deepEqual([r.body.exchange,r.body.partner.nickname],['fellow','c']));
+  await b.join({...pref,topics:[]});
+  const {body}=await user('d').join({...pref,topics:[],level:'fluent'});
+  assert.deepEqual([body.state,body.partner.nickname],['found','b']);
+});
+
+test('Quick Match looks first for the partner chosen in the profile',async()=>{
+  // Waiting, from the longest: c learns Malay too, b speaks Malay and learns
+  // English. Their missions differ, so they do not take each other.
+  const partnerOf=async(wish,theirs={})=>{
+    const {a,b,c}=await fixture({skills:{a:{exchangeType:wish},...theirs}});
+    await c.join({...quick,lesson:'food'});
+    assert.equal((await b.join({...quick,lesson:'directions'})).body.state,'searching');
+    const {body}=await a.join();
+    return [body.partner.nickname,body.exchange];
+  };
+  assert.deepEqual(await partnerOf('mutual'),['b','mutual']);
+  assert.deepEqual(await partnerOf('fellow'),['c','fellow']);
+  // Whoever has waited longest.
+  assert.deepEqual(await partnerOf('any'),['c','fellow']);
+  assert.deepEqual(await partnerOf(undefined),['c','fellow']);
+  // What the partner wants counts too.
+  assert.deepEqual(await partnerOf('any',{c:{exchangeType:'mutual'},b:{exchangeType:'mutual'}}),['b','mutual']);
+});
+
+test('a wish decides how two people practise, but never keeps them apart',async()=>{
+  const both=async(mine,theirs,input=quick)=>{
+    const {a,b}=await fixture({skills:{a:{exchangeType:mine},b:{exchangeType:theirs}}});
+    await b.join();
+    const {body}=await a.join(input);
+    return [body.exchange,...body.languages??[]];
+  };
+  // a speaks English and learns Malay, b the reverse.
+  assert.deepEqual(await both('one_way','any'),['one_way','Malay']);
+  assert.deepEqual(await both('any','one_way'),['one_way','English']);
+  // Nobody who wants to practise only helps when both can practise.
+  assert.deepEqual(await both('one_way','one_way'),['mutual','Malay','English']);
+  assert.deepEqual(await both('one_way','mutual'),['mutual','Malay','English']);
+  assert.deepEqual(await both('mutual','one_way'),['mutual','Malay','English']);
+  // There is no fellow learner, which only a search for one insists on.
+  assert.deepEqual(await both('fellow','mutual'),['mutual','Malay','English']);
+  assert.deepEqual(await both('fellow','fellow',{...pref,topics:[],exchange:'fellow'}),[undefined]);
+  // A choice for this search counts more than both profiles.
+  const search=exchange=>({...pref,topics:[],exchange});
+  assert.deepEqual(await both('mutual','mutual',search('one_way')),['one_way','Malay']);
+  assert.deepEqual(await both('one_way','any',search('mutual')),['mutual','Malay','English']);
+  assert.deepEqual(await both('one_way','any',search('any')),['mutual','Malay','English']);
+});
+
+test('Open to all can be searched for, with or without a fluent partner',async()=>{
+  const {a,b,c}=await fixture();
+  const all={...pref,exchange:'any',topics:[]};
+  await a.join({...all,level:'beginner'}).expect(422);
+  const waiting=(await c.join()).body;
+  assert.equal((await a.join({...all,level:'fluent'})).body.state,'searching');
+  assert.equal((await b.join()).body.exchange,'mutual');
+  await c.leave(waiting.ticket);
+});
+
 test('requires authentication, active profile and actual profile selections',async()=>{
   const {api,path,a,user}=await fixture();
   await api.put(path).send(quick).expect(401);

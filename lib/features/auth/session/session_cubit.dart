@@ -161,6 +161,28 @@ class SessionCubit extends Cubit<SessionState> {
     if (userId != null) await store?.clear(userId);
   }
 
+  /// Deletes the account for good, and everything of it on this phone. Throws
+  /// an [AuthFailure] or [ApiException] when the account is still there.
+  Future<void> deleteAccount(String password) async {
+    try {
+      await _auth.confirmPassword(password);
+      await _profiles.deleteAccount();
+    } catch (_) {
+      // It may have worked, now or a moment ago, and only the answer got lost.
+      if (!await _deleted()) rethrow;
+    }
+    await signOut();
+  }
+
+  Future<bool> _deleted() async {
+    try {
+      await _profiles.fetchMe();
+      return false;
+    } on ApiException catch (e) {
+      return e.code == 'account_deleted';
+    }
+  }
+
   Future<void> _end() async {
     await beforeSignOut?.call();
     await _auth.signOut();
