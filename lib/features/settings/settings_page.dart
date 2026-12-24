@@ -285,7 +285,9 @@ class _NotificationsSwitch extends StatelessWidget {
         subtitle: Text(
           state.enabled && state.blocked
               ? tr('Blocked in your phone settings')
-              : tr('Partner found, new missions and account updates'),
+              : tr(
+                  'Partner found, new missions, announcements and account updates',
+                ),
         ),
         value: state.on,
         onChanged: state.busy ? null : (on) => _toggle(context, on),

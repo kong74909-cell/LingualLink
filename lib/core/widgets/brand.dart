@@ -605,6 +605,39 @@ class _TabButtonState extends State<_TabButton> {
   }
 }
 
+/// A name with its value beside it, one of a list of facts in a [Panel].
+class FactRow extends StatelessWidget {
+  const FactRow(this.label, this.value, {super.key});
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 3,
+          child: Text(
+            value,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// A round count of what is new.
 class CountBadge extends StatelessWidget {
   const CountBadge(this.count, {super.key});

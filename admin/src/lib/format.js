@@ -9,6 +9,9 @@ export const REASONS = {
   other: { label: 'Something else', short: 'Other' },
 };
 
+/** Someone who seems under 18 is suspended, not warned. */
+export const WARNING_REASONS = Object.keys(REASONS).filter((code) => code !== 'underage');
+
 export const reasonLabel = (code, short = true) => REASONS[code]?.[short ? 'short' : 'label'] ?? code;
 
 export const DURATIONS = [
@@ -30,6 +33,7 @@ export const EXCHANGES = {
 export const ACTIONS = {
   suspend: { label: 'Account suspended', pill: ['Suspended', 'danger'] },
   lift_suspension: { label: 'Suspension lifted', pill: ['Restored', 'lime'] },
+  warn: { label: 'Member warned', pill: ['Warned', 'purple'] },
   report_reviewing: { label: 'Report marked in review', pill: ['In review', 'purple'] },
   report_resolved: { label: 'Report resolved', pill: ['Resolved', 'lime'] },
   report_dismissed: { label: 'Report dismissed', pill: ['Dismissed', 'grey'] },
@@ -41,6 +45,8 @@ export const ACTIONS = {
   mission_published: { label: 'Mission published', pill: ['Published', 'lime'] },
   mission_unpublished: { label: 'Mission unpublished', pill: ['Draft', 'grey'] },
   mission_deleted: { label: 'Mission deleted', pill: ['Deleted', 'danger'] },
+  announcement_sent: { label: 'Announcement sent', pill: ['Sent', 'lime'] },
+  announcement_withdrawn: { label: 'Announcement withdrawn', pill: ['Withdrawn', 'grey'] },
 };
 
 /** An audit entry's label; deck entries say "Deck" instead of "Mission". */
@@ -54,6 +60,8 @@ export const KINDS = { mission: 'Guided missions', deck: 'Vocabulary decks' };
 export const LEVELS = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
 
 export const MISSION_STATUS = { published: ['Published', 'lime'], draft: ['Draft', 'grey'] };
+
+export const ANNOUNCEMENT_STATE = { sent: ['Sent', 'lime'], withdrawn: ['Withdrawn', 'grey'] };
 
 export const REPORT_STATUS = {
   open: ['Open', 'purple'],

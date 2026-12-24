@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 
+import { announcementSchema } from '../announcements.js';
 import { HttpError } from '../errors.js';
 import { statistics } from '../statistics.js';
 import { MISSION_ID, missionSchema, missionStatusSchema } from '../missions.js';
@@ -41,6 +42,21 @@ const suspendBody = z.strictObject({
 
 const liftBody = z.strictObject({ note });
 
+// Someone who seems under 18 is suspended, not warned.
+const WARNING_REASONS = REPORT_REASONS.filter((r) => r !== 'underage');
+
+// The panel makes the id when the form opens, so a warning is sent once.
+const warnBody = z.strictObject({
+  id: z.uuid(),
+  reason: z.enum(WARNING_REASONS),
+  message: z
+    .string()
+    .trim()
+    .min(1, 'Write what the member did.')
+    .max(1000, 'Keep the message to 1000 characters.'),
+  reportId: z.uuid().optional(),
+});
+
 const reportBody = z.strictObject({
   status: z.enum(['open', 'reviewing', 'resolved', 'dismissed']),
   note,
@@ -61,6 +77,8 @@ const appealBody = z.strictObject({
   decision: z.enum(['approved', 'rejected']),
   reply: z.string().trim().max(1000, 'Keep the reply to 1000 characters.').optional(),
 });
+
+const announcementsQuery = z.object({ page });
 
 function pageOf(n) {
   return { limit: PAGE_SIZE, offset: (n - 1) * PAGE_SIZE };
@@ -151,6 +169,19 @@ export function adminRoutes(store, notify = silentNotifier) {
     res.status(204).end();
   });
 
+  router.post('/users/:id/warnings', async (req, res) => {
+    const userId = idOf(req);
+    const input = parseBody(warnBody, req.body);
+    const reporter = await openReporter(input.reportId);
+    const sent = await store.adminWarn({ adminId: req.admin.id, userId, ...input });
+    if (sent) {
+      notify.memberWarned(userId);
+      // Warning from a report closes that report.
+      if (reporter) notify.reportReviewed(reporter);
+    }
+    res.status(sent ? 201 : 200).json({ sent });
+  });
+
   router.get('/reports', async (req, res) => {
     const { status, priority, page: n } = parseBody(reportsQuery, req.query);
     const result = await store.adminListReports({ status, priority, ...pageOf(n) });
@@ -196,6 +227,26 @@ export function adminRoutes(store, notify = silentNotifier) {
     const userId = await store.adminDecideAppeal({ adminId: req.admin.id, appealId, decision, reply });
     if (decision === 'approved') notify.accountRestored(userId);
     else notify.appealReviewed(userId);
+    res.status(204).end();
+  });
+
+  // Announcements to every member. They are never edited, only withdrawn.
+  router.get('/announcements', async (req, res) => {
+    const { page: n } = parseBody(announcementsQuery, req.query);
+    const result = await store.adminListAnnouncements(pageOf(n));
+    res.json({ ...result, page: n, pageSize: PAGE_SIZE });
+  });
+
+  router.post('/announcements', async (req, res) => {
+    const announcement = parseBody(announcementSchema, req.body);
+    const sent = await store.adminSendAnnouncement({ adminId: req.admin.id, ...announcement });
+    // Sent before, and only the answer got lost: nobody is told twice.
+    if (sent) notify.announcementSent(announcement);
+    res.status(sent ? 201 : 200).json({ sent });
+  });
+
+  router.post('/announcements/:id/withdrawal', async (req, res) => {
+    await store.adminWithdrawAnnouncement({ adminId: req.admin.id, id: idOf(req) });
     res.status(204).end();
   });
 

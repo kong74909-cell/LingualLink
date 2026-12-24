@@ -42,18 +42,25 @@ export function effectiveStatus(row, now = new Date()) {
   return 'suspended';
 }
 
-// Errors raised by the admin_* functions in 0004, 0005 and 0010, and by member_appeal.
+// Errors raised by the admin_* functions in 0004, 0005, 0010, 0013 and 0014, by member_appeal
+// and by member_acknowledge_warning.
 const ADMIN_ERRORS = {
   user_not_found: [404, 'This account no longer exists.'],
   report_not_found: [404, 'This report no longer exists.'],
   cannot_suspend_admin: [409, 'Admin accounts cannot be suspended.'],
   cannot_suspend_self: [409, 'You cannot suspend your own account.'],
   not_suspended: [409, 'This account is not suspended.'],
+  cannot_warn_admin: [409, 'Admin accounts cannot be warned.'],
+  cannot_warn_self: [409, 'You cannot warn your own account.'],
+  cannot_warn_suspended: [409, 'This account is already suspended.'],
+  warning_not_found: [404, 'This warning no longer exists.'],
   appeal_not_found: [404, 'This appeal no longer exists.'],
   appeal_decided: [409, 'This appeal has already been decided.'],
   appeal_closed: [409, 'This suspension is already over, so the appeal needs no decision.'],
   already_appealed: [409, 'You have already appealed this suspension.'],
   cannot_appeal: [409, 'This suspension cannot be appealed in the app.'],
+  announcement_not_found: [404, 'This announcement no longer exists.'],
+  announcement_withdrawn: [409, 'This announcement has already been withdrawn.'],
   mission_not_found: [404, 'This mission no longer exists.'],
   mission_kind_locked: [409, 'A mission cannot be turned into a vocabulary deck, or a deck into a mission.'],
   mission_published: [409, 'This has been published before, so learners may have progress on it. Unpublish it instead.'],
@@ -77,6 +84,21 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
     // Before 0012 has been run, nobody shows a city.
     if (MISSING_SCHEMA.has(error.code)) return null;
     return fail(error);
+  }
+
+  /** What a 0014 function answers, or null before that file has been run. */
+  async function readWarnings(name, args) {
+    const { data, error } = await supabase.rpc(name, args);
+    if (!error) return data;
+    if (MISSING_SCHEMA.has(error.code)) return null;
+    return fail(error);
+  }
+
+  /** Adds `warnings`, how many each member has had, or null before 0014. */
+  async function withWarnings(members) {
+    if (!members.length) return members;
+    const counts = await readWarnings('admin_warning_counts', { p_users: members.map((m) => m.id) });
+    return members.map((m) => ({ ...m, warnings: counts && (counts[m.id] ?? 0) }));
   }
 
   function toProfile(row, email) {
@@ -197,6 +219,15 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
     /** Appeals the running suspension and returns it with the appeal. */
     appealSuspension(userId, message) {
       return rpc('member_appeal', { p_user: userId, p_message: message });
+    },
+
+    /** Warnings the member has not confirmed, the oldest first. */
+    listWarnings(userId) {
+      return rpc('member_warnings', { p_user: userId });
+    },
+
+    async acknowledgeWarning(userId, id) {
+      await rpc('member_acknowledge_warning', { p_user: userId, p_id: id });
     },
 
     async getProfile(userId, email) {
@@ -383,12 +414,32 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       return rpc('admin_overview');
     },
 
-    adminListUsers({ query, filter, limit, offset }) {
-      return rpc('admin_list_users', { p_query: query, p_filter: filter, p_limit: limit, p_offset: offset });
+    async adminListUsers({ query, filter, limit, offset }) {
+      const list = await rpc('admin_list_users', {
+        p_query: query, p_filter: filter, p_limit: limit, p_offset: offset,
+      });
+      return { ...list, users: await withWarnings(list.users) };
     },
 
-    adminGetUser(userId) {
-      return rpc('admin_get_user', { p_user: userId });
+    /** `warnings` is their history here, or null before 0014 has been run. */
+    async adminGetUser(userId) {
+      const [user, warnings] = await Promise.all([
+        rpc('admin_get_user', { p_user: userId }),
+        readWarnings('admin_member_warnings', { p_user: userId }),
+      ]);
+      return user && { ...user, warnings };
+    },
+
+    /** True when it was sent now, false when this id was sent before. */
+    adminWarn({ adminId, userId, id, reason, message, reportId }) {
+      return rpc('admin_warn', {
+        p_admin: adminId,
+        p_user: userId,
+        p_id: id,
+        p_reason: reason,
+        p_message: message,
+        p_report: reportId ?? null,
+      });
     },
 
     adminListReports({ status, priority, limit, offset }) {
@@ -400,8 +451,11 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       });
     },
 
-    adminGetReport(reportId) {
-      return rpc('admin_get_report', { p_report: reportId });
+    async adminGetReport(reportId) {
+      const report = await rpc('admin_get_report', { p_report: reportId });
+      if (!report) return report;
+      const [reported] = await withWarnings([report.reported]);
+      return { ...report, reported };
     },
 
     adminListSanctions({ filter, limit, offset }) {
@@ -458,6 +512,28 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
         p_decision: decision,
         p_reply: reply ?? null,
       });
+    },
+
+    listAnnouncements() {
+      return rpc('member_announcements');
+    },
+
+    adminListAnnouncements({ limit, offset }) {
+      return rpc('admin_list_announcements', { p_limit: limit, p_offset: offset });
+    },
+
+    /** True when it was sent now, false when this id was sent before. */
+    adminSendAnnouncement({ adminId, id, title, body }) {
+      return rpc('admin_send_announcement', {
+        p_admin: adminId,
+        p_id: id,
+        p_title: title,
+        p_body: body,
+      });
+    },
+
+    async adminWithdrawAnnouncement({ adminId, id }) {
+      await rpc('admin_withdraw_announcement', { p_admin: adminId, p_id: id });
     },
 
     /** Published missions and decks for the app, in their admin-set order. */

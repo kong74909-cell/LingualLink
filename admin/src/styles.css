@@ -834,6 +834,10 @@ th[aria-sort] .sort {
   font-size: 13px;
 }
 
+.notice > svg {
+  flex: none;
+}
+
 .notice.error {
   background: var(--danger-bg);
   color: var(--danger);
@@ -1091,4 +1095,49 @@ th[aria-sort] .sort {
   .kpis {
     grid-template-columns: 1fr;
   }
+}
+
+/* Announcements ----------------------------------------------------------- */
+
+.snippet {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snippet.two-lines {
+  max-width: none;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 2px 0 0;
+  color: var(--muted);
+  white-space: normal;
+}
+
+.written {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.phone-note {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--line);
+  overflow-wrap: anywhere;
+}
+
+.phone-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--bg);
 }

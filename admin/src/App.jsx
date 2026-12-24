@@ -1,8 +1,9 @@
-import { Ban, BookOpen, ChartColumn, Flag, LogOut, Search, Shield, TrendingUp, User } from 'lucide-react';
+import { Ban, BookOpen, ChartColumn, Flag, LogOut, Megaphone, Search, Shield, TrendingUp, User } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Avatar, ErrorNotice, Logo, useLoad } from './components/ui.jsx';
 import { createApi } from './lib/api.js';
+import { Announcements } from './pages/Announcements.jsx';
 import { Appeals } from './pages/Appeals.jsx';
 import { Missions } from './pages/Missions.jsx';
 import { Overview } from './pages/Overview.jsx';
@@ -19,6 +20,7 @@ const PAGES = {
   suspensions: { title: 'Suspensions', icon: Ban, group: 'Admin portal' },
   appeals: { title: 'Appeals', icon: Shield, group: 'Admin portal' },
   missions: { title: 'Missions', icon: BookOpen, group: 'Workspace' },
+  announcements: { title: 'Announcements', icon: Megaphone, group: 'Workspace' },
 };
 const GROUPS = [...new Set(Object.values(PAGES).map((p) => p.group))];
 
@@ -269,6 +271,9 @@ function Shell({ api, auth, admin }) {
           {route.page === 'suspensions' ? <Suspensions api={api} go={go} /> : null}
           {route.page === 'appeals' ? <Appeals api={api} appealId={route.id} go={go} /> : null}
           {route.page === 'missions' ? <Missions api={api} missionId={route.id} go={go} /> : null}
+          {route.page === 'announcements' ? (
+            <Announcements api={api} announcementId={route.id} go={go} />
+          ) : null}
         </main>
       </div>
     </div>

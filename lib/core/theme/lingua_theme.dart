@@ -55,6 +55,8 @@ ThemeData buildLinguaTheme(Brightness brightness, {bool chinese = false}) {
     outlineVariant: dark ? Palette.darkEdge : Palette.lightEdge,
     inverseSurface: dark ? Palette.darkText : Palette.lightText,
     onInverseSurface: dark ? Palette.ink : Colors.white,
+    // The action on a snack bar, which is dark in the light theme.
+    inversePrimary: dark ? Palette.lightAccentText : Palette.lime,
   );
 
   OutlineInputBorder border(Color color, [double width = 1]) =>

@@ -81,7 +81,7 @@ void main() {
 
   group('PushNotifications', () {
     test(
-      'a signed-in phone is registered and hears about new missions',
+      'a signed-in phone is registered and hears about missions and news',
       () async {
         final channel = FakePushChannel();
         final api = FakePushRepository();
@@ -89,7 +89,10 @@ void main() {
 
         await push.signedIn();
         expect(api.phones, ['token-1']);
-        expect(channel.topics, [PushNotifications.missionsTopic]);
+        expect(channel.topics, [
+          PushNotifications.missionsTopic,
+          PushNotifications.announcementsTopic,
+        ]);
         expect(push.state.on, isTrue);
 
         // Firebase replaces the token now and then; the API gets the new one.

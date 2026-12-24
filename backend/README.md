@@ -8,7 +8,7 @@ its access token to this API as `Authorization: Bearer <token>`.
 
 1. In Supabase, open **SQL Editor** and run `../supabase/migrations/0001_accounts.sql`,
    then `../supabase/seed.sql`, then the other files in `../supabase/migrations`
-   in number order (0002 to 0012).
+   in number order (0002 to 0014).
 2. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`.
 3. Install and run (Node 20 or later):
@@ -42,9 +42,11 @@ in with the service-account key (`src/push.js`). What is sent, and when
 | A partner joins someone's search | The member who was waiting | "Partner found", expires after the 24 seconds there are to accept |
 | An admin suspends an account, or lifts a suspension | That member | "Account suspended" / "Welcome back" |
 | An admin rejects an appeal (an approved one lifts the suspension, as above) | That member | "Appeal reviewed", without the decision |
-| An admin resolves or dismisses a report, or suspends from it | The reporter | "Report reviewed", without the outcome |
+| An admin warns a member | That member | "A message about your account", without saying that it is a warning, or why |
+| An admin resolves or dismisses a report, or warns or suspends from it | The reporter | "Report reviewed", without the outcome |
 | A friend sends a message | The other friend; the app shows nothing while a chat is open | "New message", without the text or the name |
 | A mission or deck is published for the first time | Topic `missions` (every signed-in phone) | "New mission" / "New vocabulary deck" and its title |
+| An admin sends an announcement | Topic `announcements` (every signed-in phone) | Its title and the first 200 characters, for up to 3 days if the phone is off |
 
 Sending never delays or fails the request that caused it: an error is logged,
 and phone tokens Firebase no longer knows are deleted.
@@ -110,7 +112,8 @@ Tests need no Supabase project. Matching, calls and Progress run against real
 PostgreSQL inside the test process ([PGlite](https://pglite.dev), a
 development-only package) with every file in `supabase/migrations`, once with
 one API server and once with two that share the database. Appeals,
-statistics and member locations run against the same SQL with one server. The
+statistics, member locations, announcements and warnings run against the same SQL with
+one server. The
 other tests use an in-memory store. All use fake tokens.
 
 ## Endpoints
@@ -125,6 +128,8 @@ other tests use an in-memory store. All use fake tokens.
 | DELETE | /users/me/avatar | user | Remove the photo |
 | GET | /users/me/suspension | user | Why and until when the account is suspended, and its appeal: `suspension` is null when it is not |
 | POST | /users/me/suspension/appeal | user | Appeal the running suspension, once: `message` (1–1000 characters). 10 an hour at most |
+| GET | /users/me/warnings | user | Warnings the member has not confirmed, the oldest first: `id`, `reason`, `message`, `sentAt` |
+| POST | /users/me/warnings/:id/acknowledgement | user | "I understand". Safe to repeat: the first time counts |
 | PUT | /users/me/location | user | Show a city to partners: `city` (or null), `country`, `lat` and `lon`, which are rounded to one decimal (about 11 km). Replaces the last one |
 | DELETE | /users/me/location | user | Stop showing the city and delete it |
 | PUT | /users/me/push-token | user | Register this phone for notifications: `token`, `platform?` (android, ios) |
@@ -143,6 +148,7 @@ other tests use an in-memory store. All use fake tokens.
 | GET | /friends/unread | user | How many messages from friends are unread |
 | GET | /friends/:id/messages | user | Chat with a friend: the newest 50 messages; `?before=` an id for older ones; `?after=` an id marks messages up to it as read and waits up to 20 seconds for new ones, or not at all with `&wait=0` |
 | POST | /friends/:id/messages | user | Send `text` (1–1000 characters) with a `clientId` (UUID); the same one is saved once. 60 a minute at most |
+| GET | /announcements | user | What the admins announced, the newest first, without the withdrawn ones |
 | POST | /safety/reports | user | Report the other person in a call (optionally block them) |
 | GET | /safety/blocks | user | People you blocked |
 | PUT | /safety/blocks | user | Block the other person in a call |
@@ -150,8 +156,9 @@ other tests use an in-memory store. All use fake tokens.
 | GET | /admin/me | admin | The signed-in admin |
 | GET | /admin/overview | admin | Numbers and recent actions for the Overview page |
 | GET | /admin/statistics | admin | Totals per day for the Statistics page: `days` (7, 30, 84) and `offset` (the admin's minutes ahead of UTC). `uncounted` is how many older members' lessons are not included yet; ask again to count more |
-| GET | /admin/users | admin | Members: `q`, `filter` (all, active, suspended, admins), `page` |
-| GET | /admin/users/:id | admin | One member with reports and suspension history |
+| GET | /admin/users | admin | Members: `q`, `filter` (all, active, suspended, admins), `page`. `warnings` is how many each has had, or null before 0014 has been run |
+| GET | /admin/users/:id | admin | One member with reports, warnings and suspension history |
+| POST | /admin/users/:id/warnings | admin | Warn: `id` (a UUID made by the panel; the same one is sent once), `reason` (any but underage), `message` (1–1000 characters, the member reads it), `reportId?`, which is then resolved |
 | POST | /admin/users/:id/suspension | admin | Suspend: `reason`, `duration` (24h, 7d, 30d, permanent), `note?`, `reportId?` |
 | DELETE | /admin/users/:id/suspension | admin | Lift a suspension early (`note?`) |
 | GET | /admin/reports | admin | Reports: `status` (open, resolved, dismissed, all), `priority`, `page` |
@@ -167,6 +174,9 @@ other tests use an in-memory store. All use fake tokens.
 | PUT | /admin/missions/:id | admin | Save a mission's content (its kind cannot change) |
 | PATCH | /admin/missions/:id | admin | Publish or unpublish: `status` (published, draft) |
 | DELETE | /admin/missions/:id | admin | Delete a draft that was never published |
+| GET | /admin/announcements | admin | Every announcement with who sent or withdrew it, and how many members there are: `page` |
+| POST | /admin/announcements | admin | Send to every member: `id` (a UUID made by the panel; the same one is sent once), `title` (80 characters), `body` (1000) |
+| POST | /admin/announcements/:id/withdrawal | admin | Stop showing an announcement in the app |
 
 "admin" means a signed-in account whose `profiles.role` is `admin`; anyone
 else gets `403 not_admin`. Admin changes run as one database transaction

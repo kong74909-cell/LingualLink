@@ -115,6 +115,7 @@ const ms = {
   // Home
   'Ready to talk today?': 'Sedia untuk berbual hari ini?',
   'Your profile': 'Profil anda',
+  'Announcements': 'Pengumuman',
   'Weekly goal': 'Sasaran mingguan',
   'Learning': 'Sedang belajar',
   'Interests': 'Minat',
@@ -604,8 +605,8 @@ const ms = {
   'Open settings': 'Buka tetapan',
   'Push notifications': 'Pemberitahuan tolak',
   'Blocked in your phone settings': 'Disekat dalam tetapan telefon anda',
-  'Partner found, new missions and account updates':
-      'Rakan ditemui, misi baharu dan kemas kini akaun',
+  'Partner found, new missions, announcements and account updates':
+      'Rakan ditemui, misi baharu, pengumuman dan kemas kini akaun',
   'Reset password': 'Tetapkan semula kata laluan',
   'Password updated.': 'Kata laluan dikemas kini.',
   'Unable to update your account. Please try again.':
@@ -644,6 +645,11 @@ const ms = {
   'Checking…': 'Menyemak…',
   'Check again': 'Semak semula',
   'Your suspension is over': 'Penggantungan anda telah tamat',
+  'A warning from the moderators': 'Amaran daripada moderator',
+  'You did something that breaks the community guidelines. If it happens again, your account can be suspended.': 'Anda telah melanggar garis panduan komuniti. Jika ia berulang, akaun anda boleh digantung.',
+  'Date': 'Tarikh',
+  'Message from the moderators': 'Mesej daripada moderator',
+  'I understand': 'Saya faham',
   'Welcome back. You can match and chat again.':
       'Selamat kembali. Anda boleh dipadankan dan bersembang semula.',
   'A moderator suspended this account for breaking the community guidelines. You cannot match or chat until the suspension ends.': 'Moderator menggantung akaun ini kerana melanggar garis panduan komuniti. Anda tidak boleh dipadankan atau bersembang sehingga penggantungan tamat.',

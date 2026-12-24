@@ -1,3 +1,5 @@
+import 'package:equatable/equatable.dart';
+
 import '../../core/language/language.dart';
 import '../../core/network/api_client.dart';
 
@@ -12,6 +14,16 @@ const reportReasons = <(String, String)>[
   ('underage', 'Seems to be under 18'),
   ('other', 'Something else'),
 ];
+
+/// A reason as the member it is about reads it: as in the report form, except
+/// for the one that says nothing on its own.
+String? reasonForMember(String? reason) {
+  if (reason == 'other') return tr('Breaking the community guidelines');
+  for (final (code, label) in reportReasons) {
+    if (code == reason) return tr(label);
+  }
+  return null;
+}
 
 /// Someone the signed-in user blocked. [id] identifies the block, not the
 /// person: the app never sees other users' account ids.
@@ -94,6 +106,30 @@ class Appeal {
   final String? reply;
 }
 
+/// What an admin told this member about something they did.
+class MemberWarning extends Equatable {
+  const MemberWarning({
+    required this.id,
+    required this.reason,
+    required this.message,
+    required this.sentAt,
+  });
+
+  factory MemberWarning.fromJson(Map<String, dynamic> j) => MemberWarning(
+    id: j['id'] as String,
+    reason: j['reason'] as String,
+    message: j['message'] as String,
+    sentAt: _time(j['sentAt'])!,
+  );
+
+  /// [reason] is one of the codes in [reportReasons].
+  final String id, reason, message;
+  final DateTime sentAt;
+
+  @override
+  List<Object?> get props => [id, reason, message, sentAt];
+}
+
 DateTime? _time(Object? value) =>
     DateTime.tryParse(value as String? ?? '')?.toLocal();
 
@@ -142,6 +178,20 @@ class SafetyRepository {
   Future<Suspension?> appeal(String message) async => _suspension(
     await api.post('users/me/suspension/appeal', {'message': message}),
   );
+
+  /// Warnings this member has not confirmed yet, the oldest first.
+  Future<List<MemberWarning>> warnings() async {
+    final result = await api.get('users/me/warnings') as Map<String, dynamic>;
+    return [
+      for (final j in result['warnings'] as List)
+        MemberWarning.fromJson(j as Map<String, dynamic>),
+    ];
+  }
+
+  /// "I understand".
+  Future<void> confirmWarning(String id) async {
+    await api.post('users/me/warnings/$id/acknowledgement', null);
+  }
 
   static Suspension? _suspension(Object? body) =>
       switch ((body as Map<String, dynamic>)['suspension']) {

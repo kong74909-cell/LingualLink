@@ -51,6 +51,26 @@ class FakeSafetyRepository extends Fake implements SafetyRepository {
   @override
   Future<Suspension?> suspension() async => suspended;
 
+  /// What the member has not confirmed yet.
+  final warned = <MemberWarning>[];
+  final confirmed = <String>[];
+
+  /// Thrown by everything about warnings while set.
+  ApiException? warningsDown;
+
+  @override
+  Future<List<MemberWarning>> warnings() async {
+    if (warningsDown case final error?) throw error;
+    return List.of(warned);
+  }
+
+  @override
+  Future<void> confirmWarning(String id) async {
+    if (warningsDown case final error?) throw error;
+    confirmed.add(id);
+    warned.removeWhere((w) => w.id == id);
+  }
+
   @override
   Future<void> unblock(String id) async {
     unblocked.add(id);

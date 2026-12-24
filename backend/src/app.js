@@ -11,6 +11,7 @@ import helmet from 'helmet';
 
 import { requireAuth } from './auth.js';
 import { adminRoutes } from './routes/admin.js';
+import { announcementRoutes } from './routes/announcements.js';
 import { errorHandler, notFound } from './errors.js';
 import { referenceRoutes } from './routes/reference.js';
 import { safetyRoutes } from './routes/safety.js';
@@ -58,6 +59,7 @@ export function createApp({
   api.use('/friends', requireAuth(verifyToken), friendRoutes(friends, chats));
   api.use('/safety', requireAuth(verifyToken), safetyRoutes(store, friends));
   api.use('/users', requireAuth(verifyToken), userRoutes(store));
+  api.use('/announcements', requireAuth(verifyToken), announcementRoutes(store));
   api.use('/admin', requireAuth(verifyToken), adminRoutes(store, notify));
 
   app.use('/api/v1', api);

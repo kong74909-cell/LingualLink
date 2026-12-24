@@ -16,6 +16,8 @@ abstract final class PushType {
   static const report = 'report';
   static const mission = 'mission';
   static const friendMessage = 'friend_message';
+  static const announcement = 'announcement';
+  static const warning = 'warning';
 }
 
 /// A notification, reduced to what the app acts on.
@@ -180,8 +182,10 @@ class PushNotifications extends Cubit<PushState> {
 
   static const enabledKey = 'lingualink.notifications';
 
-  /// The Firebase topic for new missions (see backend/src/notifications.js).
+  /// The Firebase topics for new missions and for announcements to every
+  /// member (see backend/src/notifications.js).
   static const missionsTopic = 'missions';
+  static const announcementsTopic = 'announcements';
 
   final PushChannel _channel;
   final PushRepository _repository;
@@ -263,6 +267,7 @@ class PushNotifications extends Cubit<PushState> {
         await _repository.register(token);
         _token = token;
         await _channel.subscribe(missionsTopic);
+        await _channel.subscribe(announcementsTopic);
         _refreshSubscription ??= _channel.tokenRefreshes.listen(_refreshed);
       }
       emit(state.copyWith(blocked: false, busy: false));

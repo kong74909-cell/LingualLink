@@ -116,6 +116,7 @@ const zh = {
   // Home
   'Ready to talk today?': '今天想聊聊吗？',
   'Your profile': '你的个人资料',
+  'Announcements': '公告',
   'Weekly goal': '每周目标',
   'Learning': '正在学习',
   'Interests': '兴趣',
@@ -593,7 +594,8 @@ const zh = {
   'Open settings': '打开设置',
   'Push notifications': '推送通知',
   'Blocked in your phone settings': '已在手机设置里关闭',
-  'Partner found, new missions and account updates': '找到伙伴、新任务和账号更新',
+  'Partner found, new missions, announcements and account updates':
+      '找到伙伴、新任务、公告和账号更新',
   'Reset password': '重设密码',
   'Password updated.': '密码已更新。',
   'Unable to update your account. Please try again.': '无法更新你的账号，请再试一次。',
@@ -630,6 +632,12 @@ const zh = {
   'Checking…': '检查中…',
   'Check again': '再检查一次',
   'Your suspension is over': '停用已经结束',
+  'A warning from the moderators': '管理员的警告',
+  'You did something that breaks the community guidelines. If it happens again, your account can be suspended.':
+      '你的行为违反了社区守则。如果再次发生，你的账号可能会被停用。',
+  'Date': '日期',
+  'Message from the moderators': '管理员的留言',
+  'I understand': '我知道了',
   'Welcome back. You can match and chat again.': '欢迎回来，你可以继续配对和聊天了。',
   'A moderator suspended this account for breaking the community guidelines. You cannot match or chat until the suspension ends.':
       '管理员因为这个账号违反社区守则而将它停用。停用结束前，你不能配对或聊天。',

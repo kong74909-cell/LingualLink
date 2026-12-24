@@ -19,6 +19,30 @@ const MEMBER = {
   joinedAt: '2026-12-01T10:00:00Z',
   learning: ['French'],
   openReports: 1,
+  warnings: 2,
+};
+
+const MEMBER_DETAIL = {
+  ...MEMBER,
+  country: 'Spain',
+  bio: null,
+  age: 27,
+  lastSignInAt: null,
+  speaks: [],
+  learning: [],
+  stats: { sessions: 4, reportsAgainst: 1, reportsMade: 0, blockedBy: 1 },
+  sanctions: [],
+  reports: [],
+  warnings: [
+    {
+      id: 'warning-2', reason: 'harassment', message: 'Stop insulting your partners.', reportId: 'report-1',
+      sentAt: '2026-12-22T09:00:00Z', by: 'Nadia', acknowledgedAt: null,
+    },
+    {
+      id: 'warning-1', reason: 'spam', message: 'No links, please.', reportId: null,
+      sentAt: '2026-12-10T09:00:00Z', by: null, acknowledgedAt: '2026-12-11T09:00:00Z',
+    },
+  ],
 };
 
 const REPORT = {
@@ -72,6 +96,17 @@ const APPEAL_DETAIL = {
     { id: 's-0', reason: 'other', duration: '24h', createdAt: '2026-11-02T09:00:00Z', state: 'expired', appeal: 'rejected' },
   ],
 };
+
+const ANNOUNCEMENTS = [
+  {
+    id: 'note-2', title: 'New Japanese lessons', body: 'Twelve new units.', sentAt: '2026-12-23T09:00:00Z',
+    by: 'Nadia', withdrawnAt: null, withdrawnBy: null,
+  },
+  {
+    id: 'note-1', title: 'Maintenance on Sunday', body: 'Matching is off at noon.', sentAt: '2026-12-20T09:00:00Z',
+    by: null, withdrawnAt: '2026-12-20T10:00:00Z', withdrawnBy: 'Nadia',
+  },
+];
 
 function fakeAuth({ signedIn = true } = {}) {
   let listener = () => {};
@@ -176,7 +211,8 @@ function fakeApi(overrides = {}) {
       ],
     })),
     users: vi.fn(async () => ({ total: 1, page: 1, pageSize: 20, users: [MEMBER] })),
-    user: vi.fn(),
+    user: vi.fn(async () => MEMBER_DETAIL),
+    warn: vi.fn(async () => ({ sent: true })),
     suspend: vi.fn(async () => ({ id: 'sanction-1', endsAt: '2026-12-24T10:00:00Z' })),
     lift: vi.fn(async () => null),
     reports: vi.fn(async () => ({
@@ -196,6 +232,7 @@ function fakeApi(overrides = {}) {
         status: 'active',
         suspendedUntil: null,
         reportsAgainst: 1,
+        warnings: 1,
         sanctions: 0,
         blockedBy: 1,
       },
@@ -221,6 +258,11 @@ function fakeApi(overrides = {}) {
     })),
     appeal: vi.fn(async () => APPEAL_DETAIL),
     decideAppeal: vi.fn(async () => null),
+    announcements: vi.fn(async () => ({
+      total: 2, page: 1, pageSize: 20, members: 2486, announcements: ANNOUNCEMENTS,
+    })),
+    sendAnnouncement: vi.fn(async () => ({ sent: true })),
+    withdrawAnnouncement: vi.fn(async () => null),
     missions: vi.fn(async () => ({ items: MISSIONS.map(({ objectives, questions, vocabulary, ...row }) => row), languages: LANGUAGES })),
     mission: vi.fn(async (id) => MISSIONS.find((m) => m.id === id)),
     createMission: vi.fn(async () => ({ id: 'small-talk-at-work' })),
@@ -676,5 +718,170 @@ describe('Missions', () => {
     await user.click(await within(dialog).findByRole('button', { name: 'Unpublish' }));
     expect(await within(dialog).findByText(/Keep at least one mission published/)).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Unpublish' })).toHaveProperty('disabled', false);
+  });
+});
+
+describe('Announcements', () => {
+  it('lists what was sent and what was withdrawn', async () => {
+    start({ hash: '#/announcements' });
+    const sent = (await screen.findByText('New Japanese lessons')).closest('tr');
+    expect(within(sent).getByText('Sent')).toBeTruthy();
+    expect(within(sent).getByText('Nadia')).toBeTruthy();
+    const withdrawn = screen.getByText('Maintenance on Sunday').closest('tr');
+    expect(within(withdrawn).getByText('Withdrawn')).toBeTruthy();
+    expect(within(withdrawn).getByText('Former admin')).toBeTruthy();
+  });
+
+  it('shows a preview before anything is sent', async () => {
+    const { api, user } = start({ hash: '#/announcements' });
+    await screen.findByText('New Japanese lessons');
+    await user.click(screen.getByRole('button', { name: 'New announcement' }));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Write a title.');
+    await user.type(screen.getByLabelText('Title'), '  Holiday hours ');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(screen.getByRole('alert').textContent).toBe('Write the announcement.');
+    await user.type(screen.getByLabelText(/^Announcement/), 'Support answers again on 2 January.');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Check before sending' });
+    expect(within(dialog).getAllByText('Holiday hours')).toHaveLength(2);
+    expect(within(dialog).getByText(/goes to 2,486 members and cannot be edited/)).toBeTruthy();
+    expect(api.sendAnnouncement).not.toHaveBeenCalled();
+
+    // Going back keeps the text.
+    await user.click(within(dialog).getByRole('button', { name: 'Back to editing' }));
+    expect(screen.getByLabelText(/^Announcement/).value).toBe('Support answers again on 2 January.');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(screen.getByRole('button', { name: 'Send to 2,486 members' }));
+    const [[body]] = api.sendAnnouncement.mock.calls;
+    expect(body).toEqual({
+      id: expect.stringMatching(/^[0-9a-f-]{36}$/), title: 'Holiday hours', body: 'Support answers again on 2 January.',
+    });
+    expect((await screen.findByRole('status')).textContent).toBe('“Holiday hours” is sent.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.announcements).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends the same announcement again after a lost answer', async () => {
+    const api = fakeApi();
+    api.sendAnnouncement.mockRejectedValueOnce(new ApiError(0, 'offline', "Can't reach the LinguaLink API."));
+    const { user } = start({ api, hash: '#/announcements' });
+    await screen.findByText('New Japanese lessons');
+    await user.click(screen.getByRole('button', { name: 'New announcement' }));
+    await user.type(screen.getByLabelText('Title'), 'Hello');
+    await user.type(screen.getByLabelText(/^Announcement/), 'Hi all.');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(screen.getByRole('button', { name: /^Send to/ }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Can't reach/);
+    await user.click(screen.getByRole('button', { name: /^Send to/ }));
+    await screen.findByRole('status');
+    const [first, second] = api.sendAnnouncement.mock.calls;
+    expect(second[0].id).toBe(first[0].id);
+  });
+
+  it('asks before withdrawing, and offers it once', async () => {
+    const { api, user } = start({ hash: '#/announcements' });
+    await user.click(await screen.findByRole('button', { name: 'View New Japanese lessons' }));
+    await user.click(screen.getByRole('button', { name: 'Withdraw' }));
+    expect(api.withdrawAnnouncement).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Yes, withdraw' }));
+    expect(api.withdrawAnnouncement).toHaveBeenCalledWith('note-2');
+    expect((await screen.findByRole('status')).textContent).toMatch(/Members no longer see it/);
+
+    await user.click(screen.getByRole('button', { name: 'View Maintenance on Sunday' }));
+    expect(await screen.findByText(/Withdrawn by Nadia · /)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+  });
+
+  it('names the migration to run', async () => {
+    const outdated = vi.fn(async () => {
+      throw new ApiError(503, 'database_outdated', 'The LinguaLink database needs an update.');
+    });
+    start({ api: fakeApi({ announcements: outdated }), hash: '#/announcements' });
+    expect(await screen.findByText('supabase/migrations/0013_announcements.sql')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New announcement' }).disabled).toBe(true);
+  });
+});
+
+describe('Warnings', () => {
+  it('shows how often a member was warned, and when they read it', async () => {
+    const { user } = start({ hash: '#/users' });
+    const row = (await screen.findByText('sofia@example.com')).closest('tr');
+    expect(within(row).getByText('2')).toBeTruthy();
+    await user.click(within(row).getByRole('button', { name: 'View' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Member details' });
+    expect(await within(dialog).findByText('Warnings (2)')).toBeTruthy();
+    const [newest, oldest] = ['Stop insulting your partners.', 'No links, please.'].map((text) =>
+      within(within(dialog).getByText(text).closest('li')),
+    );
+    expect(newest.getByText('Not read yet')).toBeTruthy();
+    expect(newest.getByText(/by Nadia/)).toBeTruthy();
+    expect(newest.getByRole('button', { name: 'Report →' })).toBeTruthy();
+    expect(oldest.getByText('Read 11 Dec 2026')).toBeTruthy();
+    expect(oldest.queryByRole('button')).toBeNull();
+  });
+
+  it('warns from the profile, once, also after a lost answer', async () => {
+    const api = fakeApi();
+    api.warn.mockRejectedValueOnce(new ApiError(0, 'offline', "Can't reach the LinguaLink API."));
+    const { user } = start({ api, hash: `#/users/${MEMBER.id}` });
+    await user.click(await screen.findByRole('button', { name: 'Warn member' }));
+    const dialog = screen.getByRole('dialog', { name: 'Warn member' });
+    const reasons = within(within(dialog).getByLabelText('Reason')).getAllByRole('option');
+    expect(reasons.map((o) => o.value)).not.toContain('underage');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Send warning' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Write what the member did.');
+    expect(api.warn).not.toHaveBeenCalled();
+    await user.selectOptions(within(dialog).getByLabelText('Reason'), 'spam');
+    await user.type(within(dialog).getByLabelText(/^Message to the member/), ' No links, please. ');
+    await user.click(within(dialog).getByRole('button', { name: 'Send warning' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toMatch(/Can't reach/);
+    await user.click(within(dialog).getByRole('button', { name: 'Send warning' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Sofia has been warned.');
+    const [first, second] = api.warn.mock.calls;
+    expect(second).toEqual([
+      MEMBER.id,
+      { id: expect.stringMatching(/^[0-9a-f-]{36}$/), reason: 'spam', message: 'No links, please.' },
+    ]);
+    expect(first).toEqual(second);
+    // Back on the member, read again.
+    expect(await screen.findByRole('dialog', { name: 'Member details' })).toBeTruthy();
+    expect(api.user).toHaveBeenCalledTimes(2);
+  });
+
+  it('warns the reported member from the report', async () => {
+    const { api, user } = start({ hash: `#/reports/${REPORT.id}` });
+    expect(await screen.findByText(/blocked by 1 · 1 warning · 0 past suspensions/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Warn member' }));
+    const dialog = screen.getByRole('dialog', { name: 'Warn member' });
+    expect(within(dialog).getByLabelText('Reason').value).toBe('harassment');
+    expect(within(dialog).getByText(/The report will be marked resolved/)).toBeTruthy();
+    await user.type(within(dialog).getByLabelText(/^Message to the member/), 'Be kind.');
+    await user.click(within(dialog).getByRole('button', { name: 'Send warning' }));
+    expect(api.warn).toHaveBeenCalledWith(
+      MEMBER.id, { id: expect.any(String), reason: 'harassment', message: 'Be kind.', reportId: REPORT.id },
+    );
+    expect((await screen.findByRole('status')).textContent).toBe('Sofia has been warned.');
+  });
+
+  it('does not offer it for admins and suspended members', async () => {
+    const api = fakeApi({ user: vi.fn(async () => ({ ...MEMBER_DETAIL, status: 'suspended' })) });
+    start({ api, hash: `#/users/${MEMBER.id}` });
+    expect(await screen.findByRole('button', { name: 'Lift suspension' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Warn member' })).toBeNull();
+  });
+
+  it('names the migration to run, and the rest keeps working', async () => {
+    const api = fakeApi({
+      users: vi.fn(async () => ({ total: 1, page: 1, pageSize: 20, users: [{ ...MEMBER, warnings: null }] })),
+      user: vi.fn(async () => ({ ...MEMBER_DETAIL, warnings: null })),
+    });
+    start({ api, hash: `#/users/${MEMBER.id}` });
+    expect(await screen.findByText('supabase/migrations/0014_warnings.sql')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Suspend account' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Warn member' })).toBeNull();
   });
 });

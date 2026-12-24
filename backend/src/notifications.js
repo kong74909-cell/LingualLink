@@ -3,6 +3,18 @@ import { SendResult } from './push.js';
 /** The Firebase topic every signed-in phone joins to hear about new missions. */
 export const MISSIONS_TOPIC = 'missions';
 
+/** The topic for announcements to every member. */
+export const ANNOUNCEMENTS_TOPIC = 'announcements';
+
+// Firebase accepts 4 KB in all, and a phone shows only a few lines.
+const PREVIEW = 200;
+const DAY_SECONDS = 24 * 60 * 60;
+
+function preview(text) {
+  const letters = [...text];
+  return letters.length > PREVIEW ? `${letters.slice(0, PREVIEW - 1).join('').trimEnd()}\u2026` : text;
+}
+
 // What each notification says. They can show on a locked screen, so they
 // never name a partner, quote a chat or say what happened to a report.
 export const MESSAGES = {
@@ -30,6 +42,12 @@ export const MESSAGES = {
     body: 'Our team has reviewed your appeal. Open the app to see the decision.',
     tag: 'account',
   }),
+  memberWarned: () => ({
+    type: 'warning',
+    title: 'A message about your account',
+    body: 'Our team has sent you a message. Open LinguaLink to read it.',
+    tag: 'warning',
+  }),
   reportReviewed: () => ({
     type: 'report',
     title: 'Report reviewed',
@@ -49,6 +67,14 @@ export const MESSAGES = {
     body: title,
     tag: 'mission',
     data: { missionId: id },
+  }),
+  announcement: ({ id, title, body }) => ({
+    type: 'announcement',
+    title,
+    body: preview(body),
+    // One each, so a second announcement does not replace the first.
+    tag: `announcement-${id}`,
+    data: { announcementId: id },
   }),
 };
 
@@ -111,6 +137,10 @@ export function createNotifier({ store, sender, log = console }) {
     appealReviewed(userId) {
       toUser(userId, MESSAGES.appealReviewed());
     },
+    /** Never says on a locked screen that it is a warning, or why. */
+    memberWarned(userId) {
+      toUser(userId, MESSAGES.memberWarned());
+    },
     reportReviewed(reporterId) {
       toUser(reporterId, MESSAGES.reportReviewed());
     },
@@ -119,6 +149,16 @@ export function createNotifier({ store, sender, log = console }) {
     },
     missionPublished(mission) {
       background(() => sender.send(fcmMessage({ topic: MISSIONS_TOPIC }, MESSAGES.missionPublished(mission))));
+    },
+    /** A phone that was off for more than three days finds it in the app. */
+    announcementSent(announcement) {
+      background(() =>
+        sender.send(
+          fcmMessage({ topic: ANNOUNCEMENTS_TOPIC }, MESSAGES.announcement(announcement), {
+            ttlSeconds: 3 * DAY_SECONDS,
+          }),
+        ),
+      );
     },
     /** Resolves once every notification started so far has been handled. */
     settled() {
@@ -133,8 +173,10 @@ export const silentNotifier = Object.freeze({
   accountSuspended() {},
   accountRestored() {},
   appealReviewed() {},
+  memberWarned() {},
   reportReviewed() {},
   friendMessage() {},
   missionPublished() {},
+  announcementSent() {},
   settled: async () => [],
 });

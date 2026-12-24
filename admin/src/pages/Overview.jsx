@@ -75,7 +75,7 @@ export function Overview({ api, go }) {
           </button>
         </div>
         {activity.length === 0 ? (
-          <p className="empty">No admin actions yet. Suspensions, report decisions and mission changes will appear here.</p>
+          <p className="empty">No admin actions yet. Suspensions, report decisions, mission changes and announcements will appear here.</p>
         ) : (
           <div className="table-wrap">
             <table>
@@ -115,6 +115,10 @@ export function Overview({ api, go }) {
                         ) : a.details?.missionId && !deleted.has(a.details.missionId) ? (
                           <button className="link" type="button" onClick={() => go(`/missions/${a.details.missionId}`)}>
                             View mission →
+                          </button>
+                        ) : a.details?.announcementId ? (
+                          <button className="link" type="button" onClick={() => go('/announcements')}>
+                            Announcements →
                           </button>
                         ) : null}
                       </td>

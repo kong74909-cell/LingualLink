@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { LiftDialog, SuspendDialog } from '../components/moderation.jsx';
+import { LiftDialog, SuspendDialog, WarnDialog } from '../components/moderation.jsx';
 import { Avatar, Dialog, ErrorNotice, Pager, Person, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
 import { PRIORITY, REPORT_STATUS, SANCTION_STATE, date, durationLabel, reasonLabel, when } from '../lib/format.js';
 
@@ -79,6 +79,7 @@ export function Users({ api, query, userId, go }) {
                 <th>Role</th>
                 <th>Status</th>
                 <th>Open reports</th>
+                <th>Warnings</th>
                 <th>Joined</th>
                 <th>Actions</th>
               </tr>
@@ -95,6 +96,7 @@ export function Users({ api, query, userId, go }) {
                     <StatusPill user={u} />
                   </td>
                   <td className={u.openReports ? 'strong' : undefined}>{u.openReports}</td>
+                  <td className={u.warnings ? 'strong' : undefined}>{u.warnings ?? '—'}</td>
                   <td>{date(u.joinedAt)}</td>
                   <td className="nowrap" onClick={(e) => e.stopPropagation()}>
                     <button className="link" type="button" onClick={() => go(`/users/${u.id}${suffix}`)}>
@@ -157,6 +159,9 @@ function UserDialog({ api, id, go, onClose, onChanged }) {
   if (action === 'suspend') {
     return <SuspendDialog api={api} user={user} onClose={() => setAction(null)} onDone={done} />;
   }
+  if (action === 'warn') {
+    return <WarnDialog api={api} user={user} onClose={() => setAction(null)} onDone={done} />;
+  }
   if (action === 'lift') {
     return <LiftDialog api={api} user={user} onClose={() => setAction(null)} onDone={done} />;
   }
@@ -217,6 +222,49 @@ function UserDialog({ api, id, go, onClose, onChanged }) {
               </>
             ) : null}
           </dl>
+          <div className="section">
+            <h3>Warnings{user.warnings?.length ? ` (${user.warnings.length})` : ''}</h3>
+            {!user.warnings ? (
+              <div className="notice error" role="alert">
+                <span>
+                  Warnings need a database update. Run <code>supabase/migrations/0014_warnings.sql</code> in the Supabase
+                  SQL Editor (New query → paste → Run), then open this member again.
+                </span>
+              </div>
+            ) : user.warnings.length === 0 ? (
+              <p className="muted" style={{ margin: 0 }}>
+                Never warned.
+              </p>
+            ) : (
+              <ul className="list">
+                {user.warnings.map((w) => (
+                  <li key={w.id}>
+                    <div>
+                      <b>{reasonLabel(w.reason)}</b>
+                      <div className="small written" style={{ margin: '2px 0' }}>
+                        {w.message}
+                      </div>
+                      <div className="small muted">
+                        {when(w.sentAt)} by {w.by ?? 'a former admin'}
+                      </div>
+                    </div>
+                    <div className="row">
+                      {w.acknowledgedAt ? (
+                        <Pill tone="lime">Read {date(w.acknowledgedAt)}</Pill>
+                      ) : (
+                        <Pill tone="purple">Not read yet</Pill>
+                      )}
+                      {w.reportId ? (
+                        <button className="link" type="button" onClick={() => go(`/reports/${w.reportId}`)}>
+                          Report →
+                        </button>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div className="section">
             <h3>Suspension history</h3>
             {user.sanctions.length === 0 ? (
@@ -280,9 +328,16 @@ function UserDialog({ api, id, go, onClose, onChanged }) {
                   Lift suspension
                 </button>
               ) : (
-                <button className="btn danger" type="button" onClick={() => setAction('suspend')}>
-                  Suspend account
-                </button>
+                <>
+                  {user.warnings ? (
+                    <button className="btn" type="button" onClick={() => setAction('warn')}>
+                      Warn member
+                    </button>
+                  ) : null}
+                  <button className="btn danger" type="button" onClick={() => setAction('suspend')}>
+                    Suspend account
+                  </button>
+                </>
               )}
             </div>
           )}
