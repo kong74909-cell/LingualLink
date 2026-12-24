@@ -53,6 +53,7 @@ App、API 和管理后台的主要功能已经可以使用。作业规定的 6 �
 
 ### 服务器和安全
 
+- API 已经放在 Render（免费方案，15 分钟没人用会休眠），不用再开着自己的电脑。
 - Express API 加 Supabase 数据库，共 14 个数据库更新文件（`0001` 到 `0014`）。
 - 所有数据表都开启权限保护，App 只能通过 API 读写。
 - 聊天内容加密保存，管理员看不到聊天和通话。
@@ -172,8 +173,10 @@ App、API 和管理后台的主要功能已经可以使用。作业规定的 6 �
 - [x] 把最新的 branch 合并到 `main`（交作业前再合并一次新的改动）
 - [x] 决定演示方式：API 放到 Render，别人的手机也能连上
 - [x] 准备部署设置（`render.yaml`），请求次数改成按会员计算，同一个 Wi-Fi 的手机不会互相影响
-- [ ] 在 Render 部署 API（步骤在 [backend/README.md](backend/README.md#put-the-api-online)）
-- [ ] 打包正式版 APK，并在真手机上安装测试
+- [x] 在 Render 部署 API：<https://lingualink-api-hctl.onrender.com>（步骤在 [backend/README.md](backend/README.md#put-the-api-online)）
+- [ ] 演示和评分前，把 Render 改成不会休眠的付费方案，或提前几分钟打开一次网址
+- [x] 打包正式版 APK，在模拟器连接线上的 API 测试
+- [ ] 在真手机上安装正式版 APK 测试
 - [ ] 写技术报告 PDF：项目和组员介绍、UI/UX 设计、技术工具、架构和状态管理、使用手册、GitHub 链接
 - [ ] 确认 3 次进度检查和组员互评的安排
 - [ ] 向老师确认截止日期

@@ -22,8 +22,9 @@ services:
         value: production
       - key: NODE_VERSION
         value: '22'
+      # Cloudflare and two of Render's own, as measured on 24 December 2026.
       - key: TRUST_PROXY
-        value: '1'
+        value: '3'
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY

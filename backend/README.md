@@ -131,11 +131,11 @@ is: accounts, lessons and chats are in Supabase, so nothing is moved.
    `https://<name>.onrender.com/api/v1/health?deep=1`: it shows
    `{"status":"ok"}` when the API is up and reaches the database. The log says
    whether notifications and the call relay are on.
-5. Check the number of proxies. Open that address on two networks, such as
-   Wi-Fi and mobile data, and compare `pk=` in the `RateLimit-Policy` header
-   (browser → developer tools → Network). When they are the same, everyone
-   seems to have one address: raise `TRUST_PROXY` by one under **Environment**
-   and compare again.
+5. Check that everyone has an address of their own. Open that address on two
+   networks, such as Wi-Fi and mobile data, and compare `pk=` in the
+   `RateLimit-Policy` header (browser → developer tools → Network). When they
+   are the same, `TRUST_PROXY` in `render.yaml` is too low. It is 3 on Render,
+   as measured on 24 December 2026; Render does not document it.
 6. Build the app with the new address (see *An APK for other phones* in the
    main README).
 
