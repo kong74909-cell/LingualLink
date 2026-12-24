@@ -14,7 +14,7 @@ import '../auth/session/session_cubit.dart';
 import '../notifications/push_notifications.dart';
 
 /// As in pubspec.yaml; settings_test.dart checks that they are the same.
-const appVersion = '1.2.0';
+const appVersion = '1.3.0';
 
 /// "Account settings" from the Profile tab: appearance, app language,
 /// notifications, account, log out and deleting the account.
