@@ -780,6 +780,7 @@ const zh = {
   'Finish the lesson before this one first.': '请先完成上一课。',
   'Add this language to your learning languages first.': '请先把这种语言加到正在学的语言里。',
   'Remove some cards before saving more.': '请先移除一些卡片再保存。',
+  'Too many requests. Wait a few minutes and try again.': '操作太频繁了，请过几分钟再试。',
 
   // Notifications shown while the app is open
   'Account suspended': '账号已被停用',

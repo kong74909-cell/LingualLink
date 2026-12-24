@@ -1,0 +1,36 @@
+# Puts the LinguaLink API on Render (https://render.com). See "Put the API
+# online" in backend/README.md. Nothing in this file is secret: Render asks for
+# the values marked `sync: false` and keeps them.
+services:
+  - type: web
+    name: lingualink-api
+    runtime: node
+    # Next to the database (Supabase in Ireland): one request asks it several times.
+    region: frankfurt
+    # Free sleeps after 15 minutes without requests and needs about a minute to
+    # wake up. 0.5c-512mb never sleeps and costs money.
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    # A push does not change the running API: press Manual Deploy when the
+    # database migrations it needs have been run.
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '22'
+      - key: TRUST_PROXY
+        value: '1'
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: CLOUDFLARE_TURN_KEY_ID
+        sync: false
+      - key: CLOUDFLARE_TURN_KEY_API_TOKEN
+        sync: false

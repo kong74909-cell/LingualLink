@@ -818,6 +818,8 @@ const ms = {
       'Tambah bahasa ini pada bahasa yang anda pelajari dahulu.',
   'Remove some cards before saving more.':
       'Buang beberapa kad sebelum menyimpan lagi.',
+  'Too many requests. Wait a few minutes and try again.':
+      'Terlalu banyak permintaan. Tunggu beberapa minit dan cuba lagi.',
 
   // Notifications shown while the app is open
   'Account suspended': 'Akaun digantung',

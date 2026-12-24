@@ -50,7 +50,10 @@ console.log({
 const sealer = createSealer(config.serviceRoleKey);
 // A new secret key means friends can no longer read their older messages.
 const chatSealer = createSealer(config.serviceRoleKey, 'lingualink friend chat v1');
-const app = createApp({ store, verifyToken, notify, relay, sealer, chatSealer, corsOrigins: config.corsOrigins });
+const app = createApp({
+  store, verifyToken, notify, relay, sealer, chatSealer,
+  corsOrigins: config.corsOrigins, trustProxy: config.trustProxy,
+});
 
 // Ends matches whose people have both gone, including those of a server that
 // stopped. A problem is logged once, not every time.

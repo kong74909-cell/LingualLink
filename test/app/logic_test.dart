@@ -5,6 +5,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingual_link/app/router.dart';
+import 'package:lingual_link/core/config/app_config.dart';
 import 'package:lingual_link/core/network/api_client.dart';
 import 'package:lingual_link/core/validation/validators.dart';
 import 'package:lingual_link/features/auth/data/auth_repository.dart';
@@ -17,6 +18,20 @@ import 'package:lingual_link/features/profile/data/models.dart';
 import 'fakes.dart';
 
 void main() {
+  test('a release needs an API address that a phone can reach', () {
+    List<String> missing(String api, {required bool release}) => AppConfig(
+      supabaseUrl: 'https://example.supabase.co',
+      supabaseKey: 'key',
+      apiBaseUrl: api,
+      release: release,
+    ).missing;
+    const local = 'http://10.0.2.2:8080/api/v1';
+    expect(missing(local, release: false), isEmpty);
+    expect(missing(local, release: true), hasLength(1));
+    expect(missing('', release: true), ['API_BASE_URL']);
+    expect(missing('https://api.example.com/api/v1', release: true), isEmpty);
+  });
+
   group('Validators', () {
     test('email', () {
       expect(Validators.email(''), isNotNull);

@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
-import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { parseBody } from '../validation.js';
 import { HttpError } from '../errors.js';
+import { perMember } from '../limits.js';
 
 function conflict() {
   throw new HttpError(409, 'relation_changed', 'This request has changed. Refresh your friends list.');
@@ -125,13 +125,13 @@ export function friendRoutes(service, chats) {
     if (!res.destroyed) res.json(page);
   });
   router.post('/:id/messages',
-    rateLimit({windowMs:60000,limit:60,keyGenerator:req=>req.user.id,standardHeaders:'draft-8',legacyHeaders:false,
-      message:{error:{code:'too_many_messages',message:'You are sending messages too fast. Wait a moment.'}}}),
+    perMember({identifier:'messages',minutes:1,limit:60,
+      error:{code:'too_many_messages',message:'You are sending messages too fast. Wait a moment.'}}),
     async (req,res)=>{
       const id = parseBody(z.uuid(),req.params.id);
       res.status(201).json(await chats.send(req.user.id,id,parseBody(newMessage,req.body)));
     });
-  router.post('/',rateLimit({windowMs:3600000,limit:30}),async (req,res)=>{
+  router.post('/',perMember({identifier:'friend-requests',minutes:60,limit:30}),async (req,res)=>{
     const {sessionId} = parseBody(z.strictObject({sessionId:z.uuid()}),req.body);
     await service.send(req.user.id,sessionId);
     res.status(201).json({sent:true});

@@ -9,6 +9,9 @@ const schema = z.object({
   SUPABASE_JWT_SECRET: z.string().min(20).optional(),
   // Comma-separated web origins allowed to call the API (the admin panel).
   CORS_ORIGINS: z.string().default(''),
+  // How many proxies the host puts in front of the API. Too low and everyone
+  // seems to have the address of the proxy; too high and it can be made up.
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
   AVATAR_BUCKET: z.string().default('avatars'),
   // Firebase service-account key for push notifications: the JSON itself, or
   // a path to the file. Leave both empty to run without notifications.
@@ -50,6 +53,7 @@ export function loadConfig(env = process.env) {
     corsOrigins: c.CORS_ORIGINS.split(',')
       .map((s) => s.trim())
       .filter(Boolean),
+    trustProxy: c.TRUST_PROXY,
     avatarBucket: c.AVATAR_BUCKET,
     firebase: { json: c.FIREBASE_SERVICE_ACCOUNT, file: c.FIREBASE_SERVICE_ACCOUNT_FILE },
     relay: {
