@@ -49,10 +49,12 @@ void practise(
 void _search(BuildContext context, Json input, String summary) {
   final repository = context.read<MatchRepository>();
   final learn = context.read<LearnCubit>();
+  final pause = context.read<MatchPause>();
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => BlocProvider(
-        create: (_) => MatchController(repository)..start(input),
+        create: (_) =>
+            MatchController(repository, onPause: pause.show)..start(input),
         child: BlocProvider.value(value: learn, child: _SearchPage(summary)),
       ),
     ),
@@ -80,6 +82,8 @@ class MatchTab extends StatelessWidget {
     final profile = context.select((SessionCubit c) => c.state.profile);
     if (profile == null) return const SizedBox.shrink();
     final book = context.watch<LearnCubit>();
+    final pause = context.watch<MatchPause>();
+    final paused = pause.state;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final missions = book.missionsLeft.take(3);
@@ -104,6 +108,10 @@ class MatchTab extends StatelessWidget {
                 style: TextStyle(fontSize: 16, color: scheme.onSurfaceVariant),
               ),
               _gap,
+              if (paused != null) ...[
+                _PauseNotice(paused, onCheck: pause.refresh),
+                const SizedBox(height: 12),
+              ],
               _MatchChoice(
                 icon: 'Zap507',
                 title: tr('Quick Match'),
@@ -115,15 +123,18 @@ class MatchTab extends StatelessWidget {
                         'Practise {language} or help someone in a language you speak.',
                         {'language': _learning(profile)},
                       ),
-                main: true,
-                onTap: () => quickMatch(context, profile),
+                // Grey like the other one while neither can be used.
+                main: paused == null,
+                onTap: paused == null
+                    ? () => quickMatch(context, profile)
+                    : null,
               ),
               const SizedBox(height: 12),
               _MatchChoice(
                 icon: 'SlidersHorizontal743',
                 title: tr('Preference Match'),
                 body: tr('Choose level, interests and exchange type.'),
-                onTap: () => _prefer(context, profile),
+                onTap: paused == null ? () => _prefer(context, profile) : null,
               ),
               // With one language, Preference Match already starts with it.
               if (profile.learning.length > 1) ...[
@@ -136,6 +147,7 @@ class MatchTab extends StatelessWidget {
                       for (final skill in profile.learning)
                         ListTile(
                           key: ValueKey('match-${skill.code}'),
+                          enabled: paused == null,
                           leading: Glyph(
                             'Languages2266',
                             size: 18,
@@ -266,7 +278,60 @@ class MatchTab extends StatelessWidget {
       ],
     );
     if (book.repo == null) return page;
-    return RefreshIndicator(onRefresh: book.refresh, child: page);
+    return RefreshIndicator(
+      onRefresh: () => Future.wait([book.refresh(), pause.refresh()]),
+      child: page,
+    );
+  }
+}
+
+/// Above the ways to match while an admin has paused them.
+class _PauseNotice extends StatelessWidget {
+  const _PauseNotice(this.message, {required this.onCheck});
+  final String message;
+  final VoidCallback onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Panel(
+        key: const ValueKey('match-paused'),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+        color: scheme.surfaceContainerHighest,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.pause_circle_outline_rounded,
+              size: 24,
+              color: scheme.tertiary,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Matching is paused'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  // In English like announcements, whatever the app's language.
+                  Text(message, style: const TextStyle(height: 1.4)),
+                  TextButton(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: onCheck,
+                    child: Text(tr('Check again')),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -280,14 +345,16 @@ class _MatchChoice extends StatelessWidget {
     this.main = false,
   });
   final String icon, title, body;
-  final VoidCallback onTap;
+
+  /// Null while matching is paused.
+  final VoidCallback? onTap;
   final bool main;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ink = main ? Palette.ink : null;
-    return TapPanel(
+    final choice = TapPanel(
       color: main ? Palette.lime : null,
       padding: const EdgeInsets.all(18),
       onTap: onTap,
@@ -335,6 +402,7 @@ class _MatchChoice extends StatelessWidget {
         ],
       ),
     );
+    return onTap == null ? Opacity(opacity: .45, child: choice) : choice;
   }
 }
 
@@ -598,6 +666,7 @@ class _SearchPage extends StatelessWidget {
                             'left' => tr('Your partner left'),
                             'timeout' => tr('Invitation expired'),
                             'error' => tr('Unable to match'),
+                            'paused' => tr('Matching is paused'),
                             _ => tr('Match ended'),
                           }),
                           _gap,

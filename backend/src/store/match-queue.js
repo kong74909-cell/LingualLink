@@ -1,7 +1,8 @@
 import { HttpError } from '../errors.js';
 
-// Errors raised by the match_* functions in 0007_match_queue.sql, and by
-// library_open in 0015_account_deletion.sql.
+// Errors raised by the match_* functions in 0007_match_queue.sql, by
+// library_open in 0015_account_deletion.sql and by the pause in
+// 0017_matching_pause.sql.
 const MATCH_ERRORS = {
   match_busy: ['busy', 'Already matching. Close the other search or retry in 35 seconds.'],
   no_session: ['no_session', 'This conversation is not active.'],
@@ -9,6 +10,7 @@ const MATCH_ERRORS = {
   duplicate: ['duplicate', 'Already negotiated.'],
   not_negotiated: ['not_negotiated', 'Both partners must join first.'],
   account_deleted: ['account_deleted', 'This account no longer exists.'],
+  matching_paused: ['matching_paused', 'Matching is paused.'],
 };
 
 /**
@@ -66,6 +68,17 @@ export function matchQueueStore(supabase, fail) {
         p_user: userId, p_ticket: ticket, p_connected: connected, p_sequence: sequence, p_offset: offset,
       }),
     sweepMatches: () => call('match_sweep', {}),
+
+    /** Whether admins paused matching, and their message, which may be null. */
+    async matchingStatus() {
+      try {
+        return await call('matching_status', {});
+      } catch (error) {
+        // Before 0017 has been run, matching cannot be paused.
+        if (error.code === 'database_outdated') return { paused: false, message: null };
+        throw error;
+      }
+    },
 
     /** Finished calls to add to the member's file, or null while it is in use. */
     async openLibrary(userId, holder) {

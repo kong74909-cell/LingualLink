@@ -6,6 +6,9 @@ import { createWatch } from './watch.js';
 // As in match_pair (0007_match_queue.sql).
 const ACCEPT_MS = 24000;
 
+/** What members read while matching is paused and the admins wrote nothing. */
+export const PAUSED_MESSAGE = 'LinguaLink is under maintenance. Please try again later.';
+
 /** What a member is looking for, and the public profile a partner sees. */
 export function searchEntry(profile, input) {
   if (profile.status !== 'active' || !profile.onboardingCompleted) {
@@ -142,9 +145,19 @@ export function createMatching({ store, progress, notify, relay, sealer, watch: 
     if (ended.practised) for (const id of ended.users) void progress.settle(id);
   }
 
+  /** Whether members can match now, and if not, what to tell them. */
+  async function status() {
+    const { paused, message } = await store.matchingStatus();
+    return { paused, message: paused ? message ?? PAUSED_MESSAGE : null };
+  }
+
   /** The match as the app sees it. */
-  function view(ticket, x) {
-    if (x.state === 'ended') return { state: 'ended' };
+  async function view(ticket, x) {
+    if (x.state === 'ended') {
+      // Pausing takes everyone who is searching out of the queue.
+      const { paused, message } = await status();
+      return paused ? { state: 'paused', message } : { state: 'ended' };
+    }
     if (!x.plan) return { ticket, state: x.state };
     const call = x.state === 'confirmed' && {
       host: x.host,
@@ -165,10 +178,23 @@ export function createMatching({ store, progress, notify, relay, sealer, watch: 
     return x;
   }
 
+  /** Starts a search, or says why nobody can at the moment. */
+  async function enter(userId, ticket, entry) {
+    try {
+      return await store.joinMatch(userId, ticket, entry);
+    } catch (error) {
+      if (error.code !== 'matching_paused') throw error;
+      const { message } = await status();
+      throw new HttpError(409, 'matching_paused', message ?? PAUSED_MESSAGE);
+    }
+  }
+
   return {
+    status,
+
     async join(userId, entry) {
       const ticket = randomUUID();
-      const { candidates, ended } = await store.joinMatch(userId, ticket, entry);
+      const { candidates, ended } = await enter(userId, ticket, entry);
       wrapUp(ended);
       const choices = candidates.flatMap((c) => {
         const fit = planFor(entry, c.entry);
@@ -186,8 +212,9 @@ export function createMatching({ store, progress, notify, relay, sealer, watch: 
         const { plan } = choices.find((c) => c.userId === partnerId);
         notify.partnerFound(partnerId, plan.languages.at(-1), ACCEPT_MS);
       }
-      // Someone on another server may have paired this member meanwhile.
-      return view(ticket, await read(userId, ticket));
+      // Someone on another server may have paired this member meanwhile, or an
+      // admin paused matching. The app expects its ticket in any case.
+      return { ticket, ...await view(ticket, await read(userId, ticket)) };
     },
 
     /** Answers at once if the app is behind, otherwise when something changes. */

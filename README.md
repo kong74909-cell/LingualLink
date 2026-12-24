@@ -37,7 +37,7 @@ no version for iPhone.
 | **Notifications** | Partner found, new messages, announcements, and news about your account or reports |
 | **Safety** | Reports, blocks, warnings, suspensions with an appeal, and nicknames until you become friends |
 | **Settings** | Light and dark theme, and the app in English, 中文 or Bahasa Melayu |
-| **Admin panel** | Overview, statistics, members, reports, warnings, suspensions, appeals, missions, announcements and an audit log |
+| **Admin panel** | Overview, statistics, members, reports, warnings, suspensions, appeals, missions, a check of the course content, announcements, settings and an audit log |
 
 New in 1.2.0: nearby facilities. Version 1.1.1 brought account deletion, the
 country by GPS, learning a language you already speak, and a Quick Match that
@@ -374,10 +374,21 @@ later, in Chinese.
     see published content, and get changes the next time Learn reloads.
     A published mission can be unpublished but not deleted, so learners'
     progress on it stays valid, and one mission always stays published.
+  - **Course Content:** read every word, sentence, mission and deck, one language
+    at a time, and mark each as fine or as needing a change, with a note. Each
+    check says who made it and when. Words from a short list, links and numbers
+    are flagged for an admin to judge; nothing is hidden by itself. Words,
+    readings and sentences can be corrected here, and earlier versions are kept.
   - **Announcements:** write a title and a text for every member, see how the
     notification and the page will look, then confirm. An announcement cannot
     be edited once it is sent, only withdrawn: it disappears from the app and
     stays in this list. A notification that has arrived stays on the phone.
+  - **Settings:** pause matching during maintenance, with a message for members in
+    English (or the standard one), and resume it. The panel first
+    says how many members are searching and calling. While matching is paused
+    nobody can start a new match and searches are stopped; calls go on, and an
+    invitation already sent can still be accepted. The Match page shows the
+    message and checks again every 30 seconds.
   - Every admin action is written to an audit log in the same database
     transaction. The API can add to the log but cannot change or delete it.
 
@@ -452,7 +463,9 @@ emulator, and a free [Supabase](https://supabase.com) project.
    `supabase/migrations/0013_announcements.sql`,
    `supabase/migrations/0014_warnings.sql`,
    `supabase/migrations/0015_account_deletion.sql`,
-   `supabase/migrations/0016_learn_spoken_languages.sql`.
+   `supabase/migrations/0016_learn_spoken_languages.sql`,
+   `supabase/migrations/0017_matching_pause.sql`,
+   `supabase/migrations/0018_course_review.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -576,6 +589,8 @@ the project:
 | **Delete account** says "LinguaLink had a problem. Try again in a moment." | The account deletion migration has not been run, so nothing was deleted | Run `supabase/migrations/0015_account_deletion.sql` in the Supabase SQL Editor, then press it again |
 | Saving a language in both *Languages you speak* and *Languages you want to learn* says "LinguaLink had a problem. Try again in a moment." | The migration that allows it has not been run. The profile stays as it was | Run `supabase/migrations/0016_learn_spoken_languages.sql` in the Supabase SQL Editor, then save again |
 | The admin Announcements page asks for a database update, or the app says the announcements could not be loaded | The announcements migration has not been run | Run `supabase/migrations/0013_announcements.sql` in the Supabase SQL Editor, then press **Try again** |
+| The admin Settings page asks for a database update | The matching pause migration has not been run. Matching works without it, but cannot be paused | Run `supabase/migrations/0017_matching_pause.sql` in the Supabase SQL Editor, then press **Try again** |
+| The admin Course Content page asks for a database update | The course review migration has not been run. Learners notice nothing | Run `supabase/migrations/0018_course_review.sql` in the Supabase SQL Editor, then press **Try again** |
 | **Show my city** or **Country** says the phone could not find its approximate location | Only the approximate location is allowed. Android then uses Wi-Fi and mobile masts, not GPS, and an emulator has neither | Press **Open settings**, then **Permissions → Location → Use precise location** |
 | **Show my city** or **Country** says the area could not be looked up | Android asks Google for the name of the place, which needs a connection and Google's services | Check the connection and try again, or press **Choose from a list** under *Country* |
 | **Show my city** shows Mountain View, or **Country** finds the United States, on an emulator | Emulators start at Google's office | Set another point under **Extended controls (⋮) → Location** |
@@ -594,9 +609,11 @@ the project:
 
 ### Course content
 
-The words and sentences of the practice lessons are in two tables. To change
-them, open **Table Editor** in the Supabase dashboard; the app shows the change
-after a pull to refresh. One row is one idea in all four languages.
+The words and sentences of the practice lessons are in two tables. Change them
+on the admin panel's **Course Content** page: it checks the rules below before
+saving and keeps the earlier version. The app shows the change after a pull to
+refresh, and members keep their progress. One row is one idea in all four
+languages.
 
 - `course_words`: the word in `en`, `zh`, `ms` and `ja`, with pinyin in
   `zh_reading` and romaji in `ja_reading`. Within a unit no word may appear
@@ -608,9 +625,16 @@ after a pull to refresh. One row is one idea in all four languages.
 - `course_units`: never change the `id` of a unit; members' progress is stored
   under it.
 
-To keep the repository the same as the database, make the same change in
-`supabase/migrations/0008_courses.sql`, then run `npm test` in `backend`. It
-checks every row for missing words, repeats and tiles without a reading.
+A check belongs to one language and one version of the text. After a change,
+also one made in Supabase's **Table Editor**, that language counts as not checked
+again. The Table Editor does not check the rules and keeps no earlier version.
+
+The flagged words are in `backend/src/content-words.js`, for the four course
+languages. The list is short on purpose and does not replace reading the texts.
+
+`supabase/migrations/0008_courses.sql` holds the content a new project starts
+with. After changing it, run `npm test` in `backend`: it checks every row with
+the same rules.
 
 ### Nearby facilities
 
@@ -679,8 +703,8 @@ cd ../admin
 npm test              # admin panel tests; no API or Supabase needed
 ```
 
-All of them passed when they were last run: 270 for the app, 228 for the API and
-41 for the admin panel. We also tried the features by hand on Android emulators against
+All of them passed when they were last run: 273 for the app, 249 for the API and
+54 for the admin panel. We also tried the features by hand on Android emulators against
 the live Supabase project. [PROGRESS.md](PROGRESS.md) lists these manual tests,
 and the ones that need physical phones.
 

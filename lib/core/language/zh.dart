@@ -188,6 +188,7 @@ const zh = {
   'Invitation expired': '邀请已过期',
   'Unable to match': '无法配对',
   'Match ended': '配对已结束',
+  'Matching is paused': '配对暂停中',
   'You can start another search.': '你可以重新开始寻找。',
   'MATCH FOUND': '找到伙伴了',
   'Speaks': '会说',

@@ -47,6 +47,10 @@ export const ACTIONS = {
   mission_deleted: { label: 'Mission deleted', pill: ['Deleted', 'danger'] },
   announcement_sent: { label: 'Announcement sent', pill: ['Sent', 'lime'] },
   announcement_withdrawn: { label: 'Announcement withdrawn', pill: ['Withdrawn', 'grey'] },
+  matching_paused: { label: 'Matching paused', pill: ['Paused', 'danger'] },
+  matching_message_changed: { label: 'Pause message changed', pill: ['Edited', 'purple'] },
+  matching_resumed: { label: 'Matching resumed', pill: ['On', 'lime'] },
+  content_updated: { label: 'Course text changed', pill: ['Edited', 'purple'] },
 };
 
 /** An audit entry's label; deck entries say "Deck" instead of "Mission". */

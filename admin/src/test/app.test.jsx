@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App.jsx';
 import { ticks } from '../components/charts.jsx';
@@ -190,6 +190,93 @@ function statisticsFor(days, overrides = {}) {
   };
 }
 
+const STANDARD = 'LinguaLink is under maintenance. Please try again later.';
+
+/** Keeps the matching setting as the API does. */
+function fakeMatching(before = {}) {
+  let now = {
+    paused: false, message: null, changedAt: null, changedBy: null, searching: 2, calls: 1,
+    standardMessage: STANDARD, ...before,
+  };
+  let changes = 0;
+  return {
+    matching: vi.fn(async () => now),
+    setMatching: vi.fn(async ({ paused, message }) => {
+      changes += 1;
+      now = {
+        ...now, paused, message: (paused && message) || null, searching: paused ? 0 : 2,
+        changedAt: `2026-12-24T10:0${changes}:00Z`, changedBy: 'Nadia',
+      };
+      return now;
+    }),
+  };
+}
+
+/** Two words, a sentence and a mission, as the API lists them. */
+function fakeContent() {
+  const text = (value, extra = {}) => ({ version: `v-${value.text ?? 'mission'}`, flags: [], ...value, ...extra });
+  const word = (position, emoji, en, zh, ms, ja, flags = []) => ({
+    kind: 'word', id: `food:${position}`, unit: 'food', level: 'beginner', emoji, version: `w${position}`,
+    texts: {
+      en: text({ text: en, emoji }),
+      zh: text({ text: zh[0], reading: zh[1] }),
+      ms: text({ text: ms }, { flags }),
+      ja: text({ text: ja[0], reading: ja[1] }),
+    },
+  });
+  let content = {
+    languages: [
+      { code: 'en', name: 'English', wordList: true },
+      { code: 'zh', name: 'Mandarin', wordList: true },
+      { code: 'ms', name: 'Malay', wordList: true },
+      { code: 'ja', name: 'Japanese', wordList: true },
+      { code: 'ko', name: 'Korean', wordList: false },
+    ],
+    units: [{ id: 'food', level: 'beginner', title: 'Food and drink', emoji: '🍜' }],
+    items: [
+      word(1, '💧', 'water', ['水', 'shuǐ'], 'air', ['水', 'mizu']),
+      word(2, '🍵', 'tea', ['茶', 'chá'], 'bir', ['お茶', 'ocha'], [{ word: 'bir', why: 'Drugs, alcohol or gambling' }]),
+      {
+        kind: 'sentence', id: 'food:1', unit: 'food', level: 'beginner', question: false, version: 's1',
+        texts: {
+          en: text({ text: 'I drink water', question: false }),
+          zh: text({ text: '我 喝 水', reading: 'wǒ hē shuǐ', question: false }),
+          ms: text({ text: 'saya minum air', question: false }),
+          ja: text({ text: '私 は 水 を 飲みます', reading: 'watashi wa mizu o nomimasu', question: false }),
+        },
+      },
+      {
+        kind: 'mission', id: 'food', deck: false, title: 'Ordering Food at a Restaurant', level: 'beginner', status: 'published',
+        texts: {
+          en: text({
+            title: 'Ordering Food at a Restaurant', objectives: ['Order one dish'], questions: ['What would you like?'],
+            words: [{ term: 'order', reading: '', meaning: 'order' }],
+          }),
+          ko: text({ words: [{ term: '주문', reading: 'jumun', meaning: 'order' }] }),
+        },
+      },
+    ],
+  };
+  return {
+    content: vi.fn(async () => content),
+    reviewContent: vi.fn(async ({ status, note }) => ({
+      review: status === 'none' ? null : { status, note: note ?? null, by: 'Nadia', at: new Date().toISOString() },
+    })),
+    contentHistory: vi.fn(async (kind, id) => ({
+      changes: id === 'food:2' && kind === 'word'
+        ? [{ id: 7, at: '2026-12-24T09:00:00Z', by: 'Nadia', before: { ms: 'teh', emoji: '☕' } }]
+        : [],
+    })),
+    saveContent: vi.fn(async (kind, id, { ms }) => {
+      content = structuredClone(content);
+      const item = content.items.find((i) => i.kind === kind && i.id === id);
+      item.version += '+';
+      item.texts.ms = { text: ms.trim(), version: `v-${ms.trim()}`, flags: [] };
+      return { changed: true };
+    }),
+  };
+}
+
 function fakeApi(overrides = {}) {
   return {
     me: vi.fn(async () => ({ id: 'admin-1', displayName: 'Nadia', avatarUrl: null, email: 'nadia@example.com' })),
@@ -268,6 +355,8 @@ function fakeApi(overrides = {}) {
     })),
     sendAnnouncement: vi.fn(async () => ({ sent: true })),
     withdrawAnnouncement: vi.fn(async () => null),
+    ...fakeMatching(),
+    ...fakeContent(),
     missions: vi.fn(async () => ({ items: MISSIONS.map(({ objectives, questions, vocabulary, ...row }) => row), languages: LANGUAGES })),
     mission: vi.fn(async (id) => MISSIONS.find((m) => m.id === id)),
     createMission: vi.fn(async () => ({ id: 'small-talk-at-work' })),
@@ -822,6 +911,242 @@ describe('Announcements', () => {
     start({ api: fakeApi({ announcements: outdated }), hash: '#/announcements' });
     expect(await screen.findByText('supabase/migrations/0013_announcements.sql')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'New announcement' }).disabled).toBe(true);
+  });
+});
+
+describe('Settings', () => {
+  it('pauses matching only after saying what will happen', async () => {
+    const { api, user } = start({ hash: '#/settings' });
+    const card = await screen.findByRole('region', { name: 'Matching' });
+    expect(within(card).getByText('On')).toBeTruthy();
+    await user.type(within(card).getByLabelText(/^Message for members/), ' Back at 3 pm. ');
+    await user.click(within(card).getByRole('button', { name: 'Pause matching' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Pause matching?' });
+    expect(within(dialog).getByText('Back at 3 pm.')).toBeTruthy();
+    expect(within(dialog).getByText(/^2 members who are searching are stopped and told why\. 1 call goes on/)).toBeTruthy();
+    expect(api.setMatching).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(api.setMatching).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^Message for members/).value).toBe(' Back at 3 pm. ');
+
+    await user.click(screen.getByRole('button', { name: 'Pause matching' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Pause matching' }));
+    expect(api.setMatching).toHaveBeenCalledWith({ paused: true, message: 'Back at 3 pm.' });
+    expect((await screen.findByRole('status')).textContent).toBe('Matching is paused.');
+    expect(await screen.findByText('Paused')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(/^Changed by Nadia · /)).toBeTruthy();
+  });
+
+  it('changes the message and resumes', async () => {
+    const api = fakeApi(fakeMatching({
+      paused: true, message: 'Back at 3 pm.', changedAt: '2026-12-24T09:00:00Z', changedBy: null, searching: 0,
+    }));
+    const { user } = start({ api, hash: '#/settings' });
+    const box = await screen.findByLabelText(/^Message for members/);
+    expect(screen.getByText(/^Changed by a former admin/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change message' }).disabled).toBe(true);
+    await user.clear(box);
+    await user.click(screen.getByRole('button', { name: 'Change message' }));
+    // Empty is the standard message, and the admin sees which one that is.
+    expect(within(screen.getByRole('dialog')).getByText(STANDARD)).toBeTruthy();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Change message' }));
+    expect(api.setMatching).toHaveBeenLastCalledWith({ paused: true, message: '' });
+
+    await screen.findByText('The message is changed.');
+    await user.click(screen.getByRole('button', { name: 'Resume matching' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Resume matching' }));
+    expect(api.setMatching).toHaveBeenLastCalledWith({ paused: false });
+    expect(await screen.findByText('On')).toBeTruthy();
+  });
+
+  it('keeps the question open when it could not be saved', async () => {
+    const api = fakeApi();
+    api.setMatching.mockRejectedValueOnce(new ApiError(0, 'offline', "Can't reach the LinguaLink API."));
+    const { user } = start({ api, hash: '#/settings' });
+    await user.click(await screen.findByRole('button', { name: 'Pause matching' }));
+    const save = within(screen.getByRole('dialog')).getByRole('button', { name: 'Pause matching' });
+    await user.click(save);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Can't reach/);
+    await user.click(save);
+    expect(await screen.findByText('Paused')).toBeTruthy();
+  });
+
+  it('names the migration to run', async () => {
+    const outdated = vi.fn(async () => {
+      throw new ApiError(503, 'database_outdated', 'The LinguaLink database needs an update.');
+    });
+    start({ api: fakeApi({ matching: outdated }), hash: '#/settings' });
+    expect(await screen.findByText('supabase/migrations/0017_matching_pause.sql')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pause matching' })).toBeNull();
+  });
+
+  it('shows changes in the recent admin activity', async () => {
+    const api = fakeApi();
+    const overview = await api.overview();
+    api.overview.mockResolvedValue({
+      ...overview,
+      activity: [{
+        id: 9, at: '2026-12-24T10:00:00Z', action: 'matching_paused', admin: 'Nadia', target: null, targetId: null,
+        reportId: null, details: { message: 'Back at 3 pm.' },
+      }],
+    });
+    const { user } = start({ api });
+    const row = (await screen.findByText('Matching paused')).closest('tr');
+    expect(within(row).getByText('Back at 3 pm.')).toBeTruthy();
+    await user.click(within(row).getByRole('button', { name: 'Settings →' }));
+    expect(await screen.findByRole('region', { name: 'Matching' })).toBeTruthy();
+  });
+});
+
+describe('Course Content', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  const unit = () => screen.getByRole('region', { name: 'Food and drink' });
+  const row = (name) => screen.getByRole('button', { name: `Open “${name}”` }).closest('tr');
+  const tab = (name) => within(screen.getByRole('group', { name: 'Checks' })).getByRole('button', { name });
+
+  async function openUnit(language) {
+    const page = start({ hash: '#/content' });
+    if (language) await page.user.selectOptions(await screen.findByLabelText('Language to check'), language);
+    await page.user.click(await screen.findByRole('button', { name: /Food and drink/ }));
+    return page;
+  }
+
+  it('checks one language at a time, and leaves flagged texts for a closer look', async () => {
+    const { api, user } = await openUnit('Malay');
+    expect(within(unit()).getByText('0 of 3 checked')).toBeTruthy();
+    expect(within(row('tea')).getByText(/Drugs, alcohol or gambling: “bir”/)).toBeTruthy();
+
+    // "tea" is flagged, so it is not among the others.
+    await user.click(screen.getByRole('button', { name: 'Mark the other 2 as fine' }));
+    expect(api.reviewContent).toHaveBeenCalledWith({
+      language: 'ms', status: 'ok',
+      items: [
+        { kind: 'word', id: 'food:1', version: 'v-air' },
+        { kind: 'sentence', id: 'food:1', version: 'v-saya minum air' },
+      ],
+    });
+    expect(await within(unit()).findByText('2 of 3 checked')).toBeTruthy();
+    expect(within(row('water')).getByText('Fine')).toBeTruthy();
+    expect(within(row('water')).getByText(/^Nadia · Today/)).toBeTruthy();
+    expect(within(row('tea')).getByText('Not checked')).toBeTruthy();
+
+    // The Japanese still has to be checked, and a check can be taken back.
+    await user.selectOptions(screen.getByLabelText('Language to check'), 'Japanese');
+    expect(within(unit()).getByText('0 of 3 checked')).toBeTruthy();
+    expect(within(row('water')).getByText('mizu')).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Language to check'), 'Malay');
+    await user.click(screen.getByRole('button', { name: 'Undo the check of “water”' }));
+    expect(api.reviewContent.mock.lastCall[0].status).toBe('none');
+    expect(await within(unit()).findByText('1 of 3 checked')).toBeTruthy();
+  });
+
+  it('asks what is wrong, and shows it to whoever corrects the word', async () => {
+    const { api, user } = await openUnit('Malay');
+    await user.click(screen.getByRole('button', { name: '“tea” needs a change' }));
+    const ask = screen.getByRole('dialog', { name: 'What needs to change?' });
+    expect(within(ask).getByRole('button', { name: 'Save' }).disabled).toBe(true);
+    await user.type(within(ask).getByLabelText(/^Note/), 'Tea is teh.');
+    await user.click(within(ask).getByRole('button', { name: 'Save' }));
+    expect(api.reviewContent).toHaveBeenCalledWith({
+      language: 'ms', status: 'change', note: 'Tea is teh.', items: [{ kind: 'word', id: 'food:2', version: 'v-bir' }],
+    });
+    expect(await within(row('tea')).findByText('Needs a change')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Open “tea”' }));
+    const form = await screen.findByRole('dialog', { name: 'Word in Food and drink' });
+    expect(within(form).getByText(/Malay: Tea is teh\. — Nadia/)).toBeTruthy();
+    const save = within(form).getByRole('button', { name: 'Save changes' });
+    expect(save.disabled).toBe(true);
+    // An earlier version fills the form and is saved like any other change.
+    await user.click(await within(form).findByRole('button', { name: 'Use again' }));
+    expect(within(form).getByLabelText('Malay').value).toBe('teh');
+    expect(within(form).getByLabelText('Emoji').value).toBe('☕');
+    await user.click(save);
+    expect(api.saveContent).toHaveBeenCalledWith('word', 'food:2', {
+      version: 'w2', emoji: '☕', en: 'tea', ms: 'teh', zh: '茶', zh_reading: 'chá', ja: 'お茶', ja_reading: 'ocha',
+    });
+    expect((await screen.findByRole('status')).textContent).toBe('“tea” is saved.');
+    expect(await within(unit()).findByText('teh')).toBeTruthy();
+    // The new text has not been checked by anyone.
+    expect(within(row('tea')).getByText('Not checked')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps what was typed when a rule refuses it', async () => {
+    const { api, user } = await openUnit();
+    api.saveContent.mockRejectedValueOnce(new ApiError(422, 'content_rule', '“air” is in this unit twice (Malay).'));
+    await user.click(screen.getByRole('button', { name: 'Open “tea”' }));
+    const form = await screen.findByRole('dialog');
+    await user.clear(within(form).getByLabelText('Malay'));
+    await user.type(within(form).getByLabelText('Malay'), 'air');
+    await user.click(within(form).getByRole('button', { name: 'Save changes' }));
+    expect((await within(form).findByRole('alert')).textContent).toBe('“air” is in this unit twice (Malay).');
+    expect(within(form).getByLabelText('Malay').value).toBe('air');
+  });
+
+  it('shows the new text when someone else changed it during the check', async () => {
+    const { api, user } = await openUnit('Malay');
+    api.reviewContent.mockRejectedValueOnce(new ApiError(409, 'content_changed', 'Someone else has just changed this.'));
+    await user.click(screen.getByRole('button', { name: 'Mark “water” as fine' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Someone else/);
+    expect(api.content).toHaveBeenCalledTimes(2);
+    expect(within(row('water')).getByText('Not checked')).toBeTruthy();
+  });
+
+  it('finds texts in any language and by what is left to do', async () => {
+    const { user } = await openUnit('Malay');
+    await user.type(screen.getByLabelText('Search the content'), 'shui');
+    expect(within(unit()).getAllByRole('button', { name: /^Open/ }).length).toBe(2);
+    await user.clear(screen.getByLabelText('Search the content'));
+    await user.click(tab(/^Flagged/));
+    expect(within(unit()).getAllByRole('button', { name: /^Open/ }).length).toBe(1);
+    await user.click(screen.getByRole('button', { name: 'Mark “tea” as fine' }));
+    // Someone looked at it, so it is not flagged any more.
+    expect(await screen.findByText('Nothing is flagged.')).toBeTruthy();
+    expect(tab(/^Fine/).textContent).toBe('Fine1');
+    // The language is remembered for the next visit.
+    expect(window.localStorage.getItem('lingualink.content.language')).toBe('ms');
+  });
+
+  it('checks missions here and edits them on their own page', async () => {
+    const { user } = start({ hash: '#/content' });
+    await user.selectOptions(await screen.findByLabelText('Language to check'), 'Korean');
+    expect(screen.getByText(/^There is no word list for Korean/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Food and drink' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Guided missions/ }));
+    expect(screen.getByText('주문 / jumun / order')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Open/ }));
+    await user.click(await screen.findByRole('button', { name: 'Edit in Missions' }));
+    expect(await screen.findByRole('dialog', { name: 'Edit mission' })).toBeTruthy();
+  });
+
+  it('opens a changed text from the recent admin activity', async () => {
+    const api = fakeApi();
+    const overview = await api.overview();
+    api.overview.mockResolvedValue({
+      ...overview,
+      activity: [{
+        id: 9, at: '2026-12-24T10:00:00Z', action: 'content_updated', admin: 'Nadia', target: null, targetId: null,
+        reportId: null, details: { item: 'sentence:food:1', title: 'I drink water', before: { ms: 'saya minum' } },
+      }],
+    });
+    const { user } = start({ api });
+    const entry = (await screen.findByText('Course text changed')).closest('tr');
+    expect(within(entry).getByText('I drink water')).toBeTruthy();
+    await user.click(within(entry).getByRole('button', { name: 'View text →' }));
+    const form = await screen.findByRole('dialog', { name: 'Sentence in Food and drink' });
+    expect(within(form).getByLabelText('This is a question').checked).toBe(false);
+  });
+
+  it('names the migration to run', async () => {
+    const outdated = vi.fn(async () => {
+      throw new ApiError(503, 'database_outdated', 'The LinguaLink database needs an update.');
+    });
+    start({ api: fakeApi({ content: outdated }), hash: '#/content' });
+    expect(await screen.findByText('supabase/migrations/0018_course_review.sql')).toBeTruthy();
   });
 });
 

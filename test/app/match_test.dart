@@ -27,6 +27,16 @@ class TestMatch extends Fake implements MatchRepository {
   Json? sent;
   Json? outgoing;
   final incoming = Completer<Json>();
+
+  /// What an admin wrote while matching is paused.
+  String? paused;
+  int checks = 0;
+  @override
+  Future<Json> status() async {
+    checks++;
+    return {'paused': paused != null, 'message': paused};
+  }
+
   @override
   Future<void> send(String ticket, Json event) async {
     outgoing = event;
@@ -34,8 +44,16 @@ class TestMatch extends Fake implements MatchRepository {
 
   String? left;
   @override
-  Future<Json> join(Json input) {
+  Future<Json> join(Json input) async {
     sent = input;
+    if (paused case final message?) {
+      throw ApiException(
+        ApiErrorKind.unknown,
+        message,
+        status: 409,
+        code: 'matching_paused',
+      );
+    }
     return joined.future;
   }
 
@@ -78,6 +96,12 @@ class FlakyMatch extends Fake implements MatchRepository {
       _answer('accept', () async => {...offer, 'state': 'waiting'});
   @override
   Future<void> leave(String ticket) async => left = ticket;
+}
+
+class _Status extends Fake implements MatchRepository {
+  Json? now;
+  @override
+  Future<Json> status() async => now ?? (throw unreachable);
 }
 
 const unreachable = ApiException(ApiErrorKind.network, "Can't reach us.");
@@ -414,6 +438,94 @@ void main() {
     expect(find.text('Blocked'), findsOneWidget);
     // Reporting is still possible after blocking.
     expect(find.text('Report'), findsOneWidget);
+  });
+
+  testWidgets('Match says why it is paused, and works again right after', (
+    t,
+  ) async {
+    await home(t);
+    repo.paused = 'Back at 3 pm.';
+    await tapAndSettle(t, find.byKey(const ValueKey('tab-Match')));
+    final notice = find.byKey(const ValueKey('match-paused'));
+    expect(
+      find.descendant(of: notice, matching: find.text('Back at 3 pm.')),
+      findsOneWidget,
+    );
+    Finder onMatch(String label) =>
+        find.descendant(of: find.byType(MatchTab), matching: find.text(label));
+    for (final label in ['Quick Match', 'Preference Match']) {
+      await tapAndSettle(t, onMatch(label));
+      expect(notice, findsOneWidget);
+    }
+    expect(repo.sent, isNull);
+
+    // Still paused, then over.
+    await tapAndSettle(t, find.text('Check again'));
+    expect(notice, findsOneWidget);
+    repo.paused = null;
+    await tapAndSettle(t, find.text('Check again'));
+    expect(notice, findsNothing);
+    await tapAndSettle(t, onMatch('Quick Match'));
+    expect(find.text('Looking for a partner…'), findsOneWidget);
+
+    // An admin pauses while this member is still searching.
+    repo.joined.complete({
+      'ticket': 't',
+      'state': 'paused',
+      'message': 'Back at 5 pm.',
+    });
+    await settle(t);
+    expect(find.text('Matching is paused'), findsOneWidget);
+    expect(find.text('Back at 5 pm.'), findsOneWidget);
+    await tapAndSettle(t, find.text('Back'));
+    expect(notice, findsOneWidget);
+    expect(repo.left, isNull);
+
+    // Noticed without anyone pressing a button.
+    await t.pump(MatchPause.every);
+    await settle(t);
+    expect(notice, findsNothing);
+  });
+
+  testWidgets('A search from Home is told that matching is paused', (t) async {
+    await home(t);
+    repo.paused = 'Back at 3 pm.';
+    await tapAndSettle(t, find.text('Quick Match'));
+    expect(find.text('Matching is paused'), findsOneWidget);
+    expect(find.text('Back at 3 pm.'), findsOneWidget);
+    await tapAndSettle(t, find.text('Back'));
+
+    // Match knows already, and a search that works clears it.
+    expect(
+      find.byKey(const ValueKey('match-paused'), skipOffstage: false),
+      findsOneWidget,
+    );
+    repo.paused = null;
+    await tapAndSettle(t, find.text('Quick Match'));
+    repo.joined.complete({'ticket': 't', 'state': 'searching'});
+    await settle(t);
+    await tapAndSettle(t, find.text('Cancel'));
+    expect(
+      find.byKey(const ValueKey('match-paused'), skipOffstage: false),
+      findsNothing,
+    );
+  });
+
+  test('A pause stays shown while the API is out of reach', () async {
+    final api = _Status();
+    final pause = MatchPause(api);
+    addTearDown(pause.close);
+    await pause.refresh();
+    expect(pause.state, isNull);
+    api.now = {'paused': true, 'message': 'Back at 3 pm.'};
+    await pause.refresh();
+    api.now = null;
+    await pause.refresh();
+    expect(pause.state, 'Back at 3 pm.');
+    // An API from before pauses existed answers something else.
+    api.now = {'state': 'ended'};
+    await pause.refresh();
+    expect(pause.state, isNull);
   });
 
   testWidgets('A search and an invitation survive an API restart', (t) async {
