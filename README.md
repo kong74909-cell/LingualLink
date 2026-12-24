@@ -482,8 +482,8 @@ The emulator reaches the API on your own computer, but other phones cannot.
 
 1. Put the API online: see [Put the API online](backend/README.md#put-the-api-online).
 2. Copy `config/dev.json` to `config/release.json` and set `API_BASE_URL` to the
-   new address, for example `https://lingualink-api.onrender.com/api/v1`. Git
-   ignores this file too.
+   new address. The team's is `https://lingualink-api-hctl.onrender.com/api/v1`.
+   Git ignores this file too.
 3. Build it:
 
    ```
