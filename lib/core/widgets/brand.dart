@@ -221,7 +221,7 @@ class TapPanel extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.color,
   });
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Widget child;
   final EdgeInsets padding;
   final Color? color;

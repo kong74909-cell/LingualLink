@@ -12,6 +12,7 @@ import '../features/announcements/announcements.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/session/session_cubit.dart';
 import '../features/chat/friend_chat.dart';
+import '../features/match/match_controller.dart';
 import '../features/notifications/push_notifications.dart';
 import '../features/profile/data/profile_repository.dart';
 import '../features/safety/safety_repository.dart';
@@ -54,6 +55,7 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     store: context.read<OfflineStore?>(),
   );
   late final warnings = Warnings(context.read<SafetyRepository?>());
+  late final matchPause = MatchPause(context.read<MatchRepository?>());
   late final AppLifecycleListener _lifecycle;
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _subscriptions = <StreamSubscription<Object?>>[];
@@ -205,6 +207,7 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     inbox.close();
     announcements.close();
     warnings.close();
+    matchPause.close();
     session.close();
     super.dispose();
   }
@@ -221,6 +224,7 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
         BlocProvider.value(value: inbox),
         BlocProvider.value(value: announcements),
         BlocProvider.value(value: warnings),
+        BlocProvider.value(value: matchPause),
         BlocProvider.value(value: widget.theme),
         BlocProvider.value(value: widget.language),
         if (widget.push case final push?) BlocProvider.value(value: push),

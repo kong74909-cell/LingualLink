@@ -184,6 +184,7 @@ const ms = {
   'Invitation expired': 'Jemputan telah tamat tempoh',
   'Unable to match': 'Tidak dapat dipadankan',
   'Match ended': 'Padanan telah tamat',
+  'Matching is paused': 'Padanan dihentikan sementara',
   'You can start another search.': 'Anda boleh mula mencari semula.',
   'MATCH FOUND': 'RAKAN DITEMUI',
   'Speaks': 'Bertutur',

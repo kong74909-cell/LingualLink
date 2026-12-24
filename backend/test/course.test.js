@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 
 import { createApp } from '../src/app.js';
+import { sentenceProblems, wordProblems } from '../src/content.js';
+import { flagsIn } from '../src/content-words.js';
 import { addSpoken, COURSE_LANGUAGES, finishLesson, lessonOpen, LESSONS_PER_UNIT } from '../src/course.js';
 import { testDatabase, unsharedLibrary } from './database.js';
 
@@ -198,9 +200,6 @@ test('the course needs an account', async () => {
 
 // The content itself, as the migration puts it in the database ---------------------
 
-const tiles = (text) => text.split(' ').map((t) => t.replace(/[,，、]/g, ''));
-const orders = (text) => text.split(' / ').map(tiles);
-
 test('every unit is complete and unambiguous in all four languages', async () => {
   const db = await testDatabase();
   const units = await db.query('select * from course_units order by position');
@@ -215,31 +214,12 @@ test('every unit is complete and unambiguous in all four languages', async () =>
     if (words.length !== 10) problems.push(`${id} has ${words.length} words`);
     if (sentences.length !== 4) problems.push(`${id} has ${sentences.length} sentences`);
 
-    for (const code of COURSE_LANGUAGES) {
-      // Two words that look or sound the same would give a question two right answers.
-      for (const column of [code, `${code}_reading`].filter((c) => c in words[0])) {
-        const seen = words.map((w) => w[column].toLowerCase());
-        if (new Set(seen).size !== seen.length) problems.push(`${id}: ${column} repeats a word`);
-      }
-      for (const s of sentences) {
-        const [first, ...others] = orders(s[code]);
-        const where = `${id} ${s.position} ${code}`;
-        if (first.length < 3) problems.push(`${where}: fewer than 3 tiles`);
-        if ([first, ...others].some((o) => o.includes(''))) problems.push(`${where}: an empty tile`);
-        if (/[.?!。？！]/.test(s[code])) problems.push(`${where}: has its own full stop`);
-        const reading = s[`${code}_reading`];
-        if (reading && reading.split(' ').length !== first.length) {
-          problems.push(`${where}: ${first.length} tiles but ${reading.split(' ').length} readings`);
-        }
-        // Other orders may leave a tile out, but never need one that is missing.
-        for (const other of others) {
-          const bank = [...first];
-          for (const tile of other) {
-            const at = bank.indexOf(tile);
-            if (at < 0) problems.push(`${where}: "${tile}" is not one of the tiles`);
-            else bank.splice(at, 1);
-          }
-        }
+    // The same rules as for a change in the admin panel.
+    problems.push(...wordProblems(words).map((p) => `${id}: ${p}`));
+    for (const s of sentences) problems.push(...sentenceProblems(s).map((p) => `${id} ${s.position}: ${p}`));
+    for (const row of [...words, ...sentences]) {
+      for (const code of COURSE_LANGUAGES) {
+        for (const { word, why } of flagsIn(code, row[code])) problems.push(`${id} ${row.position}: ${word} (${why})`);
       }
     }
     for (const w of words) {

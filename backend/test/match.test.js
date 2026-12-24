@@ -671,7 +671,7 @@ nodeTest('only the API can use the live tables and functions',async()=>{
       has_function_privilege('anon',oid,'execute') or has_function_privilege('authenticated',oid,'execute') as open,
       has_function_privilege('service_role',oid,'execute') as api
     from pg_proc where pronamespace='public'::regnamespace and proname ~ '^(match|library)_'`);
-  assert.equal(functions.length,21);
+  assert.equal(functions.length,22);
   assert.deepEqual(functions.filter(f=>f.open || !f.api),[]);
   assert.equal((await db.rpc('match_sweep',{},'anon')).error.code,'42501');
   const tables=await db.query(`select relname, relrowsecurity, relpersistence,

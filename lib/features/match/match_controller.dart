@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/network/api_client.dart';
@@ -21,11 +22,53 @@ class MatchRepository {
   Future<void> leave(String ticket) async {
     await api.delete('match/$ticket');
   }
+
+  /// Whether an admin paused matching, and the message for members.
+  Future<Json> status() async => await api.get('match/status') as Json;
+}
+
+/// Why nobody can start a match at the moment, or null when everyone can. The
+/// API decides; this only lets the Match tab say so before someone tries.
+class MatchPause extends Cubit<String?> {
+  MatchPause(this._repo) : super(null);
+  final MatchRepository? _repo;
+
+  /// How soon a pause that ended is noticed without anyone asking.
+  static const every = Duration(seconds: 30);
+  Timer? _again;
+
+  void show(String? message) {
+    if (isClosed) return;
+    _again?.cancel();
+    if (message != null) _again = Timer(every, refresh);
+    emit(message);
+  }
+
+  Future<void> refresh() async {
+    final repo = _repo;
+    if (repo == null) return;
+    try {
+      final now = await repo.status();
+      show(now['paused'] == true ? now['message'] as String : null);
+    } on ApiException {
+      // Out of reach: what it said last stays.
+      show(state);
+    }
+  }
+
+  @override
+  Future<void> close() {
+    _again?.cancel();
+    return super.close();
+  }
 }
 
 class MatchController extends Cubit<Json> {
-  MatchController(this.repo) : super({'state': 'searching'});
+  MatchController(this.repo, {this.onPause}) : super({'state': 'searching'});
   final MatchRepository repo;
+
+  /// Told what each search shows about a pause: its message, or null.
+  final ValueChanged<String?>? onPause;
 
   /// How long to keep trying when the API can't be reached. It gives up on
   /// an app it hasn't heard from after 35 seconds.
@@ -56,9 +99,11 @@ class MatchController extends Cubit<Json> {
         await _leave();
         return;
       }
+      onPause?.call(null);
       _update(result);
     } on ApiException catch (e) {
-      _fail(e);
+      if (_stopped || e.code != 'matching_paused') return _fail(e);
+      _update({'state': 'paused', 'message': e.message});
     }
   }
 
@@ -67,6 +112,7 @@ class MatchController extends Cubit<Json> {
     _giveUp?.cancel();
     _giveUp = null;
     _clock?.cancel();
+    if (result['state'] == 'paused') onPause?.call(result['message'] as String);
     final ms = result['remainingMs'] as int?;
     if (ms != null) {
       final end = DateTime.now().add(Duration(milliseconds: ms));

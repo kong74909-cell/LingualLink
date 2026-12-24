@@ -75,7 +75,7 @@ export function Overview({ api, go }) {
           </button>
         </div>
         {activity.length === 0 ? (
-          <p className="empty">No admin actions yet. Suspensions, report decisions, mission changes and announcements will appear here.</p>
+          <p className="empty">No admin actions yet. Suspensions, report decisions, content changes, announcements and settings will appear here.</p>
         ) : (
           <div className="table-wrap">
             <table>
@@ -99,7 +99,7 @@ export function Overview({ api, go }) {
                       <td className="strong">{when(a.at)}</td>
                       <td>{a.admin ?? 'Former admin'}</td>
                       <td>{actionLabel(a)}</td>
-                      <td>{a.target ?? a.details?.title ?? '—'}</td>
+                      <td>{a.target ?? a.details?.title ?? a.details?.message ?? '—'}</td>
                       <td>
                         <Pill tone={meta.pill[1]}>{meta.pill[0]}</Pill>
                       </td>
@@ -119,6 +119,14 @@ export function Overview({ api, go }) {
                         ) : a.details?.announcementId ? (
                           <button className="link" type="button" onClick={() => go('/announcements')}>
                             Announcements →
+                          </button>
+                        ) : a.action === 'content_updated' ? (
+                          <button className="link" type="button" onClick={() => go(`/content/${a.details.item}`)}>
+                            View text →
+                          </button>
+                        ) : a.action.startsWith('matching_') ? (
+                          <button className="link" type="button" onClick={() => go('/settings')}>
+                            Settings →
                           </button>
                         ) : null}
                       </td>

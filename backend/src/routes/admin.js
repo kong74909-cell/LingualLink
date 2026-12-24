@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { announcementSchema } from '../announcements.js';
+import { contentList, problemsWith, reviewSchema, rowOf, sentenceSchema, wordSchema } from '../content.js';
 import { HttpError } from '../errors.js';
+import { PAUSED_MESSAGE } from '../matching.js';
 import { statistics } from '../statistics.js';
 import { MISSION_ID, missionSchema, missionStatusSchema } from '../missions.js';
 import { silentNotifier } from '../notifications.js';
@@ -79,6 +81,18 @@ const appealBody = z.strictObject({
 });
 
 const announcementsQuery = z.object({ page });
+
+// The message only counts while paused; empty means the standard one.
+const matchingBody = z.strictObject({
+  paused: z.boolean(),
+  message: z.string().trim().max(300, 'Keep the message to 300 characters.').default(''),
+});
+
+// "food:3" is the third word (or sentence) of the unit "food".
+const COURSE_ITEM = /^([a-z][a-z0-9-]{1,30}):(\d{1,2})$/;
+
+const contentChanged = () =>
+  new HttpError(409, 'content_changed', 'Someone else has just changed this. Load it again to see the new text.');
 
 function pageOf(n) {
   return { limit: PAGE_SIZE, offset: (n - 1) * PAGE_SIZE };
@@ -248,6 +262,74 @@ export function adminRoutes(store, notify = silentNotifier) {
   router.post('/announcements/:id/withdrawal', async (req, res) => {
     await store.adminWithdrawAnnouncement({ adminId: req.admin.id, id: idOf(req) });
     res.status(204).end();
+  });
+
+  // Settings. Pausing stops searches, never a call.
+  async function matchingSettings() {
+    return { ...await store.adminMatching(), standardMessage: PAUSED_MESSAGE };
+  }
+
+  router.get('/settings/matching', async (_req, res) => {
+    res.json(await matchingSettings());
+  });
+
+  router.put('/settings/matching', async (req, res) => {
+    const input = parseBody(matchingBody, req.body);
+    await store.adminSetMatching({ adminId: req.admin.id, ...input });
+    res.json(await matchingSettings());
+  });
+
+  // Course content: checked per language, and words and sentences corrected.
+  router.get('/content', async (_req, res) => {
+    res.json(contentList(await store.adminContent()));
+  });
+
+  // A check counts for the version it names, so a text that changed at the
+  // same moment is simply not checked.
+  router.put('/content/reviews', async (req, res) => {
+    const { language, status, note: text, items } = parseBody(reviewSchema, req.body);
+    const now = new Map(contentList(await store.adminContent()).items.map((i) => [`${i.kind}:${i.id}`, i.texts[language]]));
+    for (const { kind, id, version } of items) {
+      if (now.get(`${kind}:${id}`)?.version !== version) throw contentChanged();
+    }
+    const review = await store.adminReviewContent({
+      adminId: req.admin.id, language, items,
+      status: status === 'none' ? null : status,
+      note: status === 'change' ? text : '',
+    });
+    res.json({ review });
+  });
+
+  router.get('/content/:kind/:id/history', async (req, res) => {
+    const { kind, id } = req.params;
+    const valid = kind === 'mission' ? MISSION_ID : COURSE_ITEM;
+    if (!['word', 'sentence', 'mission'].includes(kind) || !valid.test(id)) {
+      throw new HttpError(404, 'not_found', 'Nothing was found here.');
+    }
+    res.json({ changes: await store.adminContentHistory({ kind, id }) });
+  });
+
+  // Learners see the change the next time the app loads the course.
+  router.put('/content/:kind/:id', async (req, res) => {
+    const { kind } = req.params;
+    const [, unit, position] = COURSE_ITEM.exec(req.params.id) ?? [];
+    if (!['word', 'sentence'].includes(kind) || !unit) {
+      throw new HttpError(404, 'not_found', 'Nothing was found here.');
+    }
+    const input = parseBody(kind === 'word' ? wordSchema : sentenceSchema, req.body);
+    const content = await store.adminContent();
+    const seen = contentList(content).items.find((i) => i.kind === kind && i.id === req.params.id);
+    if (!seen) throw new HttpError(404, 'content_not_found', 'This text no longer exists.');
+    if (seen.version !== input.version) throw contentChanged();
+
+    const before = content.units.find((u) => u.id === unit)[kind === 'word' ? 'words' : 'sentences'];
+    const after = rowOf(input);
+    const [problem] = problemsWith(kind, after, before, Number(position));
+    if (problem) throw new HttpError(422, 'content_rule', problem);
+    const changed = await store.adminSaveCourseText({
+      adminId: req.admin.id, kind, unit, position: Number(position), before, after,
+    });
+    res.json({ changed });
   });
 
   // Missions and vocabulary decks. Learners only ever see published ones.

@@ -45,7 +45,7 @@ export function effectiveStatus(row, now = new Date()) {
   return 'suspended';
 }
 
-// Errors raised by the admin_* functions in 0004, 0005, 0010, 0013 and 0014, by member_appeal,
+// Errors raised by the admin_* functions in 0004, 0005, 0010, 0013, 0014 and 0018, by member_appeal,
 // member_acknowledge_warning and member_deletion_start.
 const ADMIN_ERRORS = {
   user_not_found: [404, 'This account no longer exists.'],
@@ -65,6 +65,8 @@ const ADMIN_ERRORS = {
   announcement_not_found: [404, 'This announcement no longer exists.'],
   announcement_withdrawn: [409, 'This announcement has already been withdrawn.'],
   mission_not_found: [404, 'This mission no longer exists.'],
+  content_not_found: [404, 'This text no longer exists.'],
+  content_changed: [409, 'Someone else has just changed this. Load it again to see the new text.'],
   mission_kind_locked: [409, 'A mission cannot be turned into a vocabulary deck, or a deck into a mission.'],
   mission_published: [409, 'This has been published before, so learners may have progress on it. Unpublish it instead.'],
   cannot_delete_admin: [409, 'This is an admin account. Its admin role has to be removed before it can be deleted.'],
@@ -545,6 +547,37 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
 
     async adminWithdrawAnnouncement({ adminId, id }) {
       await rpc('admin_withdraw_announcement', { p_admin: adminId, p_id: id });
+    },
+
+    adminMatching() {
+      return rpc('admin_matching');
+    },
+
+    async adminSetMatching({ adminId, paused, message }) {
+      await rpc('admin_set_matching', { p_admin: adminId, p_paused: paused, p_message: message ?? null });
+    },
+
+    /** Every text learners can read, and who checked it (0018). */
+    adminContent() {
+      return rpc('admin_content');
+    },
+
+    adminContentHistory({ kind, id }) {
+      return rpc('admin_content_history', { p_kind: kind, p_item: id });
+    },
+
+    /** Marks items as checked in one language; without a status takes the mark away. */
+    adminReviewContent({ adminId, language, status, note, items }) {
+      return rpc('admin_review_content', {
+        p_admin: adminId, p_language: language, p_status: status, p_note: note || null, p_items: items,
+      });
+    },
+
+    /** `before` is the whole unit as it was read; if it is different by now, nothing is saved. */
+    adminSaveCourseText({ adminId, kind, unit, position, before, after }) {
+      return rpc('admin_save_course_text', {
+        p_admin: adminId, p_kind: kind, p_unit: unit, p_position: position, p_before: before, p_after: after,
+      });
     },
 
     /** Published missions and decks for the app, in their admin-set order. */

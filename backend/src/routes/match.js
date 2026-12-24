@@ -46,6 +46,10 @@ export function matchRoutes(store, matching) {
     res.json(await matching.join(req.user.id, searchEntry(profile,input)));
   });
 
+  router.get('/status', async (_req,res) => {
+    res.json(await matching.status());
+  });
+
   router.get('/:ticket', async (req,res) => {
     const after = Number(req.query.after || 0);
     if (!Number.isInteger(after) || after < 0 || after > 2147483647) {

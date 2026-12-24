@@ -18,6 +18,7 @@ import '../learn/course.dart';
 import '../learn/learn_cubit.dart';
 import '../learn/learn_page.dart';
 import '../learn/offline_banner.dart';
+import '../match/match_controller.dart';
 import '../match/match_page.dart';
 import '../notifications/push_notifications.dart';
 import '../profile/data/models.dart';
@@ -66,12 +67,20 @@ class _HomeShellState extends State<HomeShell> {
   late final AppLifecycleListener _lifecycle;
   final _subscriptions = <StreamSubscription<PushMessage>>[];
 
-  void _select(int index) => setState(() => _index = index);
+  void _select(int index) {
+    setState(() => _index = index);
+    if (index == AppTab.match) context.read<MatchPause>().refresh();
+  }
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: () => _learn?.reconnect());
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _learn?.reconnect();
+        if (_index == AppTab.match) context.read<MatchPause>().refresh();
+      },
+    );
     final push = context.read<PushNotifications?>();
     if (push == null) return;
     _subscriptions

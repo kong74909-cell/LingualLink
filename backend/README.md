@@ -8,7 +8,7 @@ its access token to this API as `Authorization: Bearer <token>`.
 
 1. In Supabase, open **SQL Editor** and run `../supabase/migrations/0001_accounts.sql`,
    then `../supabase/seed.sql`, then the other files in `../supabase/migrations`
-   in number order (0002 to 0016).
+   in number order (0002 to 0018).
 2. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`.
 3. Install and run (Node 20 or later):
@@ -220,7 +220,8 @@ then checks that deleting an account leaves the member's id nowhere.
 | GET, PUT | /learn | user | Learning records: lessons, XP, missions, notes, words, progress. A finished lesson is `type: lesson` with `lesson` (`ja:food:2`), `mistakes` and an `attempt` id; a locked one answers 409. Course words said correctly are `type: spoken` with `unit` (`ja:food`) and `words`; each gives 1 XP once. Recordings are never sent. `?offset=` is the phone's minutes ahead of UTC. `?day=` (2026-12-24) is the date of a change made offline: used if it is at most 7 days ago, else today, and never for `checkin`. The last 200 attempts are remembered, so a lesson sent again counts once |
 | GET | /learn/missions | user | Published missions and vocabulary decks |
 | GET | /learn/course | user | Units, words and sentences of the practice lessons |
-| PUT | /match | user | Join Quick Match or Preference Match; returns a ticket |
+| PUT | /match | user | Join Quick Match or Preference Match; returns a ticket. Answers 409 `matching_paused` with the message for members while admins have paused matching |
+| GET | /match/status | user | `paused`, and the `message` for members while it is |
 | GET | /match/:ticket | user | Long-poll for a partner, invitations and call events |
 | PUT | /match/:ticket/accept | user | Accept the proposed partner |
 | PUT | /match/:ticket/events | user | Send chat and WebRTC signalling to the partner |
@@ -257,12 +258,19 @@ then checks that deleting an account leaves the member's id nowhere.
 | PUT | /admin/missions/:id | admin | Save a mission's content (its kind cannot change) |
 | PATCH | /admin/missions/:id | admin | Publish or unpublish: `status` (published, draft) |
 | DELETE | /admin/missions/:id | admin | Delete a draft that was never published |
+| GET | /admin/content | admin | Every word, sentence, mission and deck with its text, flags and check in each language |
+| PUT | /admin/content/reviews | admin | Mark up to 100 texts in one language: `language`, `status` (`ok`, `change` or `none`), `note` (needed for `change`), `items` (`kind`, `id`, `version`). `409 content_changed` if a text is not the one that was read |
+| PUT | /admin/content/:kind/:id | admin | Correct a `word` or `sentence`, for example `/admin/content/word/food:3`, with the `version` that was read. `422 content_rule` says which rule in "Course content" it would break |
+| GET | /admin/content/:kind/:id/history | admin | What a `word`, `sentence` or `mission` was before each of its last 20 changes |
 | GET | /admin/announcements | admin | Every announcement with who sent or withdrew it, and how many members there are: `page` |
 | POST | /admin/announcements | admin | Send to every member: `id` (a UUID made by the panel; the same one is sent once), `title` (80 characters), `body` (1000) |
 | POST | /admin/announcements/:id/withdrawal | admin | Stop showing an announcement in the app |
+| GET | /admin/settings/matching | admin | Whether matching is paused, the message, who changed it and when, and how many members are searching and calls are going on |
+| PUT | /admin/settings/matching | admin | Pause or resume matching: `paused`, `message` (300 characters; empty for the standard one). Pausing stops searches, never a call |
 
 "admin" means a signed-in account whose `profiles.role` is `admin`; anyone
 else gets `403 not_admin`. Admin changes run as one database transaction
-each and are written to the append-only `admin_audit_log`.
+each and are written to the append-only `admin_audit_log`. Checks of the
+content are kept in `content_reviews` instead, with who made them and when.
 
 Errors always look like `{ "error": { "code", "message", "details?" } }`.
