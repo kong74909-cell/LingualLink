@@ -1,10 +1,10 @@
 # LinguaLink 项目进度
 
-更新日期：2026 年 12 月 24 日　|　版本：1.2.0　|　截止日期：2027 年 1 月 2 日
+更新日期：2026 年 12 月 24 日　|　版本：1.3.0　|　截止日期：2027 年 1 月 2 日
 
 App、API 和管理后台的主要功能都已经完成，作业规定的 6 个必要功能也都写好了。剩下的是在真手机上测试、写报告，以及有时间才做的后台功能。
 
-- **App：** [下载 LinguaLink-1.2.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.2.0/LinguaLink-1.2.0.apk)
+- **App：** [下载 LinguaLink-1.3.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.3.0/LinguaLink-1.3.0.apk)
 - **管理后台：** <https://kong74909-cell.github.io/LingualLink/>
 
 功能的详细说明和安装步骤在 [README.md](README.md)，API 的说明在 [backend/README.md](backend/README.md)。
