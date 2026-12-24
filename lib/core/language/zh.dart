@@ -607,14 +607,18 @@ const zh = {
   'Save password': '保存密码',
   'Cancel and log out': '取消并退出登录',
   'Delete account': '注销账号',
-  'Your account and everything in it is deleted right away. This cannot be undone.': '你的账号和里面的所有资料会立即删除，之后无法恢复。',
+  'Your account and everything in it is deleted right away. This cannot be undone.':
+      '你的账号和里面的所有资料会立即删除，之后无法恢复。',
   'What is deleted': '会删除的资料',
   'Your profile, photo, city and login': '你的个人资料、照片、城市和登录账号',
   'Your lessons, saved words, notes and call history': '你的课程进度、收藏的单词、笔记和通话记录',
-  'Your friends and all messages with them, for both of you': '你的好友，以及你们之间的所有消息（双方都会删除）',
+  'Your friends and all messages with them, for both of you':
+      '你的好友，以及你们之间的所有消息（双方都会删除）',
   'What stays': '会保留的资料',
-  'People you practised with still see your nickname in their own call history.': '和你练习过的人，在他们自己的通话记录里仍会看到你的昵称。',
-  'Reports you made stay with the moderators, without your name.': '你提交过的举报会留给管理员处理，但不再显示你的名字。',
+  'People you practised with still see your nickname in their own call history.':
+      '和你练习过的人，在他们自己的通话记录里仍会看到你的昵称。',
+  'Reports you made stay with the moderators, without your name.':
+      '你提交过的举报会留给管理员处理，但不再显示你的名字。',
   'Delete my account': '注销我的账号',
   'Delete your account for good?': '确定永久注销账号吗？',
   'This cannot be undone.': '注销后无法恢复。',
@@ -776,7 +780,8 @@ const zh = {
   'Use a JPEG or PNG photo.': '请使用 JPEG 或 PNG 照片。',
   'This account no longer exists.': '这个账号已不存在。',
   'Enter your password again to delete your account.': '请重新输入密码，才能注销账号。',
-  'This is an admin account. Its admin role has to be removed before it can be deleted.': '这是管理员账号，要先取消管理员身份才能注销。',
+  'This is an admin account. Its admin role has to be removed before it can be deleted.':
+      '这是管理员账号，要先取消管理员身份才能注销。',
   'Your account is suspended.': '你的账号已被停用。',
   'Write why you are appealing.': '请写下申诉的原因。',
   'Keep your appeal to 1000 characters.': '申诉内容不能超过 1000 个字。',
@@ -847,6 +852,55 @@ const zh = {
   'Your area could not be looked up. Check your connection and try again.':
       '查不到你在哪里。请检查网络后再试一次。',
   'Partners see the country of your profile when you match and in calls. Your phone finds it when you tap Country, and only the country is saved. They see your city only after you press Show my city in Profile, and you can stop that there at any time. LinguaLink saves the city and an area about 11 km wide, never your exact position and not where you were before. Android asks Google for the name of the place, with your position rounded to about 1 km. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': '配对和通话时，伙伴会看到你个人资料里的国家。你点“国家或地区”时，手机会找出它，而且只保存国家。只有在你按下“我的”页面里的“显示我的城市”后，他们才会看到城市，你也可以随时在那里关掉。LinguaLink 只保存城市和约 11 公里范围的区域，不会保存准确位置，也不会保存你以前去过哪里。Android 会用约 1 公里精度的位置向 Google 查询地点名称。地图图片来自 OpenStreetMap，它会知道你打开的是地图的哪个部分。',
+
+  // Nearby facilities
+  'Nearby facilities': '附近设施',
+  'Libraries, cafés and more to practise at': '适合练习的图书馆、咖啡馆等地方',
+  'Library': '图书馆',
+  'Libraries': '图书馆',
+  'Language school': '语言学校',
+  'Language schools': '语言学校',
+  'Café': '咖啡馆',
+  'Cafés': '咖啡馆',
+  'Community centre': '社区中心',
+  'Community centres': '社区中心',
+  'All': '全部',
+  'Nearest': '最近',
+  'Find the nearest place to practise': '寻找最近的练习地点',
+  'See libraries, cafés, language schools and community centres near you.':
+      '查看你附近的图书馆、咖啡馆、语言学校和社区中心。',
+  'Your location stays on this phone and is not saved. The map pictures come from OpenStreetMap, which can tell what part of the map is open.':
+      '你的位置只留在这台手机上，不会保存。地图图片来自 OpenStreetMap，它会知道你打开的是地图的哪个部分。',
+  'Nearby facilities uses your location only while that page is open, and only if you allow it. The list of places is part of the app, so your location stays on this phone and is not saved.':
+      '“附近设施”只在你打开该页面并允许时才使用你的位置。地点名单就在 App 里面，所以你的位置只留在这台手机上，不会保存。',
+  'Use my location': '使用我的位置',
+  'Choose a town': '选择城市',
+  'You can also choose a town.': '你也可以选择城市。',
+  'You are here': '你在这里',
+  'No places near here. The list covers Malaysia: choose a town to look around.':
+      '这附近没有地点。名单只包括马来西亚，请选择城市查看。',
+  'None of these near here.': '这附近没有这类地点。',
+  'The nearest first, in a straight line from you.': '按与你的直线距离，从近到远排列。',
+  'The nearest first, from the centre of {town}.': '按与 {town} 市中心的距离，从近到远排列。',
+  'Meeting someone from LinguaLink? Choose a busy public place and tell a friend where you are going.':
+      '要和 LinguaLink 上认识的人见面吗？请选人多的公共场所，并告诉朋友你要去哪里。',
+  'Has Wi-Fi': '有 Wi-Fi',
+  'No Wi-Fi': '没有 Wi-Fi',
+  'Get directions': '查看路线',
+  'No app on this phone can open the map.': '这台手机没有可以打开地图的应用。',
+  'Details come from OpenStreetMap and may be out of date. Check before you go.':
+      '资料来自 OpenStreetMap，可能已经过时。出发前请先确认。',
+  'Open 24 hours': '24 小时营业',
+  'Mon': '周一',
+  'Tue': '周二',
+  'Wed': '周三',
+  'Thu': '周四',
+  'Fri': '周五',
+  'Sat': '周六',
+  'Sun': '周日',
+  'First {day} of the month': '每月第一个{day}',
+  'Public holidays': '公共假期',
+  'closed': '休息',
 
   // Taking a profile photo
   'Allow camera access in browser site settings, then retry.':

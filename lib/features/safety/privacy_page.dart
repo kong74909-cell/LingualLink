@@ -183,6 +183,18 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                     ),
                     const SizedBox(height: 12),
                     Panel(
+                      child: Text(
+                        tr(
+                          'Nearby facilities uses your location only while '
+                          'that page is open, and only if you allow it. The '
+                          'list of places is part of the app, so your location '
+                          'stays on this phone and is not saved.',
+                        ),
+                        style: muted,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Panel(
                       padding: EdgeInsets.zero,
                       child: ListTile(
                         leading: Glyph('Shield2266', color: scheme.primary),

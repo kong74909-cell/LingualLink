@@ -621,12 +621,16 @@ const ms = {
   'Delete account': 'Padam akaun',
   'Your account and everything in it is deleted right away. This cannot be undone.': 'Akaun anda dan segala isinya akan dipadam serta-merta. Tindakan ini tidak boleh dibatalkan.',
   'What is deleted': 'Apa yang dipadam',
-  'Your profile, photo, city and login': 'Profil, foto, bandar dan log masuk anda',
-  'Your lessons, saved words, notes and call history': 'Pelajaran, perkataan yang disimpan, nota dan sejarah panggilan anda',
-  'Your friends and all messages with them, for both of you': 'Kawan anda dan semua mesej dengan mereka, untuk kedua-dua pihak',
+  'Your profile, photo, city and login':
+      'Profil, foto, bandar dan log masuk anda',
+  'Your lessons, saved words, notes and call history':
+      'Pelajaran, perkataan yang disimpan, nota dan sejarah panggilan anda',
+  'Your friends and all messages with them, for both of you':
+      'Kawan anda dan semua mesej dengan mereka, untuk kedua-dua pihak',
   'What stays': 'Apa yang kekal',
   'People you practised with still see your nickname in their own call history.': 'Orang yang pernah berlatih dengan anda masih melihat nama panggilan anda dalam sejarah panggilan mereka sendiri.',
-  'Reports you made stay with the moderators, without your name.': 'Laporan yang anda buat kekal dengan moderator, tanpa nama anda.',
+  'Reports you made stay with the moderators, without your name.':
+      'Laporan yang anda buat kekal dengan moderator, tanpa nama anda.',
   'Delete my account': 'Padam akaun saya',
   'Delete your account for good?': 'Padam akaun anda untuk selama-lamanya?',
   'This cannot be undone.': 'Tindakan ini tidak boleh dibatalkan.',
@@ -802,7 +806,8 @@ const ms = {
   'The photo must be 2 MB or smaller.': 'Foto mestilah 2 MB atau lebih kecil.',
   'Use a JPEG or PNG photo.': 'Gunakan foto JPEG atau PNG.',
   'This account no longer exists.': 'Akaun ini tidak lagi wujud.',
-  'Enter your password again to delete your account.': 'Masukkan kata laluan anda sekali lagi untuk memadam akaun.',
+  'Enter your password again to delete your account.':
+      'Masukkan kata laluan anda sekali lagi untuk memadam akaun.',
   'This is an admin account. Its admin role has to be removed before it can be deleted.': 'Ini akaun pentadbir. Peranan pentadbirnya perlu dibuang dahulu sebelum akaun ini boleh dipadam.',
   'Your account is suspended.': 'Akaun anda digantung.',
   'Write why you are appealing.': 'Tulis sebab anda merayu.',
@@ -882,6 +887,53 @@ const ms = {
   'Your area could not be looked up. Check your connection and try again.':
       'Kawasan anda tidak dapat dicari. Semak sambungan anda dan cuba lagi.',
   'Partners see the country of your profile when you match and in calls. Your phone finds it when you tap Country, and only the country is saved. They see your city only after you press Show my city in Profile, and you can stop that there at any time. LinguaLink saves the city and an area about 11 km wide, never your exact position and not where you were before. Android asks Google for the name of the place, with your position rounded to about 1 km. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': 'Rakan melihat negara dalam profil anda semasa dipadankan dan dalam panggilan. Telefon anda mencarinya apabila anda mengetik Negara, dan hanya negara disimpan. Mereka melihat bandar anda hanya selepas anda menekan Tunjukkan bandar saya dalam Profil, dan anda boleh menghentikannya di situ pada bila-bila masa. LinguaLink menyimpan bandar dan kawasan kira-kira 11 km lebar, bukan kedudukan tepat anda atau tempat anda sebelum ini. Android meminta nama tempat itu daripada Google, dengan kedudukan anda dibundarkan kepada kira-kira 1 km. Gambar peta datang daripada OpenStreetMap, yang boleh mengetahui bahagian peta yang dibuka.',
+
+  // Nearby facilities
+  'Nearby facilities': 'Kemudahan berdekatan',
+  'Libraries, cafés and more to practise at':
+      'Perpustakaan, kafe dan lain-lain untuk berlatih',
+  'Library': 'Perpustakaan',
+  'Libraries': 'Perpustakaan',
+  'Language school': 'Pusat bahasa',
+  'Language schools': 'Pusat bahasa',
+  'Café': 'Kafe',
+  'Cafés': 'Kafe',
+  'Community centre': 'Pusat komuniti',
+  'Community centres': 'Pusat komuniti',
+  'All': 'Semua',
+  'Nearest': 'Terdekat',
+  'Find the nearest place to practise': 'Cari tempat berlatih yang terdekat',
+  'See libraries, cafés, language schools and community centres near you.': 'Lihat perpustakaan, kafe, pusat bahasa dan pusat komuniti berdekatan anda.',
+  'Your location stays on this phone and is not saved. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': 'Lokasi anda kekal pada telefon ini dan tidak disimpan. Gambar peta datang daripada OpenStreetMap, yang boleh mengetahui bahagian peta yang dibuka.',
+  'Nearby facilities uses your location only while that page is open, and only if you allow it. The list of places is part of the app, so your location stays on this phone and is not saved.': 'Kemudahan berdekatan menggunakan lokasi anda hanya semasa halaman itu dibuka, dan hanya jika anda membenarkannya. Senarai tempat berada dalam aplikasi, jadi lokasi anda kekal pada telefon ini dan tidak disimpan.',
+  'Use my location': 'Guna lokasi saya',
+  'Choose a town': 'Pilih bandar',
+  'You can also choose a town.': 'Anda juga boleh memilih bandar.',
+  'You are here': 'Anda di sini',
+  'No places near here. The list covers Malaysia: choose a town to look around.': 'Tiada tempat berdekatan sini. Senarai ini meliputi Malaysia: pilih bandar untuk melihat.',
+  'None of these near here.': 'Tiada tempat jenis ini berdekatan sini.',
+  'The nearest first, in a straight line from you.':
+      'Yang terdekat dahulu, mengikut garis lurus dari anda.',
+  'The nearest first, from the centre of {town}.':
+      'Yang terdekat dahulu, dari pusat {town}.',
+  'Meeting someone from LinguaLink? Choose a busy public place and tell a friend where you are going.': 'Mahu berjumpa seseorang dari LinguaLink? Pilih tempat awam yang ramai orang dan beritahu rakan ke mana anda pergi.',
+  'Has Wi-Fi': 'Ada Wi-Fi',
+  'No Wi-Fi': 'Tiada Wi-Fi',
+  'Get directions': 'Dapatkan arah',
+  'No app on this phone can open the map.':
+      'Tiada aplikasi pada telefon ini yang boleh membuka peta.',
+  'Details come from OpenStreetMap and may be out of date. Check before you go.': 'Maklumat datang daripada OpenStreetMap dan mungkin sudah lapuk. Semak sebelum anda pergi.',
+  'Open 24 hours': 'Buka 24 jam',
+  'Mon': 'Isn',
+  'Tue': 'Sel',
+  'Wed': 'Rab',
+  'Thu': 'Kha',
+  'Fri': 'Jum',
+  'Sat': 'Sab',
+  'Sun': 'Ahd',
+  'First {day} of the month': '{day} pertama setiap bulan',
+  'Public holidays': 'Cuti umum',
+  'closed': 'tutup',
 
   // Taking a profile photo
   'Allow camera access in browser site settings, then retry.':

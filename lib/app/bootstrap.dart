@@ -17,6 +17,7 @@ import '../features/learn/learn_cubit.dart';
 import '../features/learn/speech.dart';
 import '../features/match/match_controller.dart';
 import '../features/notifications/push_notifications.dart';
+import '../features/places/places.dart';
 import '../features/location/locator.dart';
 import '../features/safety/safety_repository.dart';
 import '../features/profile/data/profile_repository.dart';
@@ -67,6 +68,7 @@ Future<void> runLinguaLink() async {
         RepositoryProvider(create: (_) => SafetyRepository(api)),
         RepositoryProvider(create: (_) => FriendChatRepository(api)),
         RepositoryProvider(create: (_) => AnnouncementRepository(api)),
+        RepositoryProvider(create: (_) => PlacesRepository()),
         RepositoryProvider<Locator>(create: (_) => const PhoneLocator()),
         RepositoryProvider<Speech>(create: (_) => PhoneSpeech()),
       ],
