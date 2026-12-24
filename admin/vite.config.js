@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
+import { contentPolicy } from './src/lib/content-policy.js';
+
 /**
  * The Supabase URL and publishable key are the same public values the Flutter
  * app uses, so they are read from config/dev.json (git-ignored). Set
@@ -19,10 +21,27 @@ function appConfig() {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const app = appConfig();
+  const supabaseUrl = env.VITE_SUPABASE_URL || app.SUPABASE_URL || '';
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        name: 'content-policy',
+        apply: 'build',
+        transformIndexHtml: () => [
+          {
+            tag: 'meta',
+            attrs: {
+              'http-equiv': 'Content-Security-Policy',
+              content: contentPolicy({ supabaseUrl, apiUrl: env.VITE_API_URL }),
+            },
+            injectTo: 'head-prepend',
+          },
+        ],
+      },
+    ],
     define: {
-      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(env.VITE_SUPABASE_URL || app.SUPABASE_URL || ''),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(
         env.VITE_SUPABASE_PUBLISHABLE_KEY || app.SUPABASE_PUBLISHABLE_KEY || '',
       ),

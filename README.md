@@ -619,9 +619,9 @@ Screens ask for their texts in English: `tr('Log out')`, or with a value
    `/api` requests to the local API, so nothing else needs setting up.
 4. Open <http://localhost:5173> and sign in with the admin account.
 
-To host the panel, run `npm run build` in `admin/` and serve `admin/dist`.
-Set `VITE_API_URL` to the API's address before building, and add the panel's
-address to `CORS_ORIGINS` in the API's environment.
+The team's panel is online at <https://lingualink-admin.onrender.com>, on the
+same data. To put one online yourself, see
+[Put the admin panel online](backend/README.md#put-the-admin-panel-online).
 
 ## Tests
 

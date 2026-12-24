@@ -151,6 +151,32 @@ is: accounts, lessons and chats are in Supabase, so nothing is moved.
 - The API on your own computer keeps working next to it, on the same data. Run
   the same version on both.
 
+### Put the admin panel online
+
+`render.yaml` also makes `lingualink-admin`, the website in `../admin`. It is
+only files, so it is free and never sleeps, but its data comes from the API,
+which does.
+
+1. Render makes the website when it reads the new `render.yaml`. It takes the
+   Supabase address from the API.
+2. Open **lingualink-admin → Environment** and set
+   `VITE_SUPABASE_PUBLISHABLE_KEY` to `SUPABASE_PUBLISHABLE_KEY` from
+   `../config/dev.json`. Never use the secret key: everyone can read what is in
+   a website.
+3. Choose **Save, rebuild, and deploy**. The values are built into the files, so
+   a change needs a new build.
+4. Open the address and sign in with an admin account.
+
+- **Another address:** when Render gives the website another name, put that in
+  `CORS_ORIGINS` in `render.yaml`. The API answers no other website, and the
+  panel says it cannot reach the API. The API's own address is in
+  `VITE_API_URL`.
+- **Who gets in:** everyone can open the sign-in page, but the API checks the
+  admin role on every request. Give admin accounts long passwords that are used
+  nowhere else.
+- **Updating:** press **Manual Deploy → Deploy latest commit** here too, after
+  the API.
+
 ## Test
 
 ```

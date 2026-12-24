@@ -1,6 +1,6 @@
-# Puts the LinguaLink API on Render (https://render.com). See "Put the API
-# online" in backend/README.md. Nothing in this file is secret: Render asks for
-# the values marked `sync: false` and keeps them.
+# Puts the LinguaLink API and the admin panel on Render (https://render.com).
+# See "Put the API online" in backend/README.md. Nothing in this file is secret:
+# the values marked `sync: false` are typed at Render, which keeps them.
 services:
   - type: web
     name: lingualink-api
@@ -25,6 +25,9 @@ services:
       # Cloudflare and two of Render's own, as measured on 24 December 2026.
       - key: TRUST_PROXY
         value: '3'
+      # The only website that may call the API: the admin panel below.
+      - key: CORS_ORIGINS
+        value: https://lingualink-admin.onrender.com
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
@@ -35,3 +38,46 @@ services:
         sync: false
       - key: CLOUDFLARE_TURN_KEY_API_TOKEN
         sync: false
+
+  # The admin panel: plain files, free, and never asleep.
+  - type: web
+    name: lingualink-admin
+    runtime: static
+    rootDir: admin
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: VITE_API_URL
+        value: https://lingualink-api-hctl.onrender.com/api/v1
+      - key: VITE_SUPABASE_URL
+        fromService:
+          name: lingualink-api
+          type: web
+          envVarKey: SUPABASE_URL
+      # The publishable key, as in config/dev.json. Never the secret key:
+      # everything in the panel is public.
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+    headers:
+      # No other site may show the panel in a frame and trick an admin's clicks.
+      - path: /*
+        name: Content-Security-Policy
+        value: frame-ancestors 'none'
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow

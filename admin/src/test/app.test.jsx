@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App.jsx';
 import { ticks } from '../components/charts.jsx';
 import { ApiError } from '../lib/api.js';
+import { contentPolicy } from '../lib/content-policy.js';
 import { points } from '../pages/Statistics.jsx';
 
 const MEMBER = {
@@ -883,5 +884,24 @@ describe('Warnings', () => {
     expect(await screen.findByText('supabase/migrations/0014_warnings.sql')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Suspend account' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Warn member' })).toBeNull();
+  });
+});
+
+describe('The built website', () => {
+  it('may only talk to its own API and Supabase', () => {
+    const rules = Object.fromEntries(
+      contentPolicy({ supabaseUrl: 'https://project.supabase.co', apiUrl: 'https://api.example/api/v1' })
+        .split('; ')
+        .map((rule) => [rule.split(' ')[0], rule.split(' ').slice(1).join(' ')]),
+    );
+    expect(rules['connect-src']).toBe("'self' https://api.example https://project.supabase.co");
+    expect(rules['img-src']).toBe("'self' data: https://project.supabase.co");
+    expect(rules['script-src']).toBe("'self'");
+    expect(rules['default-src']).toBe("'none'");
+  });
+
+  it('keeps to its own address when the API is there and Supabase is not set up', () => {
+    expect(contentPolicy({ supabaseUrl: '', apiUrl: undefined })).toContain("connect-src 'self';");
+    expect(contentPolicy({ supabaseUrl: '', apiUrl: '/api/v1' })).toContain("connect-src 'self';");
   });
 });
