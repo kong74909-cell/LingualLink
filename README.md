@@ -9,7 +9,8 @@ face to face.
 practice lessons, pronunciation practice by voice, Progress in step with Learn,
 the app in Chinese and Malay, friends with a chat of their own, password reset,
 a call page with both videos side by side above the chat, appeals against
-a suspension, and where your partner is on a map when you match.
+a suspension, where your partner is on a map when you match, and announcements
+and warnings from the admins.
 
 ## Feature checklist by priority
 
@@ -61,6 +62,10 @@ and deployment are tracked separately. Prototype screens do not count.
 - [x] Appeals: suspended members ask for a second look in the app, and admins decide in the panel
 - [x] Statistics: charts of new members, calls and lessons, top languages and course completion
 - [x] Admin mission editing and publication
+- [x] Warnings: admins tell a member what they did wrong before suspending them, and see when it was read
+- [ ] Warn a member on a physical phone
+- [x] Announcements: admins write to every member, who gets a notification and can read it again in the app
+- [ ] Send an announcement to two physical phones
 - [x] Location: both people see where the other one is when they match and in calls, with a map and the distance
 - [ ] Try the location on a physical phone, also indoors
 - [x] Push notifications: partner found, account suspended or restored, appeal and report reviewed, new missions
@@ -123,6 +128,11 @@ real Supabase backend:
   when and until when. There they can **appeal** once per suspension and later
   read the decision and the reply of the moderators. The page never shows who
   reported them or the admins' internal note.
+- **Warnings** from the moderators fill the screen with the reason, the date and
+  what the moderators wrote, until the member presses **I understand**. They
+  wait until a call, a search or a chat is closed. Pressed without a
+  connection, the app tells the API later. A warning limits nothing, and the
+  member never sees who sent it or who reported them.
 - A friendly screen explains missing settings or an unreachable server.
 
 - **Quick Match** searches with every language you are learning and also lets
@@ -272,22 +282,30 @@ real Supabase backend:
   - **Account suspended** or **lifted** goes to the member when an admin
     changes their account; the app then reloads it. **Appeal reviewed** goes
     to them when an appeal is rejected, without saying so on a locked screen.
+  - **A message about your account** goes to a member who was warned. It does
+    not say that it is a warning, or why.
   - **Report reviewed** goes to the reporter when their report is resolved
     or dismissed, without saying what happened.
   - **New mission** or **new vocabulary deck** goes to everyone the first
     time it is published.
   - **New message** goes to a member when a friend writes to them; a tap opens
     that chat.
+  - **Announcements** go to everyone, with their title and first lines; a tap
+    opens the Announcements page.
 
   While the app is open they appear as a short message inside it instead,
-  with a button to the Learn tab for new missions and decks, or to the chat for
-  a new message (not during a call or in a chat). Partner found
+  with a button to the Learn tab for new missions and decks, to the chat for
+  a new message, or to the announcement (not during a call or in a chat). Partner found
   shows no message then, because the search page shows the partner and a
   message would cover the buttons of the call. Android 13 and
   later asks for permission first, *Account settings* has a switch to turn
   them off, and logging out stops them on that phone. Notifications never
   include partner names or chat text, because they can show on a locked
   screen.
+- **Announcements** from the LinguaLink team, under the bell on Home, with a
+  number while there are new ones. The page keeps them all, newest first, also
+  without a connection. Announcements and their page are in English in every app
+  language.
 - **Admin panel** ([admin/](admin/)), a React website for the LinguaLink
   team, styled on the Figma *Admin Web* board. Admins sign in with their
   LinguaLink account; only accounts with the admin role get in.
@@ -302,12 +320,18 @@ real Supabase backend:
     **Show tables** for the same numbers in tables. It shows totals only, never
     one member's activity.
   - **Manage Users:** search by name or email; filter active, suspended or
-    admins; open a member to see their languages, call count, reports and
-    suspension history.
+    admins; see how often each member was warned; open a member to see their
+    languages, call count, reports, warnings and suspension history.
   - **Feedback & Reports:** the queue of open reports, most urgent first.
     Open a report to see both people and the call it names (when, how long,
     which languages and mission), then mark it in review, resolve or dismiss
-    it with a note, reopen it, or suspend the reported member.
+    it with a note, reopen it, or warn or suspend the reported member.
+  - **Warnings:** press **Warn member** on a member or a report, choose a reason
+    and write what the member will read. The member's page keeps every warning,
+    with who sent it and when the member read it. Warning from a report resolves
+    the report. A warning cannot be changed or taken back. Admins and suspended
+    members cannot be warned, and someone who seems under 18 is suspended
+    instead.
   - **Suspensions:** suspend for 24 hours, 7 days, 30 days or permanently,
     with a reason and an internal note; lift a suspension early. A timed
     suspension ends by itself. Suspended members cannot match, call or edit
@@ -324,6 +348,10 @@ real Supabase backend:
     see published content, and get changes the next time Learn reloads.
     A published mission can be unpublished but not deleted, so learners'
     progress on it stays valid, and one mission always stays published.
+  - **Announcements:** write a title and a text for every member, see how the
+    notification and the page will look, then confirm. An announcement cannot
+    be edited once it is sent, only withdrawn: it disappears from the app and
+    stays in this list. A notification that has arrived stays on the phone.
   - Every admin action is written to an audit log in the same database
     transaction. The API can add to the log but cannot change or delete it.
 
@@ -356,6 +384,7 @@ lib/
                        validation and shared widgets (logo, buttons, chips...)
     language/          App language and its Chinese and Malay texts
   features/
+    announcements/     The bell on Home and the page with the admins' announcements
     auth/              Welcome, log in, sign up, session handling
     chat/              Chat between friends and its unread count
     onboarding/        The profile steps, also used to edit the profile
@@ -389,7 +418,9 @@ emulator, and a free [Supabase](https://supabase.com) project.
    `supabase/migrations/0009_friend_chat.sql`,
    `supabase/migrations/0010_appeals.sql`,
    `supabase/migrations/0011_statistics.sql`,
-   `supabase/migrations/0012_member_locations.sql`.
+   `supabase/migrations/0012_member_locations.sql`,
+   `supabase/migrations/0013_announcements.sql`,
+   `supabase/migrations/0014_warnings.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -486,6 +517,8 @@ the project:
 | A suspended member sees "LinguaLink had a problem. Try again in a moment." instead of the reason, or the admin Appeals page asks for a database update | The appeals migration has not been run | Run `supabase/migrations/0010_appeals.sql` in the Supabase SQL Editor, then press **Check again** or **Try again** |
 | The admin Statistics page asks for a database update | The statistics migration has not been run | Run `supabase/migrations/0011_statistics.sql` in the Supabase SQL Editor, then press **Try again** |
 | **Show my city** in Profile shows "LinguaLink had a problem. Try again in a moment." | The member locations migration has not been run. Countries work without it | Run `supabase/migrations/0012_member_locations.sql` in the Supabase SQL Editor, then press it again |
+| A member's page in the admin panel asks for a database update, and **Warn member** is missing | The warnings migration has not been run. Everything else works without it | Run `supabase/migrations/0014_warnings.sql` in the Supabase SQL Editor, then open the member again |
+| The admin Announcements page asks for a database update, or the app says the announcements could not be loaded | The announcements migration has not been run | Run `supabase/migrations/0013_announcements.sql` in the Supabase SQL Editor, then press **Try again** |
 | **Show my city** says the phone could not find its approximate location | Only the approximate location is allowed. Android then uses Wi-Fi and mobile masts, not GPS, and an emulator has neither | Press **Open settings**, then **Permissions → Location → Use precise location** |
 | **Show my city** says the city could not be looked up | Android asks Google for the name of the city, which needs a connection and Google's services | Check the connection and try again |
 | **Show my city** shows Mountain View, United States on an emulator | Emulators start at Google's office | Set another point under **Extended controls (⋮) → Location** |

@@ -214,15 +214,6 @@ class _SuspendedPageState extends State<SuspendedPage> {
   ];
 }
 
-/// As in the report form, except for the one that says nothing on its own.
-String? _reasonFor(String? reason) {
-  if (reason == 'other') return tr('Breaking the community guidelines');
-  for (final (code, label) in reportReasons) {
-    if (code == reason) return tr(label);
-  }
-  return null;
-}
-
 /// Why, since when and until when.
 class _Facts extends StatelessWidget {
   const _Facts(this.suspension);
@@ -230,14 +221,13 @@ class _Facts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final ends = suspension.endsAt;
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final (label, value) in [
-            if (_reasonFor(suspension.reason) case final reason?)
+            if (reasonForMember(suspension.reason) case final reason?)
               (tr('Reason'), reason),
             if (suspension.since case final since?)
               (tr('Suspended on'), displayDate(since)),
@@ -251,29 +241,7 @@ class _Facts extends StatelessWidget {
                     }),
             ),
           ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      label,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 3,
-                    child: Text(
-                      value,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            FactRow(label, value),
           TextButton(
             style: TextButton.styleFrom(
               padding: EdgeInsets.zero,

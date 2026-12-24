@@ -105,6 +105,21 @@ export function userRoutes(store) {
     },
   );
 
+  // Warnings from the admins that the member has not confirmed yet. Like a
+  // suspension, they never say who wrote them or who reported the member.
+  router.get('/me/warnings', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ warnings: await store.listWarnings(req.user.id) });
+  });
+
+  // "I understand".
+  router.post('/me/warnings/:id/acknowledgement', async (req, res) => {
+    const id = z.uuid().safeParse(req.params.id);
+    if (!id.success) throw new HttpError(404, 'not_found', 'Nothing was found here.');
+    await store.acknowledgeWarning(req.user.id, id.data);
+    res.status(204).end();
+  });
+
   router.put('/me/onboarding', requireActive, async (req, res) => {
     const input = parseBody(onboardingSchema, req.body);
     await requirePractice(req.user, input.learning);

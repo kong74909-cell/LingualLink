@@ -11,6 +11,7 @@ import '../../core/storage/offline_store.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
+import '../announcements/announcements_page.dart';
 import '../auth/session/session_cubit.dart';
 import '../chat/friend_chat.dart';
 import '../learn/course.dart';
@@ -22,6 +23,7 @@ import '../notifications/push_notifications.dart';
 import '../profile/data/models.dart';
 import '../profile/view/profile_tab.dart';
 import '../progress/progress_tab.dart';
+import '../safety/warnings.dart';
 import 'home_cards.dart';
 
 /// The five tabs of the Figma "Learner navigation" bar.
@@ -104,6 +106,10 @@ class _HomeShellState extends State<HomeShell> {
           chat == null ? Routes.friends : Routes.chat(chat),
           extra: _learn,
         );
+      case PushType.announcement:
+        context.go(Routes.announcements);
+      case PushType.warning:
+        context.go(Routes.home);
     }
   }
 
@@ -113,7 +119,7 @@ class _HomeShellState extends State<HomeShell> {
     switch (message.type) {
       case PushType.mission:
         _learn?.sync();
-      case PushType.friendMessage:
+      case PushType.friendMessage || PushType.announcement:
         // Only over the tabs: not over a call, nor over the chat itself.
         if (ModalRoute.of(context)?.isCurrent != true) return;
       default:
@@ -134,6 +140,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final profile = context.select((SessionCubit c) => c.state.profile);
     if (profile == null) return const SizedBox.shrink();
+    final warning = context.select((Warnings w) => w.state.firstOrNull);
     return BlocProvider(
       // Showing a city changes nothing about learning, so the tabs stay as
       // they are.
@@ -142,7 +149,10 @@ class _HomeShellState extends State<HomeShell> {
         context.read<LearnRepository?>(),
         profile,
         store: context.read<OfflineStore?>(),
-        onOnline: context.read<SessionCubit>().refreshSaved,
+        onOnline: () {
+          context.read<SessionCubit>().refreshSaved();
+          context.read<Warnings>().reconnected();
+        },
       )..sync(),
       child: PopScope(
         // Android back returns to Home before it leaves the app.
@@ -150,37 +160,51 @@ class _HomeShellState extends State<HomeShell> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _select(AppTab.home);
         },
-        child: Scaffold(
-          body: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                const OfflineBanner(),
-                Expanded(
-                  child: IndexedStack(
-                    index: _index,
+        child: Stack(
+          children: [
+            ExcludeFocus(
+              excluding: warning != null,
+              child: Scaffold(
+                body: SafeArea(
+                  bottom: false,
+                  child: Column(
                     children: [
-                      HomeTab(onOpenTab: _select),
-                      MatchTab(onHistory: _showHistory),
-                      const LearnTab(),
-                      ProgressTab(
-                        key: _progress,
-                        active: _index == AppTab.progress,
-                        onLearn: () => _select(AppTab.learn),
+                      const OfflineBanner(),
+                      Expanded(
+                        child: IndexedStack(
+                          index: _index,
+                          children: [
+                            HomeTab(onOpenTab: _select),
+                            MatchTab(onHistory: _showHistory),
+                            const LearnTab(),
+                            ProgressTab(
+                              key: _progress,
+                              active: _index == AppTab.progress,
+                              onLearn: () => _select(AppTab.learn),
+                            ),
+                            const ProfileTab(),
+                          ],
+                        ),
                       ),
-                      const ProfileTab(),
                     ],
                   ),
                 ),
-              ],
+                bottomNavigationBar: LinguaTabBar(
+                  tabs: AppTab.all,
+                  index: _index,
+                  onSelect: _select,
+                  unread: {AppTab.profile: context.watch<ChatInbox>().state},
+                ),
+              ),
             ),
-          ),
-          bottomNavigationBar: LinguaTabBar(
-            tabs: AppTab.all,
-            index: _index,
-            onSelect: _select,
-            unread: {AppTab.profile: context.watch<ChatInbox>().state},
-          ),
+            // A call or another page stays above it until the member is back.
+            if (warning != null)
+              Positioned.fill(
+                child: BlockSemantics(
+                  child: WarningPage(warning, key: ValueKey(warning.id)),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -234,6 +258,8 @@ class HomeTab extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const AnnouncementBell(),
+                  const SizedBox(width: 6),
                   Tooltip(
                     message: tr('Your profile'),
                     child: InkResponse(

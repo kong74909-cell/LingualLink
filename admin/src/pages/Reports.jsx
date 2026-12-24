@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
 
-import { SuspendDialog } from '../components/moderation.jsx';
+import { SuspendDialog, WarnDialog } from '../components/moderation.jsx';
 import { Dialog, ErrorNotice, Pager, Person, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
 import { ACTIONS, EXCHANGES, PRIORITY, REPORT_STATUS, date, duration, reasonLabel, when } from '../lib/format.js';
 
@@ -155,7 +155,7 @@ function ReportDialog({ api, id, go, onClose, onChanged }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
-  const [suspending, setSuspending] = useState(false);
+  const [action, setAction] = useState(null);
 
   async function setStatus(next) {
     setBusy(true);
@@ -172,16 +172,17 @@ function ReportDialog({ api, id, go, onClose, onChanged }) {
     }
   }
 
-  if (suspending && report) {
+  if (action && report) {
+    const ActionDialog = action === 'warn' ? WarnDialog : SuspendDialog;
     return (
-      <SuspendDialog
+      <ActionDialog
         api={api}
         user={report.reported}
         reportId={report.id}
         defaultReason={report.reason}
-        onClose={() => setSuspending(false)}
+        onClose={() => setAction(null)}
         onDone={(message) => {
-          setSuspending(false);
+          setAction(null);
           reload();
           onChanged(message);
         }}
@@ -219,7 +220,11 @@ function ReportDialog({ api, id, go, onClose, onChanged }) {
               />
               <span className="small muted">
                 {report.reported.reportsAgainst} report{report.reported.reportsAgainst === 1 ? '' : 's'} in total ·
-                blocked by {report.reported.blockedBy} · {report.reported.sanctions} past suspension
+                blocked by {report.reported.blockedBy} ·{' '}
+                {report.reported.warnings === null
+                  ? ''
+                  : `${report.reported.warnings} warning${report.reported.warnings === 1 ? '' : 's'} · `}
+                {report.reported.sanctions} past suspension
                 {report.reported.sanctions === 1 ? '' : 's'}
               </span>
               <div className="row">
@@ -349,9 +354,16 @@ function ReportDialog({ api, id, go, onClose, onChanged }) {
                   </button>
                 ) : null}
                 {report.reported.status === 'suspended' || report.reported.role === 'admin' ? null : (
-                  <button className="btn danger" type="button" disabled={busy} onClick={() => setSuspending(true)}>
-                    Suspend member
-                  </button>
+                  <>
+                    {report.reported.warnings === null ? null : (
+                      <button className="btn" type="button" disabled={busy} onClick={() => setAction('warn')}>
+                        Warn member
+                      </button>
+                    )}
+                    <button className="btn danger" type="button" disabled={busy} onClick={() => setAction('suspend')}>
+                      Suspend member
+                    </button>
+                  </>
                 )}
                 <button className="btn" type="button" disabled={busy} onClick={() => setStatus('dismissed')}>
                   Dismiss

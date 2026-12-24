@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react';
 import { useState } from 'react';
 
-import { DURATIONS, REASONS, date, durationLabel } from '../lib/format.js';
+import { DURATIONS, REASONS, WARNING_REASONS, date, durationLabel } from '../lib/format.js';
 import { Dialog, ErrorNotice, Person } from './ui.jsx';
 
 /**
@@ -83,6 +83,82 @@ export function SuspendDialog({ api, user, reportId, defaultReason = 'harassment
           </button>
           <button className="btn danger" type="submit" disabled={busy}>
             {busy ? 'Suspending…' : 'Confirm suspension'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/**
+ * Tells a member what they did wrong. Warning from a report passes `reportId`,
+ * which also resolves that report.
+ */
+export function WarnDialog({ api, user, reportId, defaultReason = 'harassment', onClose, onDone }) {
+  // Named once per form, so the API sends it once however often it is asked.
+  const [id] = useState(() => crypto.randomUUID());
+  const [reason, setReason] = useState(WARNING_REASONS.includes(defaultReason) ? defaultReason : 'other');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!message.trim()) {
+      setError(new Error('Write what the member did.'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.warn(user.id, { id, reason, message: message.trim(), ...(reportId ? { reportId } : {}) });
+      onDone(`${user.displayName || 'The member'} has been warned.`);
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title="Warn member" onClose={onClose}>
+      <form className="section" onSubmit={submit}>
+        <Person name={user.displayName} sub={user.email} url={user.avatarUrl} />
+        <label className="field">
+          Reason
+          <select className="input" value={reason} onChange={(e) => setReason(e.target.value)}>
+            {WARNING_REASONS.map((code) => (
+              <option key={code} value={code}>
+                {REASONS[code].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Message to the member
+          <textarea
+            className="input"
+            rows={5}
+            placeholder="What they did, and what they need to do differently."
+            maxLength={1000}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+          <span className="hint">The member reads this. Do not say who reported them.</span>
+        </label>
+        <div className="notice">
+          <Info size={18} aria-hidden="true" />
+          <span>
+            It stays on their screen until they press “I understand”. The notification does not give the reason. A
+            warning cannot be changed or taken back.{reportId ? ' The report will be marked resolved.' : ''}
+          </span>
+        </div>
+        <ErrorNotice error={error} />
+        <div className="actions">
+          <button className="btn" type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" type="submit" disabled={busy}>
+            {busy ? 'Sending…' : 'Send warning'}
           </button>
         </div>
       </form>

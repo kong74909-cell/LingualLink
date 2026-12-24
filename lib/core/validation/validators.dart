@@ -95,6 +95,9 @@ String isoDate(DateTime d) =>
 /// 17 May 2000
 String displayDate(DateTime d) => _date(tr('{day} {month} {year}'), d);
 
+/// 17 May 2000, also on pages that are always in English.
+String englishDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+
 /// 17 May
 String displayDay(DateTime d) => _date(tr('{day} {month}'), d);
 

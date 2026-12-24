@@ -48,6 +48,7 @@ export function createApi({ baseUrl, token, fetchImpl = (...args) => fetch(...ar
     users: (params) => call('GET', `/users${query(params)}`),
     user: (id) => call('GET', `/users/${encodeURIComponent(id)}`),
     suspend: (id, body) => call('POST', `/users/${encodeURIComponent(id)}/suspension`, body),
+    warn: (id, body) => call('POST', `/users/${encodeURIComponent(id)}/warnings`, body),
     lift: (id, note) => call('DELETE', `/users/${encodeURIComponent(id)}/suspension`, note ? { note } : {}),
     reports: (params) => call('GET', `/reports${query(params)}`),
     report: (id) => call('GET', `/reports/${encodeURIComponent(id)}`),
@@ -58,6 +59,9 @@ export function createApi({ baseUrl, token, fetchImpl = (...args) => fetch(...ar
     appeal: (id) => call('GET', `/appeals/${encodeURIComponent(id)}`),
     decideAppeal: (id, decision, reply) =>
       call('PATCH', `/appeals/${encodeURIComponent(id)}`, reply ? { decision, reply } : { decision }),
+    announcements: (params) => call('GET', `/announcements${query(params)}`),
+    sendAnnouncement: (body) => call('POST', '/announcements', body),
+    withdrawAnnouncement: (id) => call('POST', `/announcements/${encodeURIComponent(id)}/withdrawal`),
     missions: () => call('GET', '/missions'),
     mission: (id) => call('GET', `/missions/${encodeURIComponent(id)}`),
     createMission: (body) => call('POST', '/missions', body),

@@ -35,6 +35,7 @@ class SuspensionApi extends Fake implements ApiClient {
 
   @override
   Future<dynamic> get(String path) async {
+    if (path == 'users/me/warnings') return {'warnings': <Object>[]};
     expect(path, 'users/me/suspension');
     checks++;
     if (down case final error?) throw error;

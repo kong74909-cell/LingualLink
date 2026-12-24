@@ -8,11 +8,14 @@ import '../core/language/language.dart';
 import '../core/storage/offline_store.dart';
 import '../core/theme/lingua_theme.dart';
 import '../core/theme/theme_cubit.dart';
+import '../features/announcements/announcements.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/session/session_cubit.dart';
 import '../features/chat/friend_chat.dart';
 import '../features/notifications/push_notifications.dart';
 import '../features/profile/data/profile_repository.dart';
+import '../features/safety/safety_repository.dart';
+import '../features/safety/warnings.dart';
 import 'router.dart';
 
 class LinguaLinkApp extends StatefulWidget {
@@ -46,6 +49,11 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
   )..start();
   late final GoRouter router = buildRouter(session);
   late final inbox = ChatInbox(context.read<FriendChatRepository?>());
+  late final announcements = Announcements(
+    context.read<AnnouncementRepository?>(),
+    store: context.read<OfflineStore?>(),
+  );
+  late final warnings = Warnings(context.read<SafetyRepository?>());
   late final AppLifecycleListener _lifecycle;
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _subscriptions = <StreamSubscription<Object?>>[];
@@ -57,10 +65,27 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     widget.auth.linkFailure.addListener(_onLinkFailure);
     _onLinkFailure();
     _languageOfMember();
-    _lifecycle = AppLifecycleListener(onResume: inbox.refresh);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        inbox.refresh();
+        announcements.refresh();
+        warnings.refresh();
+      },
+    );
     _subscriptions
       ..add(session.stream.listen((_) => _languageOfMember()))
       ..add(session.stream.listen((s) => inbox.memberChanged(s.profile?.id)))
+      ..add(
+        session.stream.listen((s) => announcements.memberChanged(s.profile)),
+      )
+      ..add(
+        session.stream.listen(
+          // A suspended member has a page of their own.
+          (s) => warnings.memberChanged(
+            s.status == SessionStatus.ready ? s.profile?.id : null,
+          ),
+        ),
+      )
       ..add(widget.language.stream.listen((_) => _rebuildTexts()));
     final push = widget.push;
     if (push == null) return;
@@ -141,12 +166,19 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     }
   }
 
-  // Partner, mission and chat notifications are handled by the tabs
+  // Partner, mission, chat and announcement banners are shown by the tabs
   // (HomeShell).
   void _onReceived(PushMessage message) {
     switch (message.type) {
       case PushType.friendMessage:
         inbox.refresh();
+        return;
+      case PushType.announcement:
+        announcements.refresh();
+        return;
+      case PushType.warning:
+        // The tabs show it, once no call or other page is over them.
+        warnings.refresh();
         return;
       case PushType.matchFound || PushType.mission:
         return;
@@ -171,6 +203,8 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     router.dispose();
     _lifecycle.dispose();
     inbox.close();
+    announcements.close();
+    warnings.close();
     session.close();
     super.dispose();
   }
@@ -185,6 +219,8 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
       providers: [
         BlocProvider.value(value: session),
         BlocProvider.value(value: inbox),
+        BlocProvider.value(value: announcements),
+        BlocProvider.value(value: warnings),
         BlocProvider.value(value: widget.theme),
         BlocProvider.value(value: widget.language),
         if (widget.push case final push?) BlocProvider.value(value: push),
@@ -231,7 +267,13 @@ SnackBar pushSnackBar(PushMessage message, {SnackBarAction? action}) =>
               tr(message.title!),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-          if (message.body != null) Text(tr(message.body!)),
+          // An announcement can be long, and its page has the rest.
+          if (message.body != null)
+            Text(
+              tr(message.body!),
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+            ),
         ],
       ),
     );
