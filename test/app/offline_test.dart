@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -36,6 +37,9 @@ class _Api extends FakeLearnRepository {
   /// The next change is saved, but its answer never arrives.
   bool loseAnswer = false;
 
+  /// While set, the API takes requests but does not answer them.
+  Completer<void>? hold;
+
   /// What to answer to a lesson, by its key.
   final refuse = <String, ApiException>{};
   final _seen = <Object?>{};
@@ -46,6 +50,7 @@ class _Api extends FakeLearnRepository {
 
   @override
   Future<LibraryData> load() async {
+    await hold?.future;
     _check();
     return super.load();
   }
@@ -64,6 +69,7 @@ class _Api extends FakeLearnRepository {
 
   @override
   Future<LibraryData> update(LibraryData event, {String? day}) async {
+    await hold?.future;
     _check();
     if (refuse[event['lesson']] case final e?) throw e;
     days.add(day);
@@ -352,6 +358,74 @@ void main() {
       await book.reconnect();
       expect((book.waiting, book.xp['ja']), (0, 15));
       expect(api.data['xp']['ja'], 15);
+    });
+
+    test('a change is on the phone before the API has answered', () async {
+      var book = start();
+      await book.sync();
+      final hold = api.hold = Completer<void>();
+      final saving = book.finish('ja:food:1', 0, 'attempt01');
+      while ((await store.pending(me)).isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(book.busy, true);
+
+      // The app is closed here. The next start shows the lesson.
+      api.hold = null;
+      api.problem = _noNetwork;
+      final next = start();
+      await next.sync();
+      expect((next.waiting, next.xp['ja']), (1, 15));
+      api.problem = null;
+      await next.reconnect();
+      expect((next.waiting, api.data['xp']['ja']), (0, 15));
+
+      // The first request arrives after all: it counts once.
+      hold.complete();
+      expect(await saving, true);
+      expect(api.data['xp']['ja'], 15);
+      expect(await store.pending(me), isEmpty);
+    });
+
+    test('a change refused right away is not sent again', () async {
+      final book = start();
+      await book.sync();
+      api.refuse['ja:food:1'] = const ApiException(
+        ApiErrorKind.unknown,
+        'Locked.',
+        status: 409,
+      );
+      expect(await book.finish('ja:food:1', 0, 'attempt01'), false);
+      expect((book.error, book.waiting, book.refused), ('Locked.', 0, null));
+      expect(await store.pending(me), isEmpty);
+    });
+
+    testWidgets('a slow API does not hold up the saved pages', (tester) async {
+      final memory = _Memory();
+      LearnCubit open() => LearnCubit(api, completedProfile(), store: memory);
+      final first = open();
+      await first.sync();
+      await first.close();
+
+      final hold = api.hold = Completer<void>();
+      final book = open();
+      final opened = book.sync();
+      await tester.pump(LearnCubit.slow - const Duration(seconds: 1));
+      expect((book.loaded, book.busy, book.offline), (true, true, false));
+      await tester.pump(const Duration(seconds: 1));
+      expect(await opened, false);
+      expect((book.busy, book.offline, book.error), (false, true, null));
+      expect(await book.finish('ja:food:1', 0, 'attempt01'), true);
+      expect(book.waiting, 1);
+
+      // The answer arrives: online again, and the lesson is sent.
+      hold.complete();
+      await tester.pump();
+      await tester.pump(LearnCubit.patience);
+      await tester.pump();
+      expect((book.offline, book.waiting), (false, 0));
+      expect(api.data['xp']['ja'], 15);
+      await book.close();
     });
 
     test('a change the API refuses is dropped, and the rest is sent', () async {

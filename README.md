@@ -235,7 +235,10 @@ real Supabase backend:
   is and how many changes wait to be uploaded.
   - Lessons, pronunciation practice, saved words, notes and objectives work as
     usual and are kept on the phone. The app looks for the connection every 20
-    seconds and when it is opened again, then sends them in order. Each counts
+    seconds and when it is opened again, then sends them in order. Each change
+    is written to the phone before it is sent, so closing the app while the
+    server is slow loses nothing. When loading takes longer than 10 seconds,
+    the saved content can be used until the server answers. Each change counts
     once, for the day it was done if that was at most 7 days ago, otherwise
     for the day it arrives.
   - Matching, calls, friends, editing the profile and the manual check-in need

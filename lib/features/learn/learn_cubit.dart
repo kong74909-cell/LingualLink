@@ -219,6 +219,10 @@ class LearnCubit extends Cubit<int> {
   /// How often to look for the API while it is needed.
   static const patience = Duration(seconds: 20);
 
+  /// How long a reload may hold up the pages when there is something to show.
+  /// After that it goes on while the member uses what the phone saved.
+  static const slow = Duration(seconds: 10);
+
   /// Shows what the phone kept, before the API has answered.
   Future<void> _openSaved() async {
     final store = this.store;
@@ -294,8 +298,12 @@ class LearnCubit extends Cubit<int> {
     _keepAnswer(OfflineStore.library, book);
   }
 
-  /// Keeps a change on the phone and shows it as if it were saved.
-  Future<bool> _keep(LibraryData change) async {
+  Future<PendingChange> _write(LibraryData change) =>
+      store!.add(profile.id, change, isoDate(DateTime.now()));
+
+  /// Keeps a change on the phone and shows it as if it were saved. [written]
+  /// is the change when it is on the phone already.
+  Future<bool> _keep(LibraryData change, [PendingChange? written]) async {
     // It counts for the day the API receives it, so it cannot wait.
     if (change['type'] == 'checkin') {
       error = tr('Checking in needs an internet connection.');
@@ -303,7 +311,7 @@ class LearnCubit extends Cubit<int> {
       return false;
     }
     try {
-      _queue.add(await store!.add(profile.id, change, isoDate(DateTime.now())));
+      _queue.add(written ?? await _write(change));
     } catch (_) {
       if (isClosed) return false;
       _retry = change;
@@ -380,9 +388,9 @@ class LearnCubit extends Cubit<int> {
     );
   }
 
-  Future<bool> _reconnect() async {
+  Future<bool> _reconnect([Future<void>? started]) async {
     try {
-      await _reload();
+      await (started ?? _reload());
       offline = false;
       error = null;
       return true;
@@ -399,6 +407,24 @@ class LearnCubit extends Cubit<int> {
     }
   }
 
+  /// Leaves a slow [reload] to finish by itself, as without a connection.
+  void _goOn(Future<void> reload) {
+    if (isClosed) return;
+    offline = true;
+    _reconnecting = _reconnect(reload).whenComplete(() => _reconnecting = null);
+  }
+
+  /// Puts a change on the phone before it is sent: the app may be closed
+  /// before the API answers. Null when it cannot be kept or need not be.
+  Future<PendingChange?> _writeFirst(LibraryData change) async {
+    if (store == null || !loaded || change['type'] == 'checkin') return null;
+    try {
+      return await _write(change);
+    } catch (_) {
+      return null; // It is still sent.
+    }
+  }
+
   /// Saves [change], or reloads everything without one. Without a connection
   /// a change is kept on the phone, which counts as saved.
   Future<bool> sync([LibraryData? change]) async {
@@ -409,20 +435,31 @@ class LearnCubit extends Cubit<int> {
     error = null;
     _retry = change;
     emit(state + 1);
+    PendingChange? written;
     try {
       if (change == null) {
         await _openSaved();
-        await _reload();
+        final reload = _reload();
+        await (store == null || !loaded
+            ? reload
+            : reload.timeout(slow, onTimeout: () => _goOn(reload)));
       } else {
         // After the ones that were made before it.
         await _flush();
         if (_queue.isNotEmpty) return await _keep(change);
-        _take(await repo!.update(change));
+        written = await _writeFirst(change);
+        final book = await repo!.update(change);
+        if (written != null) await store!.remove(written);
+        _take(book);
       }
       if (isClosed) return false;
       _retry = null;
-      return true;
+      return !offline;
     } on ApiException catch (e) {
+      // The member hears about it now, so it is not sent again by itself.
+      if (written != null && !e.isConnectionProblem) {
+        await store!.remove(written);
+      }
       if (isClosed) return false;
       if (store == null || !loaded || !e.isConnectionProblem) {
         error = e.message;
@@ -430,7 +467,7 @@ class LearnCubit extends Cubit<int> {
       }
       offline = true;
       _retry = null;
-      return change != null && await _keep(change);
+      return change != null && await _keep(change, written);
     } finally {
       busy = false;
       _plan();
