@@ -10,8 +10,8 @@ assignment, together with an API and an admin website.
 
 | | |
 | --- | --- |
-| **Status** | Complete, version 1.3.0 |
-| **Android app** | [Download LinguaLink-1.3.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.3.0/LinguaLink-1.3.0.apk) · [all releases](https://github.com/kong74909-cell/LingualLink/releases) |
+| **Status** | Complete, version 1.4.0 |
+| **Android app** | [Download LinguaLink-1.4.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.4.0/LinguaLink-1.4.0.apk) · [all releases](https://github.com/kong74909-cell/LingualLink/releases) |
 | **Admin panel** | <https://kong74909-cell.github.io/LingualLink/> (for accounts with the admin role) |
 | **API** | <https://lingualink-api-hctl.onrender.com/api/v1/health> |
 
@@ -39,11 +39,13 @@ no version for iPhone.
 | **Settings** | Light and dark theme, and the app in English, 中文 or Bahasa Melayu |
 | **Admin panel** | Overview, statistics, members, reports, warnings, suspensions, appeals, missions, a check of the course content, announcements, settings and an audit log |
 
-New in 1.3.0: admins can check and correct the course content, and pause
-matching for maintenance with a message in the app. Version 1.2.0 brought nearby
-facilities; 1.1.1 brought account deletion, the country by GPS, learning a
-language you already speak, and a Quick Match that looks first for the kind of
-partner you chose.
+New in 1.4.0: notifications for friend requests, a new friends page, and nearby
+facilities that only list places suited to practising. In version 1.3.0 admins
+could first check and correct the course content, and pause matching for
+maintenance with a message in the app. Version 1.2.0 brought nearby facilities;
+1.1.1 brought account deletion, the country by GPS, learning a language you
+already speak, and a Quick Match that looks first for the kind of partner you
+chose.
 
 [PROGRESS.md](PROGRESS.md) has the project log, the manual tests and ideas for
 later, in Chinese.
