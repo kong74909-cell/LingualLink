@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palette.darkSurface in lib/core/theme/lingua_theme.dart -->
+    <color name="ic_launcher_background">#FF121216</color>
+    <!-- Palette.darkBackground: the app starts dark unless a member chose light -->
+    <color name="launch_background">#FF09090B</color>
+</resources>
