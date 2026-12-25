@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon: the lime "LL" monogram on the dark colour of the app. Android
+     cuts it into the shape of the phone, and from Android 13 it can colour the
+     monochrome layer like the wallpaper. Android 7 uses the pictures in the
+     other mipmap folders, which show the same. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
