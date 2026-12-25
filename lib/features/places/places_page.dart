@@ -328,9 +328,10 @@ class _PlacesMapState extends State<_PlacesMap> {
                   child: const MyDot(),
                 ),
               ),
-            // The nearest and the chosen one are drawn on top.
-            for (final p in state.shown.reversed)
-              if (p != selected) _pin(p, cubit, language, scheme),
+            // The best kinds, the nearest and the chosen one are drawn on top.
+            for (final (_, places) in state.groups.reversed)
+              for (final p in places.reversed)
+                if (p != selected) _pin(p, cubit, language, scheme),
             if (selected != null)
               _pin(selected, cubit, language, scheme, chosen: true),
           ],
@@ -382,20 +383,24 @@ class _PlacesMapState extends State<_PlacesMap> {
   }
 }
 
+/// One kind in full, or the nearest few of every kind.
 class _PlacesList extends StatelessWidget {
   const _PlacesList(this.state);
   final PlacesState state;
 
+  /// How many of each kind stand under [PlacesState.groups].
+  static const _few = 3;
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<PlacesCubit>();
-    final language = context.watch<LanguageCubit>().state;
     final scheme = Theme.of(context).colorScheme;
     final muted = TextStyle(color: scheme.onSurfaceVariant, height: 1.4);
     final shown = state.shown;
     final kinds = {for (final p in state.all!) p.kind};
     return ListView(
-      key: const PageStorageKey('places'),
+      // Another kind or area starts at the top.
+      key: PageStorageKey((state.kind, state.center)),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
       children: [
         if (state.problem != null) ...[
@@ -447,46 +452,23 @@ class _PlacesList extends StatelessWidget {
             style: muted.copyWith(fontSize: 13),
           ),
           const SizedBox(height: 8),
-          Panel(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-              children: [
-                for (final (i, p) in shown.indexed) ...[
-                  if (i > 0) Divider(height: 1, color: scheme.outline),
-                  ListTile(
-                    key: ValueKey('place-${p.id}'),
-                    leading: Icon(p.kind.icon, color: scheme.primary),
-                    title: Text(p.nameIn(language)),
-                    subtitle: Text(
-                      p.address ?? tr(p.kind.one),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          distanceText(state.distanceTo(p)),
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                        if (i == 0)
-                          Text(
-                            tr('Nearest'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: scheme.primary,
-                            ),
-                          ),
-                      ],
-                    ),
-                    onTap: () => cubit.select(p),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          if (state.kind != null || kinds.length == 1)
+            _rows(context, shown)
+          else
+            for (final (i, (kind, places)) in state.groups.indexed) ...[
+              if (i > 0) const SizedBox(height: 18),
+              SectionHeading(
+                tr(kind.many),
+                action: places.length > _few
+                    ? TextButton(
+                        key: ValueKey('all-${kind.name}'),
+                        onPressed: () => cubit.show(kind),
+                        child: Text(tr('See all')),
+                      )
+                    : null,
+              ),
+              _rows(context, places.take(_few)),
+            ],
           const SizedBox(height: 14),
           Text(
             tr(
@@ -497,6 +479,67 @@ class _PlacesList extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _rows(BuildContext context, Iterable<Place> places) {
+    final cubit = context.read<PlacesCubit>();
+    final language = context.watch<LanguageCubit>().state;
+    final scheme = Theme.of(context).colorScheme;
+    return Panel(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        children: [
+          for (final (i, p) in places.indexed) ...[
+            if (i > 0) Divider(height: 1, color: scheme.outline),
+            ListTile(
+              key: ValueKey('place-${p.id}'),
+              leading: Icon(p.kind.icon, color: scheme.primary),
+              title: Text(p.nameIn(language)),
+              subtitle: Row(
+                children: [
+                  if (p.wifi ?? false) ...[
+                    Icon(
+                      Icons.wifi_rounded,
+                      size: 16,
+                      color: scheme.primary,
+                      semanticLabel: tr('Has Wi-Fi'),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Expanded(
+                    child: Text(
+                      p.address ?? tr(p.kind.one),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              trailing: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    distanceText(state.distanceTo(p)),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                  if (p == state.shown.first)
+                    Text(
+                      tr('Nearest'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.primary,
+                      ),
+                    ),
+                ],
+              ),
+              onTap: () => cubit.select(p),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
