@@ -34,6 +34,9 @@ export function databaseError(error) {
   return new Error(`Database error: ${error.message}`);
 }
 
+/** Only sent when a column is chosen, so the lists work before 0019 has been run. */
+const sorting = ({ sort, dir }) => (sort ? { p_sort: sort, p_desc: dir === 'desc' } : {});
+
 function fail(error) {
   throw databaseError(error);
 }
@@ -427,9 +430,9 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       return rpc('admin_overview');
     },
 
-    async adminListUsers({ query, filter, limit, offset }) {
+    async adminListUsers({ query, filter, limit, offset, ...order }) {
       const list = await rpc('admin_list_users', {
-        p_query: query, p_filter: filter, p_limit: limit, p_offset: offset,
+        p_query: query, p_filter: filter, p_limit: limit, p_offset: offset, ...sorting(order),
       });
       return { ...list, users: await withWarnings(list.users) };
     },
@@ -455,12 +458,13 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       });
     },
 
-    adminListReports({ status, priority, limit, offset }) {
+    adminListReports({ status, priority, limit, offset, ...order }) {
       return rpc('admin_list_reports', {
         p_status: status,
         p_priority: priority ?? null,
         p_limit: limit,
         p_offset: offset,
+        ...sorting(order),
       });
     },
 
@@ -471,8 +475,8 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       return { ...report, reported };
     },
 
-    adminListSanctions({ filter, limit, offset }) {
-      return rpc('admin_list_sanctions', { p_filter: filter, p_limit: limit, p_offset: offset });
+    adminListSanctions({ filter, limit, offset, ...order }) {
+      return rpc('admin_list_sanctions', { p_filter: filter, p_limit: limit, p_offset: offset, ...sorting(order) });
     },
 
     adminSuspend({ adminId, userId, reason, duration, note, reportId }) {
@@ -509,8 +513,8 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       });
     },
 
-    adminListAppeals({ filter, limit, offset }) {
-      return rpc('admin_list_appeals', { p_filter: filter, p_limit: limit, p_offset: offset });
+    adminListAppeals({ filter, limit, offset, ...order }) {
+      return rpc('admin_list_appeals', { p_filter: filter, p_limit: limit, p_offset: offset, ...sorting(order) });
     },
 
     adminGetAppeal(appealId) {

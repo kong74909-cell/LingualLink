@@ -1,7 +1,8 @@
 import { CirclePause, Info } from 'lucide-react';
 import { useState } from 'react';
 
-import { Dialog, ErrorNotice, Pill, useLoad, useToast } from '../components/ui.jsx';
+import { Dialog, ErrorNotice, Loading, Pill, useToast } from '../components/ui.jsx';
+import { useAnswer } from '../lib/answers.js';
 import { number, when } from '../lib/format.js';
 
 const MESSAGE = 300;
@@ -10,7 +11,7 @@ const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${number(n)} ${many}`);
 
 /** The "Settings" workspace page: what changes the app for every member. */
 export function Settings({ api }) {
-  const matching = useLoad(() => api.matching(), []);
+  const matching = useAnswer(api, 'matching');
   const [toast, say] = useToast();
   const outdated = matching.error?.code === 'database_outdated';
 
@@ -45,7 +46,7 @@ export function Settings({ api }) {
           }}
         />
       ) : matching.loading ? (
-        <p className="muted">Loading…</p>
+        <Loading />
       ) : null}
       {toast}
     </>

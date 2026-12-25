@@ -1,8 +1,12 @@
 import { Info } from 'lucide-react';
 import { useState } from 'react';
 
-import { Dialog, ErrorNotice, Pager, Person, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import {
+  Dialog, ErrorNotice, ListCard, Loading, Person, Pill, SortedListError, Tabs, useLoad, useToast,
+} from '../components/ui.jsx';
+import { useAnswer } from '../lib/answers.js';
 import { APPEAL_STATE, SANCTION_STATE, date, durationLabel, reasonLabel, when } from '../lib/format.js';
+import { useView } from '../lib/route.js';
 
 const EMPTY = {
   pending: 'No appeals are waiting.',
@@ -11,11 +15,27 @@ const EMPTY = {
   all: 'No appeals yet.',
 };
 
-export function Appeals({ api, appealId, go }) {
-  const [filter, setFilter] = useState('pending');
-  const [page, setPage] = useState(1);
+const COLUMNS = [
+  { key: 'name', label: 'Member' },
+  { key: 'reason', label: 'Suspended for' },
+  { key: 'duration', label: 'Duration' },
+  { key: 'suspended', label: 'Suspended', desc: true },
+  { key: 'sent', label: 'Appeal sent', desc: true },
+  { key: 'earlier', label: 'Earlier suspensions', desc: true },
+  { key: 'status', label: 'Status' },
+];
+
+const FILTERS = { filter: ['pending', 'approved', 'rejected', 'all'] };
+
+export function Appeals({ api, route, go }) {
+  const view = useView(route, go, { filters: FILTERS, columns: COLUMNS });
   const [toast, say] = useToast();
-  const list = useLoad(() => api.appeals({ filter, page }), [filter, page]);
+  const list = useAnswer(
+    api,
+    'appeals',
+    { filter: view.filter, page: view.page, ...view.sort.params },
+    { live: true },
+  );
   const data = list.data;
   const counts = data?.counts;
 
@@ -24,20 +44,17 @@ export function Appeals({ api, appealId, go }) {
       <div className="row">
         <Tabs
           label="Appeal status"
-          value={filter}
+          value={view.filter}
           options={[
             { value: 'pending', label: 'Pending review', count: counts?.pending },
             { value: 'approved', label: 'Approved', count: counts?.approved },
             { value: 'rejected', label: 'Rejected', count: counts?.rejected },
             { value: 'all', label: 'All' },
           ]}
-          onChange={(v) => {
-            setFilter(v);
-            setPage(1);
-          }}
+          onChange={(filter) => view.choose({ filter })}
         />
       </div>
-      {list.error?.code === 'database_outdated' ? (
+      {list.error?.code === 'database_outdated' && !view.sort.key ? (
         <div className="notice error" role="alert">
           <span>
             Appeals need a database update. Run <code>supabase/migrations/0010_appeals.sql</code> in the Supabase SQL
@@ -48,62 +65,45 @@ export function Appeals({ api, appealId, go }) {
           </button>
         </div>
       ) : (
-        <ErrorNotice error={list.error} onRetry={list.reload} />
+        <SortedListError list={list} sort={view.sort} />
       )}
-      <section className="card">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Member</th>
-                <th>Suspended for</th>
-                <th>Duration</th>
-                <th>Suspended</th>
-                <th>Appeal sent</th>
-                <th>Earlier suspensions</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.appeals.map((a) => (
-                <tr key={a.id} className="clickable" onClick={() => go(`/appeals/${a.id}`)}>
-                  <td>
-                    <Person name={a.user.displayName} url={a.user.avatarUrl} />
-                  </td>
-                  <td>{reasonLabel(a.reason)}</td>
-                  <td>{durationLabel(a.duration)}</td>
-                  <td>{date(a.suspendedAt)}</td>
-                  <td>{when(a.sentAt)}</td>
-                  <td className={a.earlier ? 'strong' : undefined}>{a.earlier}</td>
-                  <td>
-                    <Pill tone={APPEAL_STATE[a.state][1]}>{APPEAL_STATE[a.state][0]}</Pill>
-                  </td>
-                  <td className="nowrap" onClick={(e) => e.stopPropagation()}>
-                    <button className="link" type="button" onClick={() => go(`/appeals/${a.id}`)}>
-                      {a.state === 'pending' ? 'Review' : 'View'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {data && data.appeals.length === 0 ? <p className="empty">{EMPTY[filter]}</p> : null}
-        {data ? <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} /> : null}
-        {!data && list.loading ? <p className="empty">Loading…</p> : null}
-      </section>
-      {appealId ? (
+      <ListCard
+        columns={COLUMNS}
+        sort={view.sort}
+        list={list}
+        empty={EMPTY[view.filter]}
+        onPage={view.turn}
+        rows={(data?.appeals ?? []).map((a) => (
+          <tr key={a.id} className="clickable" onClick={() => go(view.path(a.id))}>
+            <td>
+              <Person name={a.user.displayName} url={a.user.avatarUrl} />
+            </td>
+            <td>{reasonLabel(a.reason)}</td>
+            <td>{durationLabel(a.duration)}</td>
+            <td>{date(a.suspendedAt)}</td>
+            <td>{when(a.sentAt)}</td>
+            <td className={a.earlier ? 'strong' : undefined}>{a.earlier}</td>
+            <td>
+              <Pill tone={APPEAL_STATE[a.state][1]}>{APPEAL_STATE[a.state][0]}</Pill>
+            </td>
+            <td className="acts" onClick={(e) => e.stopPropagation()}>
+              <button className="link" type="button" onClick={() => go(view.path(a.id))}>
+                {a.state === 'pending' ? 'Review' : 'View'}
+              </button>
+            </td>
+          </tr>
+        ))}
+      />
+      {route.id ? (
         <AppealDialog
-          key={appealId}
+          key={route.id}
           api={api}
-          id={appealId}
+          id={route.id}
           go={go}
-          onClose={() => go('/appeals')}
+          onClose={() => go(view.path())}
           onDecided={(message) => {
-            go('/appeals');
+            go(view.path());
             say(message);
-            list.reload();
           }}
         />
       ) : null}
@@ -142,7 +142,7 @@ function AppealDialog({ api, id, go, onClose, onDecided }) {
     <Dialog title="Appeal detail" wide onClose={onClose}>
       <ErrorNotice error={error} onRetry={reload} />
       {!appeal ? (
-        error ? null : <p className="muted">Loading…</p>
+        error ? null : <Loading />
       ) : (
         <>
           <div className="row">

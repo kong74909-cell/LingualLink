@@ -2,13 +2,15 @@ import { GraduationCap, PhoneCall, User, Zap } from 'lucide-react';
 import { useState } from 'react';
 
 import { Bars, Columns, Kpi } from '../components/charts.jsx';
-import { ErrorNotice, Tabs, useLoad } from '../components/ui.jsx';
+import { CardsLoading, ErrorNotice, Tabs } from '../components/ui.jsx';
+import { useAnswer } from '../lib/answers.js';
 import { change, dayMonth, dayRange, number } from '../lib/format.js';
+import { useView } from '../lib/route.js';
 
 const RANGES = [
-  { value: 7, label: '7 days' },
-  { value: 30, label: '30 days' },
-  { value: 84, label: '12 weeks' },
+  { value: '7', label: '7 days' },
+  { value: '30', label: '30 days' },
+  { value: '84', label: '12 weeks' },
 ];
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
@@ -34,18 +36,20 @@ function percent(part, whole) {
   return part / whole < 0.01 ? '<1%' : `${Math.floor((part / whole) * 100)}%`;
 }
 
-export function Statistics({ api }) {
-  const [range, setRange] = useState(30);
+export function Statistics({ api, route, go }) {
+  const view = useView(route, go, { filters: { days: ['30', '7', '84'] } });
   const [asTable, setAsTable] = useState(false);
-  const { data, error, loading, reload } = useLoad(
-    () => api.statistics({ days: range, offset: -new Date().getTimezoneOffset() }),
-    [range],
+  const { data, error, loading, old, reload } = useAnswer(
+    api,
+    'statistics',
+    { days: Number(view.days), offset: -new Date().getTimezoneOffset() },
+    { live: true },
   );
 
   return (
     <>
       <div className="row">
-        <Tabs label="Period" value={range} options={RANGES} onChange={setRange} />
+        <Tabs label="Period" value={view.days} options={RANGES} onChange={(days) => view.choose({ days })} />
         <span className="spacer" />
         <button className="btn small" type="button" aria-pressed={asTable} onClick={() => setAsTable((t) => !t)}>
           {asTable ? 'Show charts' : 'Show tables'}
@@ -65,11 +69,11 @@ export function Statistics({ api }) {
         <ErrorNotice error={error} onRetry={reload} />
       )}
       {data ? (
-        <div className={loading ? 'statistics refreshing' : 'statistics'} aria-busy={loading}>
+        <div className={old ? 'statistics refreshing' : 'statistics'} aria-busy={loading}>
           <Numbers data={data} asTable={asTable} reload={reload} />
         </div>
       ) : loading ? (
-        <p className="muted">Loading…</p>
+        <CardsLoading />
       ) : null}
     </>
   );

@@ -1,10 +1,12 @@
 import {
   Ban, BookOpen, ChartColumn, Flag, LogOut, Megaphone, Search, Settings as Gear, Shield, SpellCheck, TrendingUp, User,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import { Avatar, ErrorNotice, Logo, useLoad } from './components/ui.jsx';
+import { Avatar, ErrorNotice, Loading, Logo, PageGuard, useLoad } from './components/ui.jsx';
+import { Answers, createAnswers, forgetful, useAnswer } from './lib/answers.js';
 import { createApi } from './lib/api.js';
+import { useRoute } from './lib/route.js';
 import { Announcements } from './pages/Announcements.jsx';
 import { Appeals } from './pages/Appeals.jsx';
 import { Content } from './pages/Content.jsx';
@@ -17,42 +19,27 @@ import { Suspensions } from './pages/Suspensions.jsx';
 import { Users } from './pages/Users.jsx';
 
 const PAGES = {
-  overview: { title: 'Overview', icon: ChartColumn, group: 'Admin portal' },
-  statistics: { title: 'Statistics', icon: TrendingUp, group: 'Admin portal' },
-  users: { title: 'Manage Users', icon: User, group: 'Admin portal' },
-  reports: { title: 'Feedback & Reports', icon: Flag, group: 'Admin portal' },
-  suspensions: { title: 'Suspensions', icon: Ban, group: 'Admin portal' },
-  appeals: { title: 'Appeals', icon: Shield, group: 'Admin portal' },
-  missions: { title: 'Missions', icon: BookOpen, group: 'Workspace' },
-  content: { title: 'Course Content', icon: SpellCheck, group: 'Workspace' },
-  announcements: { title: 'Announcements', icon: Megaphone, group: 'Workspace' },
-  settings: { title: 'Settings', icon: Gear, group: 'Workspace' },
+  overview: { title: 'Overview', icon: ChartColumn, group: 'Admin portal', Page: Overview },
+  statistics: { title: 'Statistics', icon: TrendingUp, group: 'Admin portal', Page: Statistics },
+  users: { title: 'Manage Users', icon: User, group: 'Admin portal', Page: Users },
+  reports: { title: 'Feedback & Reports', icon: Flag, group: 'Admin portal', Page: Reports },
+  suspensions: { title: 'Suspensions', icon: Ban, group: 'Admin portal', Page: Suspensions },
+  appeals: { title: 'Appeals', icon: Shield, group: 'Admin portal', Page: Appeals },
+  missions: { title: 'Missions', icon: BookOpen, group: 'Workspace', Page: Missions },
+  content: { title: 'Course Content', icon: SpellCheck, group: 'Workspace', Page: Content },
+  announcements: { title: 'Announcements', icon: Megaphone, group: 'Workspace', Page: Announcements },
+  settings: { title: 'Settings', icon: Gear, group: 'Workspace', Page: Settings },
 };
 const GROUPS = [...new Set(Object.values(PAGES).map((p) => p.group))];
 
-/** "#/users/<id>?q=aina" → { page: 'users', id, query: 'aina' }. */
-function parseHash(hash) {
-  const [path, search = ''] = hash.replace(/^#/, '').split('?');
-  const [page, id] = path.split('/').filter(Boolean);
-  return {
-    page: PAGES[page] ? page : 'overview',
-    id: id ?? null,
-    query: new URLSearchParams(search).get('q') ?? '',
-  };
-}
+// Coming back after this long loads the lists on screen again.
+const AWAY = 60_000;
 
-function useRoute() {
-  const [hash, setHash] = useState(window.location.hash);
-  useEffect(() => {
-    const onChange = () => setHash(window.location.hash);
-    window.addEventListener('hashchange', onChange);
-    return () => window.removeEventListener('hashchange', onChange);
-  }, []);
-  const go = useCallback((path) => {
-    window.location.hash = path;
-  }, []);
-  return [parseHash(hash), go];
-}
+const Wait = () => (
+  <div className="center">
+    <Loading />
+  </div>
+);
 
 export function App({ auth, apiUrl = '/api/v1', makeApi = createApi }) {
   const [session, setSession] = useState(undefined);
@@ -70,7 +57,7 @@ export function App({ auth, apiUrl = '/api/v1', makeApi = createApi }) {
   const api = useMemo(() => makeApi({ baseUrl: apiUrl, token: () => auth.token() }), [auth, apiUrl, makeApi]);
   const userId = session?.user?.id;
 
-  if (session === undefined) return <div className="center">Loading…</div>;
+  if (session === undefined) return <Wait />;
   if (!session) return <SignIn auth={auth} />;
   return <Admin key={userId} api={api} auth={auth} />;
 }
@@ -188,21 +175,51 @@ function Admin({ api, auth }) {
       </main>
     );
   }
-  if (!me.data) return <div className="center">Loading…</div>;
-  return <Shell api={api} auth={auth} admin={me.data} />;
+  if (!me.data) return <Wait />;
+  return <Signed api={api} auth={auth} admin={me.data} />;
+}
+
+/** Holds what the API answered to this admin, until they sign out. */
+function Signed({ api, auth, admin }) {
+  const [answers] = useState(createAnswers);
+  const remembered = useMemo(() => forgetful(api, answers), [api, answers]);
+
+  useEffect(() => {
+    let left = Date.now();
+    const onChange = () => {
+      if (document.hidden) left = Date.now();
+      else if (Date.now() - left > AWAY) answers.refresh();
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, [answers]);
+
+  return (
+    <Answers value={answers}>
+      <Shell api={remembered} auth={auth} admin={admin} />
+    </Answers>
+  );
 }
 
 function Shell({ api, auth, admin }) {
-  const [route, go] = useRoute();
-  // Counted apart, so one still shows when the other cannot be loaded.
-  const reports = useLoad(() => api.reports({ status: 'open' }).then((r) => r.counts), [route.page, route.id]);
-  const appeals = useLoad(() => api.appeals({ filter: 'pending' }).then((r) => r.counts), [route.page, route.id]);
+  const [route, go] = useRoute(PAGES);
+  // What the Reports and Appeals pages show first, so there they share one request.
+  const reports = useAnswer(api, 'reports', { status: 'open', page: 1 }, { live: true });
+  const appeals = useAnswer(api, 'appeals', { filter: 'pending', page: 1 }, { live: true });
   const [search, setSearch] = useState('');
-  const page = PAGES[route.page];
+  const { title, Page } = PAGES[route.page];
   const waiting = {
-    reports: [reports.data?.open ?? 0, 'open'],
-    appeals: [appeals.data?.pending ?? 0, 'pending'],
+    reports: [reports.data?.counts.open ?? 0, 'open'],
+    appeals: [appeals.data?.counts.pending ?? 0, 'pending'],
   };
+
+  useEffect(() => {
+    document.title = `${title} · LinguaLink Admin`;
+    window.scrollTo(0, 0);
+    // New ones come in while the admin works, so the numbers are never old for long.
+    for (const list of [reports, appeals]) if (list.at && Date.now() - list.at > AWAY) list.reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title]);
 
   function onSearch(e) {
     e.preventDefault();
@@ -224,20 +241,20 @@ function Shell({ api, auth, admin }) {
             {Object.entries(PAGES)
               .filter(([, p]) => p.group === group)
               .map(([key, p]) => (
-            <a
-              key={key}
-              href={`#/${key}`}
-              title={p.title}
-              aria-current={route.page === key ? 'page' : undefined}
-            >
-              <p.icon size={20} aria-hidden="true" />
-              <span className="label">{p.title}</span>
-              {waiting[key]?.[0] ? (
-                <span className="count" aria-label={waiting[key].join(' ')}>
-                  {waiting[key][0]}
-                </span>
-              ) : null}
-            </a>
+                <a
+                  key={key}
+                  href={`#/${key}`}
+                  title={p.title}
+                  aria-current={route.page === key ? 'page' : undefined}
+                >
+                  <p.icon size={20} aria-hidden="true" />
+                  <span className="label">{p.title}</span>
+                  {waiting[key]?.[0] ? (
+                    <span className="count" aria-label={waiting[key].join(' ')}>
+                      {waiting[key][0]}
+                    </span>
+                  ) : null}
+                </a>
               ))}
           </nav>
         ))}
@@ -255,33 +272,25 @@ function Shell({ api, auth, admin }) {
       </aside>
       <div className="main">
         <header className="header">
-          <h1>{page.title}</h1>
-          <form className="search" onSubmit={onSearch} role="search">
-            <Search size={18} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search members"
-              placeholder="Search members"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </form>
+          <h1>{title}</h1>
+          {/* Manage Users has a search of its own. */}
+          {route.page === 'users' ? null : (
+            <form className="search" onSubmit={onSearch} role="search">
+              <Search size={18} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search members"
+                placeholder="Search members"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </form>
+          )}
         </header>
         <main className="page">
-          {route.page === 'overview' ? <Overview api={api} go={go} /> : null}
-          {route.page === 'statistics' ? <Statistics api={api} /> : null}
-          {route.page === 'users' ? (
-            <Users key={route.query} api={api} query={route.query} userId={route.id} go={go} />
-          ) : null}
-          {route.page === 'reports' ? <Reports api={api} reportId={route.id} go={go} /> : null}
-          {route.page === 'suspensions' ? <Suspensions api={api} go={go} /> : null}
-          {route.page === 'appeals' ? <Appeals api={api} appealId={route.id} go={go} /> : null}
-          {route.page === 'missions' ? <Missions api={api} missionId={route.id} go={go} /> : null}
-          {route.page === 'content' ? <Content api={api} itemKey={route.id} go={go} /> : null}
-          {route.page === 'announcements' ? (
-            <Announcements api={api} announcementId={route.id} go={go} />
-          ) : null}
-          {route.page === 'settings' ? <Settings api={api} /> : null}
+          <PageGuard key={route.page}>
+            <Page api={api} route={route} go={go} />
+          </PageGuard>
         </main>
       </div>
     </div>

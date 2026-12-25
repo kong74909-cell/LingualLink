@@ -36,21 +36,23 @@ export async function testDatabase() {
   }
 
   const signatures = new Map();
-  async function signature(name) {
+  /** Two functions may share a name; the arguments say which one is meant. */
+  async function signature(name, args) {
     if (!signatures.has(name)) {
       const { rows } = await pg.query(
         `select p.proargnames as names, array(select format_type(t, null) from unnest(p.proargtypes) t) as types
            from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = $1`,
         [name],
       );
-      signatures.set(name, rows[0]);
+      signatures.set(name, rows.sort((a, b) => a.types.length - b.types.length));
     }
-    return signatures.get(name);
+    const all = signatures.get(name);
+    return all.find(({ names }) => Object.keys(args).every((arg) => names?.includes(arg))) ?? all[0];
   }
 
   /** Calls a function as Supabase's REST API does: JSON in, JSON out, as a role. */
   async function rpc(name, args = {}, role = 'service_role') {
-    const { names, types } = await signature(name);
+    const { names, types } = await signature(name, args);
     const given = (names ?? []).map((n, i) => [n, types[i]]).filter(([n]) => args[n] !== undefined);
     const from = given.length
       ? `from json_to_record($1::json) as a(${given.map(([n, t]) => `${n} ${t}`).join(', ')})`

@@ -1,9 +1,12 @@
 import { Bell, Info, Megaphone } from 'lucide-react';
 import { useState } from 'react';
 
-import { Dialog, ErrorNotice, Pager, Pill, useLoad, useToast } from '../components/ui.jsx';
+import { Dialog, ErrorNotice, ListCard, Pill, useToast } from '../components/ui.jsx';
+import { useAnswer } from '../lib/answers.js';
 import { ANNOUNCEMENT_STATE, number, when } from '../lib/format.js';
+import { useView } from '../lib/route.js';
 
+const COLUMNS = [{ label: 'Announcement' }, { label: 'Sent' }, { label: 'By' }, { label: 'Status' }];
 const TITLE = 80;
 const BODY = 1000;
 
@@ -11,21 +14,19 @@ const stateOf = (a) => (a.withdrawnAt ? 'withdrawn' : 'sent');
 const membersText = (n) => (n === 1 ? '1 member' : `${number(n)} members`);
 
 /** The "Announcements" workspace page: messages to every member. */
-export function Announcements({ api, announcementId, go }) {
-  const [page, setPage] = useState(1);
+export function Announcements({ api, route, go }) {
+  const view = useView(route, go);
   const [writing, setWriting] = useState(false);
   const [toast, say] = useToast();
-  const list = useLoad(() => api.announcements({ page }), [page]);
+  const list = useAnswer(api, 'announcements', { page: view.page }, { live: true });
   const data = list.data;
   const outdated = list.error?.code === 'database_outdated';
-  const open = data?.announcements.find((a) => a.id === announcementId);
+  const open = data?.announcements.find((a) => a.id === route.id);
 
   function done(message) {
     setWriting(false);
     go('/announcements');
     say(message);
-    if (page === 1) list.reload();
-    else setPage(1);
   }
 
   return (
@@ -53,60 +54,46 @@ export function Announcements({ api, announcementId, go }) {
       ) : (
         <ErrorNotice error={list.error} onRetry={list.reload} />
       )}
-      <section className="card">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Announcement</th>
-                <th>Sent</th>
-                <th>By</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.announcements.map((a) => (
-                <tr key={a.id} className="clickable" onClick={() => go(`/announcements/${a.id}`)}>
-                  <td>
-                    <div className="who">
-                      <div>
-                        <b>{a.title}</b>
-                        <small className="snippet">{a.body}</small>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="nowrap">{when(a.sentAt)}</td>
-                  <td className="nowrap">{a.by ?? 'Former admin'}</td>
-                  <td>
-                    <Pill tone={ANNOUNCEMENT_STATE[stateOf(a)][1]}>{ANNOUNCEMENT_STATE[stateOf(a)][0]}</Pill>
-                  </td>
-                  <td className="nowrap">
-                    <button
-                      className="link"
-                      type="button"
-                      aria-label={`View ${a.title}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        go(`/announcements/${a.id}`);
-                      }}
-                    >
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {data && data.announcements.length === 0 ? <p className="empty">Nothing has been announced yet.</p> : null}
-        {data ? <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} /> : null}
-        {!data && list.loading ? <p className="empty">Loading…</p> : null}
-      </section>
+      <ListCard
+        columns={COLUMNS}
+        list={list}
+        empty="Nothing has been announced yet."
+        onPage={view.turn}
+        rows={(data?.announcements ?? []).map((a) => (
+          <tr key={a.id} className="clickable" onClick={() => go(view.path(a.id))}>
+            <td>
+              <div className="who">
+                <div>
+                  <b>{a.title}</b>
+                  <small className="snippet">{a.body}</small>
+                </div>
+              </div>
+            </td>
+            <td className="nowrap">{when(a.sentAt)}</td>
+            <td className="nowrap">{a.by ?? 'Former admin'}</td>
+            <td>
+              <Pill tone={ANNOUNCEMENT_STATE[stateOf(a)][1]}>{ANNOUNCEMENT_STATE[stateOf(a)][0]}</Pill>
+            </td>
+            <td className="acts">
+              <button
+                className="link"
+                type="button"
+                aria-label={`View ${a.title}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  go(view.path(a.id));
+                }}
+              >
+                View
+              </button>
+            </td>
+          </tr>
+        ))}
+      />
       {writing ? (
         <WriteDialog api={api} members={data?.members ?? 0} onClose={() => setWriting(false)} onDone={done} />
       ) : open ? (
-        <ViewDialog key={open.id} api={api} announcement={open} onClose={() => go('/announcements')} onDone={done} />
+        <ViewDialog key={open.id} api={api} announcement={open} onClose={() => go(view.path())} onDone={done} />
       ) : null}
       {toast}
     </>
@@ -146,7 +133,7 @@ function WriteDialog({ api, members, onClose, onDone }) {
 
   if (checking) {
     return (
-      <Dialog title="Check before sending" onClose={onClose}>
+      <Dialog title="Check before sending" unsaved onClose={onClose}>
         <div className="section">
           <Preview {...announcement} />
           <div className="notice">
@@ -179,7 +166,7 @@ function WriteDialog({ api, members, onClose, onDone }) {
   }
 
   return (
-    <Dialog title="New announcement" onClose={onClose}>
+    <Dialog title="New announcement" unsaved={Boolean(title || body)} onClose={onClose}>
       <form className="section" onSubmit={check}>
         <label className="field">
           Title

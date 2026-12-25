@@ -2,8 +2,12 @@ import { Lock } from 'lucide-react';
 import { useState } from 'react';
 
 import { SuspendDialog, WarnDialog } from '../components/moderation.jsx';
-import { Dialog, ErrorNotice, Pager, Person, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import {
+  Dialog, ErrorNotice, ListCard, Loading, Person, Pill, SortedListError, Tabs, useLoad, useToast,
+} from '../components/ui.jsx';
+import { useAnswer } from '../lib/answers.js';
 import { ACTIONS, EXCHANGES, PRIORITY, REPORT_STATUS, date, duration, reasonLabel, when } from '../lib/format.js';
+import { useView } from '../lib/route.js';
 
 const DONE = {
   reviewing: 'Report marked in review.',
@@ -12,12 +16,26 @@ const DONE = {
   open: 'Report reopened.',
 };
 
-export function Reports({ api, reportId, go }) {
-  const [status, setStatus] = useState('open');
-  const [priority, setPriority] = useState('');
-  const [page, setPage] = useState(1);
+const COLUMNS = [
+  { key: 'reason', label: 'Report' },
+  { key: 'priority', label: 'Priority', desc: true },
+  { label: 'Description' },
+  { key: 'received', label: 'Received', desc: true },
+  { key: 'status', label: 'Status' },
+];
+
+// The usual choice first.
+const FILTERS = { status: ['open', 'resolved', 'dismissed', 'all'], priority: ['', 'high', 'medium', 'low'] };
+
+export function Reports({ api, route, go }) {
+  const view = useView(route, go, { filters: FILTERS, columns: COLUMNS });
   const [toast, say] = useToast();
-  const list = useLoad(() => api.reports({ status, priority, page }), [status, priority, page]);
+  const list = useAnswer(
+    api,
+    'reports',
+    { status: view.status, priority: view.priority, page: view.page, ...view.sort.params },
+    { live: true },
+  );
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
 
@@ -27,7 +45,6 @@ export function Reports({ api, reportId, go }) {
     try {
       await api.setReportStatus(report.id, next);
       say(DONE[next]);
-      list.reload();
     } catch (err) {
       setError(err);
     } finally {
@@ -42,28 +59,22 @@ export function Reports({ api, reportId, go }) {
       <div className="row">
         <Tabs
           label="Report status"
-          value={status}
+          value={view.status}
           options={[
             { value: 'open', label: 'Open reports', count: counts?.open },
             { value: 'resolved', label: 'Resolved', count: counts?.resolved },
             { value: 'dismissed', label: 'Dismissed', count: counts?.dismissed },
             { value: 'all', label: 'All' },
           ]}
-          onChange={(v) => {
-            setStatus(v);
-            setPage(1);
-          }}
+          onChange={(status) => view.choose({ status })}
         />
         <div className="spacer" />
         <select
           className="input"
           style={{ width: 180 }}
           aria-label="Priority"
-          value={priority}
-          onChange={(e) => {
-            setPriority(e.target.value);
-            setPage(1);
-          }}
+          value={view.priority}
+          onChange={(e) => view.choose({ priority: e.target.value })}
         >
           <option value="">All priorities</option>
           <option value="high">High</option>
@@ -71,78 +82,62 @@ export function Reports({ api, reportId, go }) {
           <option value="low">Low</option>
         </select>
       </div>
-      <ErrorNotice error={list.error ?? error} onRetry={list.error ? list.reload : undefined} />
-      <section className="card">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Report</th>
-                <th>Priority</th>
-                <th>Description</th>
-                <th>Received</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.reports.map((r) => {
-                const closed = r.status === 'resolved' || r.status === 'dismissed';
-                return (
-                  <tr key={r.id} className="clickable" onClick={() => go(`/reports/${r.id}`)}>
-                    <td>
-                      <div className="strong">{reasonLabel(r.reason)}</div>
-                      <div className="small">
-                        {r.reporter.id ? r.reporter.displayName || 'Member' : 'Deleted account'} → {r.reported.displayName || 'Member'}
-                      </div>
-                    </td>
-                    <td>
-                      <Pill tone={PRIORITY[r.priority][1]}>{PRIORITY[r.priority][0]}</Pill>
-                    </td>
-                    <td>
-                      <span className="clip">{r.details || 'No details given.'}</span>
-                    </td>
-                    <td>{when(r.createdAt)}</td>
-                    <td>
-                      <Pill tone={REPORT_STATUS[r.status][1]}>{REPORT_STATUS[r.status][0]}</Pill>
-                    </td>
-                    <td className="nowrap" onClick={(e) => e.stopPropagation()}>
-                      <button className="link" type="button" onClick={() => go(`/reports/${r.id}`)}>
-                        View details
-                      </button>
-                      {closed ? null : (
-                        <>
-                          <button className="link" type="button" disabled={busy === r.id} onClick={() => quick(r, 'resolved')}>
-                            Resolve
-                          </button>
-                          <button className="link danger" type="button" disabled={busy === r.id} onClick={() => quick(r, 'dismissed')}>
-                            Dismiss
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {data && data.reports.length === 0 ? (
-          <p className="empty">{status === 'open' ? 'No open reports. Nice and quiet.' : 'No reports here.'}</p>
-        ) : null}
-        {data ? <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} /> : null}
-        {!data && list.loading ? <p className="empty">Loading…</p> : null}
-      </section>
-      {reportId ? (
+      <SortedListError list={list} sort={view.sort} />
+      <ErrorNotice error={error} />
+      <ListCard
+        columns={COLUMNS}
+        sort={view.sort}
+        list={list}
+        empty={view.status === 'open' && !view.priority ? 'No open reports. Nice and quiet.' : 'No reports here.'}
+        onPage={view.turn}
+        rows={(data?.reports ?? []).map((r) => {
+          const closed = r.status === 'resolved' || r.status === 'dismissed';
+          return (
+            <tr key={r.id} className="clickable" onClick={() => go(view.path(r.id))}>
+              <td>
+                <div className="strong">{reasonLabel(r.reason)}</div>
+                <div className="small">
+                  {r.reporter.id ? r.reporter.displayName || 'Member' : 'Deleted account'} → {r.reported.displayName || 'Member'}
+                </div>
+              </td>
+              <td>
+                <Pill tone={PRIORITY[r.priority][1]}>{PRIORITY[r.priority][0]}</Pill>
+              </td>
+              <td>
+                <span className="clip">{r.details || 'No details given.'}</span>
+              </td>
+              <td>{when(r.createdAt)}</td>
+              <td>
+                <Pill tone={REPORT_STATUS[r.status][1]}>{REPORT_STATUS[r.status][0]}</Pill>
+              </td>
+              <td className="acts" onClick={(e) => e.stopPropagation()}>
+                <button className="link" type="button" onClick={() => go(view.path(r.id))}>
+                  View details
+                </button>
+                {closed ? null : (
+                  <>
+                    <button className="link" type="button" disabled={busy === r.id} onClick={() => quick(r, 'resolved')}>
+                      Resolve
+                    </button>
+                    <button className="link danger" type="button" disabled={busy === r.id} onClick={() => quick(r, 'dismissed')}>
+                      Dismiss
+                    </button>
+                  </>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      />
+      {route.id ? (
+        // A window for each report, so one can never be decided while another is on screen.
         <ReportDialog
+          key={route.id}
           api={api}
-          id={reportId}
+          id={route.id}
           go={go}
-          onClose={() => go('/reports')}
-          onChanged={(message) => {
-            say(message);
-            list.reload();
-          }}
+          onClose={() => go(view.path())}
+          onChanged={say}
         />
       ) : null}
       {toast}
@@ -196,7 +191,7 @@ function ReportDialog({ api, id, go, onClose, onChanged }) {
     <Dialog title="Report detail" wide onClose={onClose}>
       <ErrorNotice error={error} onRetry={reload} />
       {!report ? (
-        error ? null : <p className="muted">Loading…</p>
+        error ? null : <Loading />
       ) : (
         <>
           <div className="row">

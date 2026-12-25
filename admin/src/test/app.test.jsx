@@ -1,12 +1,14 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App.jsx';
 import { ticks } from '../components/charts.jsx';
-import { ApiError } from '../lib/api.js';
+import { createAnswers, forgetful } from '../lib/answers.js';
+import { ApiError, CHANGES, createApi } from '../lib/api.js';
 import { contentPolicy } from '../lib/content-policy.js';
 import { framed } from '../lib/framed.js';
+import { supabaseAuth } from '../lib/supabase.js';
 import { points } from '../pages/Statistics.jsx';
 
 const MEMBER = {
@@ -713,6 +715,317 @@ describe('Appeals', () => {
   });
 });
 
+describe('Sorting', () => {
+  const heading = (name) => screen.getByRole('columnheader', { name });
+
+  it('sorts members one way, the other way and back to the usual order', async () => {
+    const users = vi.fn(async ({ page }) => ({ total: 45, page, pageSize: 20, users: [MEMBER] }));
+    const { user } = start({ api: fakeApi({ users }), hash: '#/users' });
+    await screen.findByText('sofia@example.com');
+    expect(users).toHaveBeenLastCalledWith({ q: '', filter: 'all', page: 1 });
+
+    await user.click(screen.getByRole('button', { name: /Next/ }));
+    expect(users).toHaveBeenLastCalledWith({ q: '', filter: 'all', page: 2 });
+
+    // The most reports first, from the first page.
+    await user.click(screen.getByRole('button', { name: 'Open reports' }));
+    expect(users).toHaveBeenLastCalledWith({ q: '', filter: 'all', page: 1, sort: 'reports', dir: 'desc' });
+    expect(heading('Open reports').getAttribute('aria-sort')).toBe('descending');
+
+    await user.click(screen.getByRole('button', { name: 'Open reports' }));
+    expect(users).toHaveBeenLastCalledWith({ q: '', filter: 'all', page: 1, sort: 'reports', dir: 'asc' });
+    expect(heading('Open reports').getAttribute('aria-sort')).toBe('ascending');
+
+    await user.click(screen.getByRole('button', { name: 'Open reports' }));
+    expect(users).toHaveBeenLastCalledWith({ q: '', filter: 'all', page: 1 });
+    expect(heading('Open reports').hasAttribute('aria-sort')).toBe(false);
+
+    // Names start at A, and the order stays when the filter changes.
+    await user.click(screen.getByRole('button', { name: 'Member' }));
+    await user.click(screen.getByRole('button', { name: 'Suspended' }));
+    expect(users).toHaveBeenLastCalledWith({ q: '', filter: 'suspended', page: 1, sort: 'name', dir: 'asc' });
+  });
+
+  it.each([
+    ['reports', 'Received', { sort: 'received', dir: 'desc' }],
+    ['suspensions', 'Ends', { sort: 'ends', dir: 'asc' }],
+    ['appeals', 'Earlier suspensions', { sort: 'earlier', dir: 'desc' }],
+  ])('sorts %s by a column', async (name, column, params) => {
+    const { api, user } = start({ hash: `#/${name}` });
+    await user.click(await screen.findByRole('button', { name: column }));
+    expect(api[name]).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, ...params }));
+  });
+
+  it('names the migration when the database cannot sort yet, and goes back to the usual order', async () => {
+    const reports = vi.fn(async ({ sort }) => {
+      if (sort) throw new ApiError(503, 'database_outdated', 'The LinguaLink database needs an update.');
+      return fakeApi().reports();
+    });
+    const { user } = start({ api: fakeApi({ reports }), hash: '#/reports' });
+    expect(await screen.findByText('Kept insulting me after I asked them to stop.')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Priority' }));
+    expect(await screen.findByText('supabase/migrations/0019_admin_lists.sql')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Usual order' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(await screen.findByText('Kept insulting me after I asked them to stop.')).toBeTruthy();
+  });
+
+  it('keeps what can be done with a row in the last column of every table', async () => {
+    const pages = ['overview', 'users', 'reports', 'appeals', 'missions', 'announcements'];
+    const { container } = render(<App auth={fakeAuth()} makeApi={() => fakeApi()} />);
+    for (const page of pages) {
+      act(() => {
+        window.location.hash = `#/${page}`;
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      await waitFor(() => expect(container.querySelector('td.acts button'), page).toBeTruthy());
+      for (const row of container.querySelectorAll('tr')) expect(row.lastElementChild.className, page).toBe('acts');
+    }
+  });
+});
+
+/** An answer that arrives when the test says so. */
+function later() {
+  let settle;
+  const promise = new Promise((resolve, reject) => {
+    settle = { resolve, reject };
+  });
+  return { promise, ...settle };
+}
+
+const visit = (path) =>
+  act(async () => {
+    window.location.hash = `#${path}`;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+
+describe('Moving around', () => {
+  const TEXT = 'Kept insulting me after I asked them to stop.';
+
+  it('shows a page that was open before at once, and brings it up to date', async () => {
+    const answers = [Promise.resolve({ total: 1, page: 1, pageSize: 20, users: [MEMBER] })];
+    const again = later();
+    answers.push(again.promise);
+    const { api } = start({ api: fakeApi({ users: vi.fn(() => answers.shift()) }), hash: '#/users' });
+    await screen.findByText('sofia@example.com');
+
+    await visit('/settings');
+    expect(screen.queryByText('sofia@example.com')).toBeNull();
+    await visit('/users');
+    expect(screen.getByText('sofia@example.com')).toBeTruthy();
+    expect(api.users).toHaveBeenCalledTimes(2);
+
+    const renamed = { ...MEMBER, email: 'new@example.com' };
+    await act(async () => again.resolve({ total: 1, page: 1, pageSize: 20, users: [renamed] }));
+    expect(screen.getByText('new@example.com')).toBeTruthy();
+  });
+
+  it('asks once for what the menu and the page both show', async () => {
+    const { api } = start({ hash: '#/reports' });
+    await screen.findByText(TEXT);
+    expect(api.reports).toHaveBeenCalledTimes(1);
+    await visit('/appeals');
+    await screen.findByText('Sofia');
+    expect(api.reports).toHaveBeenCalledTimes(1);
+    // Once for the menu when the panel opened, once for the page now.
+    expect(api.appeals).toHaveBeenCalledTimes(2);
+  });
+
+  it('never shows an answer from before a change', async () => {
+    const { api, user } = start({ hash: '#/users' });
+    await screen.findByText('sofia@example.com');
+    await visit('/reports');
+    await user.click(await screen.findByRole('button', { name: 'Resolve' }));
+    expect(await screen.findByText('Report resolved.')).toBeTruthy();
+    // For the menu, for the page, and again after the change.
+    expect(api.reports).toHaveBeenCalledTimes(3);
+
+    // The member's open reports are different now, so the old rows are not shown.
+    const answer = later();
+    api.users.mockImplementationOnce(() => answer.promise);
+    await visit('/users');
+    expect(screen.queryByText('sofia@example.com')).toBeNull();
+    await act(async () => answer.resolve({ total: 1, page: 1, pageSize: 20, users: [{ ...MEMBER, openReports: 0 }] }));
+    expect(screen.getByText('sofia@example.com')).toBeTruthy();
+  });
+
+  it('forgets an answer that was still on its way during a change', async () => {
+    const slow = later();
+    const answers = createAnswers();
+    const api = forgetful({ setReportStatus: async () => null }, answers);
+    const loading = answers.load('users', () => slow.promise);
+    await api.setReportStatus('report-1', 'resolved');
+    slow.resolve('from before');
+    await loading;
+    expect(answers.get('users')).toBeUndefined();
+  });
+
+  it('knows for every call whether it changes something', () => {
+    const api = createApi({ baseUrl: '', token: async () => 'token' });
+    const reads = [
+      'me', 'overview', 'statistics', 'users', 'user', 'reports', 'report', 'suspensions', 'appeals', 'appeal',
+      'announcements', 'matching', 'content', 'contentHistory', 'missions', 'mission',
+    ];
+    expect([...reads, ...Object.keys(CHANGES)].sort()).toEqual(Object.keys(api).sort());
+  });
+
+  it('comes back to the same filter, order and page', async () => {
+    const users = vi.fn(async ({ page }) => ({ total: 45, page, pageSize: 20, users: [MEMBER] }));
+    const { user } = start({ api: fakeApi({ users }), hash: '#/users' });
+    await user.click(await screen.findByRole('button', { name: 'Active' }));
+    await user.click(screen.getByRole('button', { name: 'Joined' }));
+    await user.click(await screen.findByRole('button', { name: /Next/ }));
+    const list = '#/users?filter=active&page=2&sort=joined&dir=desc';
+    expect(window.location.hash).toBe(list);
+
+    await user.click(await screen.findByRole('button', { name: 'View' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Member details' });
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(window.location.hash).toBe(list);
+    expect(users).toHaveBeenLastCalledWith({ q: '', filter: 'active', page: 2, sort: 'joined', dir: 'desc' });
+
+    // The menu starts afresh, and nonsense in the address does no harm.
+    await visit('/users');
+    expect(users).toHaveBeenLastCalledWith({ q: '', filter: 'all', page: 1 });
+    await visit('/users?filter=nobody&page=-3&sort=password&dir=desc');
+    expect(users).toHaveBeenLastCalledWith({ q: '', filter: 'all', page: 1 });
+  });
+
+  it('goes to the last page when the page it is on is gone', async () => {
+    const users = vi.fn(async ({ page }) => ({
+      total: 20, page, pageSize: 20, users: page === 1 ? [MEMBER] : [],
+    }));
+    start({ api: fakeApi({ users }), hash: '#/users?page=2' });
+    expect(await screen.findByText('sofia@example.com')).toBeTruthy();
+    expect(window.location.hash).toBe('#/users');
+  });
+
+  it('clears a search with the box, which keeps the focus', async () => {
+    const { api, user } = start({ hash: '#/users?q=sof' });
+    const box = await screen.findByRole('searchbox', { name: 'Search by name or email' });
+    expect(box.value).toBe('sof');
+    await user.clear(box);
+    expect(api.users).toHaveBeenLastCalledWith({ q: '', filter: 'all', page: 1 });
+    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search by name or email' }));
+  });
+
+  it('loads again when the admin comes back after a while', async () => {
+    const { api } = start({ hash: '#/reports' });
+    await screen.findByText(TEXT);
+    const now = vi.spyOn(Date, 'now');
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    const turn = (away, ms) =>
+      act(async () => {
+        now.mockReturnValue(ms);
+        hidden.mockReturnValue(away);
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    try {
+      await turn(true, 1_000_000);
+      await turn(false, 1_030_000);
+      expect(api.reports).toHaveBeenCalledTimes(1);
+      await turn(true, 1_040_000);
+      await turn(false, 1_110_000);
+      expect(api.reports).toHaveBeenCalledTimes(2);
+    } finally {
+      now.mockRestore();
+      hidden.mockRestore();
+    }
+  });
+
+  it('names the page in the tab, and opens a page from its number', async () => {
+    const { user } = start();
+    await user.click(await screen.findByRole('link', { name: /Suspended accounts/ }));
+    await waitFor(() => expect(document.title).toBe('Suspensions · LinguaLink Admin'));
+  });
+
+  it('says why the first answer takes long', async () => {
+    vi.useFakeTimers();
+    try {
+      start({ api: fakeApi({ overview: vi.fn(() => new Promise(() => {})) }) });
+      // Signing in and asking who this is come first.
+      for (let i = 0; i < 3; i++) await act(() => vi.advanceTimersByTimeAsync(1));
+      await act(() => vi.advanceTimersByTimeAsync(4000));
+      expect(screen.getByRole('status').textContent).toBe('Loading…');
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(screen.getByRole('status').textContent).toContain('may need a minute to start');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the menu when a page breaks', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      start({ api: fakeApi({ overview: vi.fn(async () => ({})) }) });
+      expect(await screen.findByText(/This page could not be shown/)).toBeTruthy();
+      await visit('/users');
+      expect(await screen.findByText('sofia@example.com')).toBeTruthy();
+    } finally {
+      quiet.mockRestore();
+    }
+  });
+});
+
+describe('Windows', () => {
+  async function suspending() {
+    const started = start({ hash: '#/users' });
+    const button = await screen.findByRole('button', { name: 'Suspend' });
+    await started.user.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Suspend account' });
+    return { ...started, button, dialog, note: within(dialog).getByRole('textbox') };
+  }
+
+  it('asks before throwing away what was typed', async () => {
+    const { user, dialog, note } = await suspending();
+    await user.type(note, 'Sent links');
+    await user.keyboard('{Escape}');
+    await user.click(within(dialog).getByRole('button', { name: 'Keep writing' }));
+    expect(note.value).toBe('Sent links');
+    expect(document.activeElement).toBe(note);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Discard' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes at once when nothing was typed, and goes back to the button', async () => {
+    const { user, button } = await suspending();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('keeps Tab inside', async () => {
+    const { user, dialog } = await suspending();
+    for (let i = 0; i < 14; i++) {
+      await user.tab({ shift: i > 9 });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+  });
+
+  it('leaves the cursor where it is when the page behind loads again', async () => {
+    const { user, note } = await suspending();
+    await user.type(note, 'Sent');
+    await visit('/users?filter=active');
+    expect(document.activeElement).toBe(note);
+  });
+
+  it('keeps an announcement that is only being checked', async () => {
+    const { user } = start({ hash: '#/announcements' });
+    const open = await screen.findByRole('button', { name: 'New announcement' });
+    await waitFor(() => expect(open.disabled).toBe(false));
+    await user.click(open);
+    await user.type(screen.getByLabelText('Title'), 'Hello');
+    await user.type(screen.getByLabelText(/^Announcement/), 'New lessons.');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByRole('dialog', { name: 'Check before sending' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Keep writing' })).toBeTruthy();
+  });
+});
+
 describe('Missions', () => {
   it('lists missions and decks, filtered by status and sorted by a column', async () => {
     const { user } = start({ hash: '#/missions' });
@@ -1229,6 +1542,45 @@ describe('Warnings', () => {
     expect(await screen.findByText('supabase/migrations/0014_warnings.sql')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Suspend account' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Warn member' })).toBeNull();
+  });
+});
+
+describe('Supabase', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  it('signs in with the public key, remembers it, and signs out', async () => {
+    const user = { id: 'admin-1', email: 'nadia@example.com' };
+    const fetch = vi.fn(async () =>
+      Response.json({ access_token: 'token-1', refresh_token: 'r-1', token_type: 'bearer', expires_in: 3600, user }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const auth = supabaseAuth({ url: 'https://example.supabase.co/', key: 'sb_publishable_example' });
+    const seen = [];
+    const stop = auth.onChange((session) => seen.push(session?.user.id ?? null));
+    expect(await auth.token()).toBeNull();
+
+    await auth.signIn(user.email, 'right');
+    const [address, { method, headers, body }] = fetch.mock.calls[0];
+    expect(String(address)).toBe('https://example.supabase.co/auth/v1/token?grant_type=password');
+    expect(method).toBe('POST');
+    expect(new Headers(headers).get('apikey')).toBe('sb_publishable_example');
+    expect(JSON.parse(body)).toMatchObject({ email: user.email, password: 'right' });
+    expect(await auth.token()).toBe('token-1');
+    // Under the name it always had, so nobody has to sign in again.
+    expect(window.localStorage.getItem('lingualink-admin')).toContain('token-1');
+
+    fetch.mockImplementation(async () => new Response(null, { status: 204 }));
+    await auth.signOut();
+    expect(await auth.token()).toBeNull();
+    expect(seen.at(-1)).toBeNull();
+    stop();
+  });
+
+  it('says what is missing when it is not set up', () => {
+    expect(() => supabaseAuth({ url: '', key: '' })).toThrow('Supabase is not configured');
   });
 });
 

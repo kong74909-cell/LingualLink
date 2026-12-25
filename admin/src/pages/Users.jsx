@@ -1,14 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { LiftDialog, SuspendDialog, WarnDialog } from '../components/moderation.jsx';
-import { Avatar, Dialog, ErrorNotice, Pager, Person, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import {
+  Avatar, Dialog, ErrorNotice, ListCard, Loading, Person, Pill, SortedListError, Tabs, useLoad, useToast,
+} from '../components/ui.jsx';
+import { useAnswer } from '../lib/answers.js';
 import { PRIORITY, REPORT_STATUS, SANCTION_STATE, date, durationLabel, reasonLabel, when } from '../lib/format.js';
+import { useView } from '../lib/route.js';
 
 const FILTERS = [
   { value: 'all', label: 'All' },
   { value: 'active', label: 'Active' },
   { value: 'suspended', label: 'Suspended' },
   { value: 'admins', label: 'Admins' },
+];
+
+const COLUMNS = [
+  { key: 'name', label: 'Member' },
+  { label: 'Learning' },
+  { key: 'role', label: 'Role' },
+  { key: 'status', label: 'Status', desc: true },
+  { key: 'reports', label: 'Open reports', desc: true },
+  { key: 'warnings', label: 'Warnings', desc: true },
+  { key: 'joined', label: 'Joined', desc: true },
 ];
 
 export function StatusPill({ user }) {
@@ -18,25 +32,30 @@ export function StatusPill({ user }) {
   return <Pill tone="lime">Active</Pill>;
 }
 
-export function Users({ api, query, userId, go }) {
-  const [filter, setFilter] = useState('all');
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState(query ?? '');
+export function Users({ api, route, go }) {
+  const query = route.params.q ?? '';
+  const view = useView(route, go, { filters: { filter: FILTERS.map((f) => f.value) }, columns: COLUMNS });
+  const [search, setSearch] = useState(query);
+  // Back, or a search from another place, also changes the box.
+  useEffect(() => setSearch(query), [query]);
   const [action, setAction] = useState(null);
   const [toast, say] = useToast();
-  const list = useLoad(() => api.users({ q: query, filter, page }), [query, filter, page]);
-  const suffix = query ? `?q=${encodeURIComponent(query)}` : '';
+  const list = useAnswer(
+    api,
+    'users',
+    { q: query, filter: view.filter, page: view.page, ...view.sort.params },
+    { live: true },
+  );
+  const find = (text) => go(view.path(null, { q: text, page: 1 }));
 
   function done(message) {
     setAction(null);
     say(message);
-    list.reload();
   }
 
   function onSearch(e) {
     e.preventDefault();
-    setPage(1);
-    go(search.trim() ? `/users?q=${encodeURIComponent(search.trim())}` : '/users');
+    find(search.trim());
   }
 
   const data = list.data;
@@ -45,12 +64,9 @@ export function Users({ api, query, userId, go }) {
       <div className="row">
         <Tabs
           label="Filter members"
-          value={filter}
+          value={view.filter}
           options={FILTERS}
-          onChange={(v) => {
-            setFilter(v);
-            setPage(1);
-          }}
+          onChange={(filter) => view.choose({ filter })}
         />
         <div className="spacer" />
         <form className="row" onSubmit={onSearch} role="search">
@@ -61,78 +77,62 @@ export function Users({ api, query, userId, go }) {
             aria-label="Search by name or email"
             placeholder="Search by name or email"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              // The X in the box shows everyone again.
+              if (!e.target.value && query) find('');
+            }}
           />
           <button className="btn" type="submit">
             Search
           </button>
         </form>
       </div>
-      <ErrorNotice error={list.error} onRetry={list.reload} />
-      <section className="card">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Member</th>
-                <th>Learning</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Open reports</th>
-                <th>Warnings</th>
-                <th>Joined</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.users.map((u) => (
-                <tr key={u.id} className="clickable" onClick={() => go(`/users/${u.id}${suffix}`)}>
-                  <td>
-                    <Person name={u.displayName} sub={u.email} url={u.avatarUrl} />
-                  </td>
-                  <td>{u.learning.length ? u.learning.join(', ') : u.onboarded ? '—' : 'Not onboarded'}</td>
-                  <td>{u.role === 'admin' ? 'Admin' : 'Learner'}</td>
-                  <td>
-                    <StatusPill user={u} />
-                  </td>
-                  <td className={u.openReports ? 'strong' : undefined}>{u.openReports}</td>
-                  <td className={u.warnings ? 'strong' : undefined}>{u.warnings ?? '—'}</td>
-                  <td>{date(u.joinedAt)}</td>
-                  <td className="nowrap" onClick={(e) => e.stopPropagation()}>
-                    <button className="link" type="button" onClick={() => go(`/users/${u.id}${suffix}`)}>
-                      View
-                    </button>
-                    {u.role === 'admin' ? null : u.status === 'suspended' ? (
-                      <button className="link" type="button" onClick={() => setAction({ kind: 'lift', user: u })}>
-                        Lift
-                      </button>
-                    ) : (
-                      <button className="link danger" type="button" onClick={() => setAction({ kind: 'suspend', user: u })}>
-                        Suspend
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {data && data.users.length === 0 ? (
-          <p className="empty">{query ? `No members match "${query}".` : 'No members here.'}</p>
-        ) : null}
-        {data ? <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} /> : null}
-        {!data && list.loading ? <p className="empty">Loading…</p> : null}
-      </section>
-      {userId ? (
+      <SortedListError list={list} sort={view.sort} />
+      <ListCard
+        columns={COLUMNS}
+        sort={view.sort}
+        list={list}
+        empty={query ? `No members match "${query}".` : 'No members here.'}
+        onPage={view.turn}
+        rows={(data?.users ?? []).map((u) => (
+          <tr key={u.id} className="clickable" onClick={() => go(view.path(u.id))}>
+            <td>
+              <Person name={u.displayName} sub={u.email} url={u.avatarUrl} />
+            </td>
+            <td>{u.learning.length ? u.learning.join(', ') : u.onboarded ? '—' : 'Not onboarded'}</td>
+            <td>{u.role === 'admin' ? 'Admin' : 'Learner'}</td>
+            <td>
+              <StatusPill user={u} />
+            </td>
+            <td className={u.openReports ? 'strong' : undefined}>{u.openReports}</td>
+            <td className={u.warnings ? 'strong' : undefined}>{u.warnings ?? '—'}</td>
+            <td>{date(u.joinedAt)}</td>
+            <td className="acts" onClick={(e) => e.stopPropagation()}>
+              <button className="link" type="button" onClick={() => go(view.path(u.id))}>
+                View
+              </button>
+              {u.role === 'admin' ? null : u.status === 'suspended' ? (
+                <button className="link" type="button" onClick={() => setAction({ kind: 'lift', user: u })}>
+                  Lift
+                </button>
+              ) : (
+                <button className="link danger" type="button" onClick={() => setAction({ kind: 'suspend', user: u })}>
+                  Suspend
+                </button>
+              )}
+            </td>
+          </tr>
+        ))}
+      />
+      {route.id ? (
         <UserDialog
+          key={route.id}
           api={api}
-          id={userId}
+          id={route.id}
           go={go}
-          onClose={() => go(`/users${suffix}`)}
-          onChanged={(message) => {
-            say(message);
-            list.reload();
-          }}
+          onClose={() => go(view.path())}
+          onChanged={say}
         />
       ) : null}
       {action?.kind === 'suspend' ? (
@@ -170,7 +170,7 @@ function UserDialog({ api, id, go, onClose, onChanged }) {
     <Dialog title="Member details" wide onClose={onClose}>
       <ErrorNotice error={error} onRetry={reload} />
       {!user ? (
-        error ? null : <p className="muted">Loading…</p>
+        error ? null : <Loading />
       ) : (
         <>
           <div className="row">

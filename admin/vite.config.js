@@ -39,6 +39,10 @@ export default defineConfig(({ mode }) => {
             },
             injectTo: 'head-prepend',
           },
+          // The first question to the API waits for the scripts; the connection need not.
+          ...(/^https:/.test(env.VITE_API_URL ?? '')
+            ? [{ tag: 'link', attrs: { rel: 'preconnect', href: new URL(env.VITE_API_URL).origin, crossorigin: true } }]
+            : []),
         ],
       },
     ],
