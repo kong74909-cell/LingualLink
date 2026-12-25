@@ -1,9 +1,26 @@
 /* Colours, radii and type follow the "Admin Web" board in the Figma file. */
+
+/*
+ * Inter, cut from assets/Inter.ttf in two: nearly every page needs only
+ * "latin". A name in Greek, in Cyrillic or with rarer accents makes the browser
+ * fetch "more" as well.
+ */
 @font-face {
   font-family: 'Inter';
-  src: url('/fonts/Inter.ttf') format('truetype');
+  src: url('/fonts/Inter-more.woff2') format('woff2');
   font-weight: 100 900;
   font-display: swap;
+  unicode-range: U+100-52F, U+E3F, U+1D00-1FFE, U+2070-218F, U+2194-2298;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122,
+    U+2190-2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
@@ -37,6 +54,20 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+/*
+ * The space of the scrollbar is always kept, so nothing jumps sideways when a
+ * page is short or a window opens. The header's colour goes on in it.
+ */
+html {
+  background: linear-gradient(var(--chrome) 64px, var(--bg) 64px) fixed;
+  scrollbar-gutter: stable;
+}
+
+/* The page behind a window stays where it is. */
+html:has(.scrim) {
+  overflow: hidden;
 }
 
 body {
@@ -89,7 +120,8 @@ a {
   display: flex;
   flex-direction: column;
   padding: 32px 16px 24px;
-  overflow-y: auto;
+  overflow: hidden auto;
+  scrollbar-width: thin;
   background: var(--chrome);
 }
 
@@ -256,6 +288,48 @@ h3 {
   font-size: 12px;
 }
 
+/* Loading ----------------------------------------------------------------- */
+
+.loading {
+  margin: 0;
+  color: var(--muted);
+}
+
+.card > .loading {
+  padding: 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* A quick answer does not need the word: it only shows when it takes longer. */
+.loading,
+.bone {
+  animation: appear 0.2s 0.25s backwards;
+}
+
+.bone {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line);
+}
+
+.bone.tall {
+  height: 26px;
+  margin: 18px 0 16px;
+}
+
+.bone.block {
+  height: 180px;
+  margin-top: 22px;
+  border-radius: 12px;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Cards ------------------------------------------------------------------- */
 
 .card {
@@ -284,6 +358,14 @@ h3 {
 
 .kpi {
   padding: 22px 20px;
+}
+
+a.kpi {
+  color: inherit;
+}
+
+a.kpi:hover {
+  border-color: var(--muted);
 }
 
 .kpi .top {
@@ -514,14 +596,34 @@ h3 {
   overflow-x: auto;
 }
 
+/* The rows from before, while the ones asked for load. */
+.table-wrap tbody,
+.statistics {
+  transition: opacity 0.15s;
+}
+
+.table-wrap.old tbody {
+  opacity: 0.55;
+}
+
+/* The table keeps to the card's round corners. */
+.card > .table-wrap:first-child {
+  border-radius: 19px 19px 0 0;
+}
+
+.card > .table-wrap:last-child {
+  border-radius: 0 0 19px 19px;
+}
+
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 th {
   height: 44px;
-  padding: 0 16px;
+  padding: 0 12px;
   background: var(--chrome);
   color: var(--muted);
   font-size: 12px;
@@ -532,14 +634,31 @@ th {
 
 td {
   height: 56px;
-  padding: 8px 16px;
+  padding: 8px 12px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   vertical-align: middle;
 }
 
+th:first-child,
+td:first-child {
+  padding-left: 16px;
+}
+
 td.nowrap {
   white-space: nowrap;
+}
+
+/* What can be done with a row stays in view when the table is too wide. */
+.acts {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  white-space: nowrap;
+}
+
+td.acts {
+  background: var(--card);
 }
 
 td.strong,
@@ -573,6 +692,18 @@ tr.clickable:hover td {
   display: block;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* A long name or address ends in "…" in a table; the member's page has all of it. */
+td .person > div {
+  max-width: 170px;
+}
+
+td .person b,
+td .person small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .clip {
@@ -776,7 +907,13 @@ th .sort {
   background: none;
   color: inherit;
   font: inherit;
+  text-align: left;
+  white-space: normal;
   cursor: pointer;
+}
+
+th .sort svg {
+  flex: none;
 }
 
 th[aria-sort] .sort {
@@ -939,10 +1076,15 @@ th[aria-sort] .sort {
   max-height: calc(100vh - 48px);
   overflow-y: auto;
   padding: 26px;
+  scroll-padding: 26px 0 90px;
   border: 1px solid var(--line);
   border-radius: 20px;
   background: var(--card);
   box-shadow: 0 24px 80px rgb(0 0 0 / 0.5);
+}
+
+.dialog:focus {
+  outline: none;
 }
 
 .dialog.wide {
@@ -978,6 +1120,17 @@ th[aria-sort] .sort {
   flex-wrap: wrap;
 }
 
+/* The buttons that end a window stay in view while a long one scrolls. */
+.dialog > .actions:last-child,
+.dialog > .section:last-child > .actions:last-child {
+  position: sticky;
+  bottom: -26px;
+  margin: -6px -26px -26px;
+  padding: 14px 26px 26px;
+  background: var(--card);
+  box-shadow: 0 -10px 10px -4px var(--card);
+}
+
 .section {
   display: grid;
   gap: 12px;
@@ -994,6 +1147,13 @@ th[aria-sort] .sort {
   color: var(--bg);
   font-weight: 600;
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
 }
 
 /* Sign in ----------------------------------------------------------------- */
@@ -1023,6 +1183,14 @@ th[aria-sort] .sort {
   place-items: center;
   min-height: 100%;
   color: var(--muted);
+}
+
+@media (max-width: 1300px) {
+  .acts {
+    box-shadow:
+      -1px 0 0 var(--line),
+      -12px 0 12px -6px rgb(0 0 0 / 0.5);
+  }
 }
 
 @media (max-width: 1100px) {
@@ -1106,10 +1274,16 @@ th[aria-sort] .sort {
   .kpis {
     grid-template-columns: 1fr;
   }
+
+  .acts .link {
+    display: block;
+    margin-left: 0;
+    text-align: left;
+  }
 }
 
 /* Short windows, such as a laptop's: every page and Log out stay in view. */
-@media (max-height: 860px) {
+@media (max-height: 1000px) {
   .sidebar {
     padding-top: 20px;
     padding-bottom: 16px;
@@ -1232,17 +1406,6 @@ th[aria-sort] .sort {
   .texts th,
   .texts td {
     padding-inline: 8px;
-  }
-
-  .texts td.nowrap {
-    white-space: normal;
-  }
-
-  .texts td .link {
-    display: block;
-    margin-left: 0;
-    text-align: left;
-    white-space: normal;
   }
 }
 

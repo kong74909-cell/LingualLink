@@ -1,7 +1,8 @@
 import { Check, ChevronDown, ChevronRight, Flag, Info, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { Dialog, ErrorNotice, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { Dialog, ErrorNotice, Loading, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { useAnswer } from '../lib/answers.js';
 import { KINDS, LEVELS, MISSION_STATUS, when } from '../lib/format.js';
 import { COURSE_FIELDS, beforeLines, isFlagged, linesOf, matches, stateOf, toForm } from '../lib/content.js';
 
@@ -16,8 +17,9 @@ const nameOf = (item) => item.title ?? item.texts.en.text;
  * The "Course Content" workspace page: every text learners can read, checked
  * one language at a time, because nobody reads all of them.
  */
-export function Content({ api, itemKey, go }) {
-  const content = useLoad(() => api.content(), []);
+export function Content({ api, route, go }) {
+  const itemKey = route.id;
+  const content = useAnswer(api, 'content');
   const [chosen, setChosen] = useState(() => window.localStorage.getItem(LANGUAGE) ?? 'en');
   const [level, setLevel] = useState('all');
   const [show, setShow] = useState('all');
@@ -177,7 +179,7 @@ export function Content({ api, itemKey, go }) {
       ) : null}
       <ErrorNotice error={content.error} onRetry={content.reload} />
       <ErrorNotice error={error} />
-      {!content.data && content.loading ? <p className="muted">Loading…</p> : null}
+      {!content.data && content.loading ? <Loading /> : null}
       {content.data && groups.length === 0 ? (
         <section className="card">
           <p className="empty">
@@ -269,7 +271,7 @@ function Group({ group, language, languageName, open, fixed, busy, onToggle, onM
                   <th>{languageName}</th>
                   {language === 'en' ? null : <th>English</th>}
                   <th>Check</th>
-                  <th>Actions</th>
+                  <th className="acts">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -337,7 +339,7 @@ function Row({ item, language, busy, onMark, onAsk, onOpen }) {
         ) : null}
         {state === 'change' ? <div className="small note">{text.review.note}</div> : null}
       </td>
-      <td className="nowrap">
+      <td className="acts">
         {state !== 'ok' ? (
           <button className="link" type="button" disabled={busy} aria-label={`Mark ${name} as fine`} onClick={() => onMark('ok', [item])}>
             Fine

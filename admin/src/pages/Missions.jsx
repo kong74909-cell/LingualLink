@@ -1,9 +1,11 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Info, Plus } from 'lucide-react';
+import { Info, Plus } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 
-import { Dialog, ErrorNotice, Pager, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { Dialog, ErrorNotice, ListCard, Loading, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { useAnswer } from '../lib/answers.js';
 import { KINDS, LEVELS, MISSION_STATUS, when } from '../lib/format.js';
 import { OBJECTIVES, fromForm, lines, toForm } from '../lib/missions.js';
+import { useView } from '../lib/route.js';
 
 const PAGE_SIZE = 20;
 const LEVEL_RANK = { beginner: 1, intermediate: 2, advanced: 3 };
@@ -32,27 +34,15 @@ function TextField({ label, hint, ...props }) {
   );
 }
 
-function SortHeader({ column, sort, onSort }) {
-  const active = sort.key === column.key;
-  const Icon = !active ? ArrowUpDown : sort.dir === 1 ? ArrowUp : ArrowDown;
-  return (
-    <th aria-sort={active ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
-      <button className="sort" type="button" onClick={() => onSort(column.key)}>
-        {column.label}
-        <Icon size={14} aria-hidden="true" />
-      </button>
-    </th>
-  );
-}
+const FILTERS = { status: ['all', 'published', 'draft'] };
 
 /** The "Missions" workspace page: every mission and deck, drafts included. */
-export function Missions({ api, missionId, go }) {
-  const [status, setStatus] = useState('all');
-  const [sort, setSort] = useState({ key: null, dir: 1 });
-  const [page, setPage] = useState(1);
+export function Missions({ api, route, go }) {
+  const view = useView(route, go, { filters: FILTERS, columns: COLUMNS });
+  const { status, page, sort } = view;
   const [creating, setCreating] = useState(false);
   const [toast, say] = useToast();
-  const list = useLoad(() => api.missions(), []);
+  const list = useAnswer(api, 'missions', undefined, { live: true });
   const items = useMemo(() => list.data?.items ?? [], [list.data]);
   // null while the list loads, so the editor can wait for it.
   const languages = list.data?.languages ?? (list.error ? [] : null);
@@ -63,21 +53,16 @@ export function Missions({ api, missionId, go }) {
     if (!column) return kept;
     return [...kept].sort((a, b) => {
       const [x, y] = [column.value(a), column.value(b)];
-      return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
+      return (x < y ? -1 : x > y ? 1 : 0) * (sort.desc ? -1 : 1);
     });
-  }, [items, status, sort]);
+  }, [items, status, sort.key, sort.desc]);
   const pageItems = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const count = (s) => items.filter((m) => s === 'all' || m.status === s).length;
 
-  function onSort(key) {
-    setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: 1 }));
-  }
-
   function done(message) {
     setCreating(false);
-    go('/missions');
+    go(view.path());
     say(message);
-    list.reload();
   }
 
   return (
@@ -91,10 +76,7 @@ export function Missions({ api, missionId, go }) {
             { value: 'published', label: 'Published', count: count('published') },
             { value: 'draft', label: 'Draft', count: count('draft') },
           ]}
-          onChange={(v) => {
-            setStatus(v);
-            setPage(1);
-          }}
+          onChange={(v) => view.choose({ status: v })}
         />
         <div className="spacer" />
         <button className="btn primary" type="button" onClick={() => setCreating(true)}>
@@ -103,68 +85,56 @@ export function Missions({ api, missionId, go }) {
         </button>
       </div>
       <ErrorNotice error={list.error} onRetry={list.reload} />
-      <section className="card">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                {COLUMNS.map((c) => (
-                  <SortHeader key={c.key} column={c} sort={sort} onSort={onSort} />
-                ))}
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageItems.map((m) => (
-                <tr key={m.id} className="clickable" onClick={() => go(`/missions/${m.id}`)}>
-                  <td>
-                    <div className="who">
-                      <div>
-                        <b>{m.title}</b>
-                        <small>
-                          {m.words
-                            ? `${m.words} words in ${m.languages} language${m.languages === 1 ? '' : 's'}`
-                            : 'No vocabulary yet'}
-                        </small>
-                      </div>
-                    </div>
-                  </td>
-                  <td>{KINDS[m.kind]}</td>
-                  <td>{LEVELS[m.level]}</td>
-                  <td>{m.minutes} min</td>
-                  <td>
-                    <Pill tone={MISSION_STATUS[m.status][1]}>{MISSION_STATUS[m.status][0]}</Pill>
-                  </td>
-                  <td className="nowrap">
-                    <button
-                      className="link"
-                      type="button"
-                      aria-label={`Edit ${m.title}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        go(`/missions/${m.id}`);
-                      }}
-                    >
-                      Edit
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {list.data && shown.length === 0 ? (
-          <p className="empty">{status === 'all' ? 'No missions yet.' : `No ${status} missions.`}</p>
-        ) : null}
-        {list.data ? <Pager page={page} pageSize={PAGE_SIZE} total={shown.length} onPage={setPage} /> : null}
-        {!list.data && list.loading ? <p className="empty">Loading…</p> : null}
-      </section>
-      {creating || missionId ? (
+      <ListCard
+        columns={COLUMNS}
+        sort={sort}
+        list={list}
+        pages={{ page, pageSize: PAGE_SIZE, total: shown.length }}
+        empty={status === 'all' ? 'No missions yet.' : `No ${status} missions.`}
+        onPage={view.turn}
+        rows={pageItems.map((m) => (
+          <tr key={m.id} className="clickable" onClick={() => go(view.path(m.id))}>
+            <td>
+              <div className="who">
+                <div>
+                  <b>{m.title}</b>
+                  <small>
+                    {m.words
+                      ? `${m.words} words in ${m.languages} language${m.languages === 1 ? '' : 's'}`
+                      : 'No vocabulary yet'}
+                  </small>
+                </div>
+              </div>
+            </td>
+            <td>{KINDS[m.kind]}</td>
+            <td>{LEVELS[m.level]}</td>
+            <td>{m.minutes} min</td>
+            <td>
+              <Pill tone={MISSION_STATUS[m.status][1]}>{MISSION_STATUS[m.status][0]}</Pill>
+            </td>
+            <td className="acts">
+              <button
+                className="link"
+                type="button"
+                aria-label={`Edit ${m.title}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  go(view.path(m.id));
+                }}
+              >
+                Edit
+              </button>
+            </td>
+          </tr>
+        ))}
+      />
+      {creating || route.id ? (
         <MissionDialog
+          key={creating ? 'new' : route.id}
           api={api}
-          id={creating ? null : missionId}
+          id={creating ? null : route.id}
           languages={languages}
-          onClose={() => (creating ? setCreating(false) : go('/missions'))}
+          onClose={() => (creating ? setCreating(false) : go(view.path()))}
           onDone={done}
         />
       ) : null}
@@ -179,7 +149,7 @@ function MissionDialog({ api, id, languages, onClose, onDone }) {
   if ((id && !saved.data) || !languages) {
     return (
       <Dialog title={title} onClose={onClose} wide>
-        {saved.error ? <ErrorNotice error={saved.error} onRetry={saved.reload} /> : <p className="muted">Loading…</p>}
+        {saved.error ? <ErrorNotice error={saved.error} onRetry={saved.reload} /> : <Loading />}
       </Dialog>
     );
   }

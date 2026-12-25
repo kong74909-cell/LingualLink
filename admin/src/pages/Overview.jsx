@@ -1,13 +1,14 @@
 import { Ban, Flag, User, Zap } from 'lucide-react';
 
 import { Bars, Kpi } from '../components/charts.jsx';
-import { ErrorNotice, Pill, useLoad } from '../components/ui.jsx';
+import { CardsLoading, ErrorNotice, Pill } from '../components/ui.jsx';
+import { useAnswer } from '../lib/answers.js';
 import { ACTIONS, actionLabel, change, number, reasonLabel, when } from '../lib/format.js';
 
 export function Overview({ api, go }) {
-  const { data, error, reload } = useLoad(() => api.overview(), []);
+  const { data, error, reload } = useAnswer(api, 'overview', undefined, { live: true });
   if (error && !data) return <ErrorNotice error={error} onRetry={reload} />;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <CardsLoading />;
 
   const { users, active, reports, suspended, pairs, categories, activity, sessionsThisWeek } = data;
   const sessions = Math.max(1, sessionsThisWeek);
@@ -21,18 +22,21 @@ export function Overview({ api, go }) {
       <div className="kpis">
         <Kpi
           title="Total users"
+          href="#/users"
           icon={User}
           value={number(users.total)}
           note={{ ...change(users.newThisWeek, users.newLastWeek), text: `+${users.newThisWeek} new this week` }}
         />
         <Kpi
           title="Practised today"
+          href="#/statistics"
           icon={Zap}
           value={number(active.today)}
           note={change(active.today, active.yesterday, 'the day before')}
         />
         <Kpi
           title="Open reports"
+          href="#/reports"
           icon={Flag}
           value={number(reports.open)}
           extra={reports.urgent ? <Pill tone="danger">{reports.urgent} urgent</Pill> : null}
@@ -43,6 +47,7 @@ export function Overview({ api, go }) {
         />
         <Kpi
           title="Suspended accounts"
+          href="#/suspensions"
           icon={Ban}
           value={number(suspended.now)}
           note={{ text: `${suspended.thisWeek} suspension${suspended.thisWeek === 1 ? '' : 's'} this week`, tone: suspended.thisWeek ? 'bad' : 'muted' }}
@@ -86,7 +91,7 @@ export function Overview({ api, go }) {
                   <th>Action</th>
                   <th>Member or content</th>
                   <th>Status</th>
-                  <th>
+                  <th className="acts">
                     <span className="visually-hidden">Open</span>
                   </th>
                 </tr>
@@ -103,7 +108,7 @@ export function Overview({ api, go }) {
                       <td>
                         <Pill tone={meta.pill[1]}>{meta.pill[0]}</Pill>
                       </td>
-                      <td>
+                      <td className="acts">
                         {a.reportId ? (
                           <button className="link" type="button" onClick={() => go(`/reports/${a.reportId}`)}>
                             View report →

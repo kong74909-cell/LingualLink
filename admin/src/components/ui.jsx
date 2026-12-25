@@ -1,5 +1,5 @@
-import { X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, X } from 'lucide-react';
+import { Component, useCallback, useEffect, useRef, useState } from 'react';
 
 import { initial } from '../lib/format.js';
 
@@ -16,7 +16,10 @@ export function Logo() {
 
 export function Avatar({ name, url, big = false }) {
   const className = big ? 'avatar big' : 'avatar';
-  if (url) return <img className={className} src={url} alt="" />;
+  const [broken, setBroken] = useState(null);
+  if (url && url !== broken) {
+    return <img className={className} src={url} alt="" loading="lazy" onError={() => setBroken(url)} />;
+  }
   return (
     <span className={className} aria-hidden="true">
       {initial(name)}
@@ -30,7 +33,7 @@ export function Pill({ children, tone = 'grey' }) {
 
 export function Person({ name, sub, url }) {
   return (
-    <div className="who">
+    <div className="who person">
       <Avatar name={name} url={url} />
       <div>
         <b>{name || 'Unnamed member'}</b>
@@ -53,10 +56,127 @@ export function Tabs({ label, value, options, onChange }) {
   );
 }
 
+/** The head of a table: a column with a `key` can be sorted. */
+export function SortHead({ columns, sort }) {
+  return (
+    <thead>
+      <tr>
+        {columns.map((column) => {
+          if (!column.key) return <th key={column.label}>{column.label}</th>;
+          const active = sort.key === column.key;
+          const Icon = !active ? ArrowUpDown : sort.desc ? ArrowDown : ArrowUp;
+          return (
+            <th key={column.key} aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : undefined}>
+              <button className="sort" type="button" onClick={() => sort.toggle(column)}>
+                {column.label}
+                <Icon size={14} aria-hidden="true" />
+              </button>
+            </th>
+          );
+        })}
+        <th className="acts">Actions</th>
+      </tr>
+    </thead>
+  );
+}
+
+/** "Loading…", and why it takes long when the API was asleep. */
+export function Loading({ quiet = false }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <p className={quiet && !slow ? 'visually-hidden' : 'loading'} role="status">
+      {slow ? 'Still loading. The server sleeps when nobody uses it, and may need a minute to start.' : 'Loading…'}
+    </p>
+  );
+}
+
+/** Grey shapes where the numbers of a page will be. */
+export function CardsLoading() {
+  return (
+    <>
+      <Loading quiet />
+      <div className="kpis" aria-hidden="true">
+        {[1, 2, 3, 4].map((n) => (
+          <div className="card kpi" key={n}>
+            <span className="bone" style={{ width: '55%' }} />
+            <span className="bone tall" style={{ width: '35%' }} />
+            <span className="bone" style={{ width: '70%' }} />
+          </div>
+        ))}
+      </div>
+      <div className="card pad" aria-hidden="true">
+        <span className="bone" style={{ width: '25%' }} />
+        <span className="bone block" />
+      </div>
+    </>
+  );
+}
+
+/**
+ * A card with a list: its head, its rows, what to say when there are none, and
+ * its pages. `list` comes from `useAnswer`, `rows` are <tr> elements.
+ */
+export function ListCard({ columns, sort, list, rows, empty, onPage, pages = list.data }) {
+  const waiting = !list.data && list.loading;
+  return (
+    <section className="card">
+      <div className={list.old ? 'table-wrap old' : 'table-wrap'} aria-busy={list.loading}>
+        <table>
+          <SortHead columns={columns} sort={sort} />
+          <tbody>
+            {waiting
+              ? [1, 2, 3, 4, 5, 6].map((row) => (
+                  <tr key={row} aria-hidden="true">
+                    {[...columns, null].map((_, i) => (
+                      <td key={i}>
+                        <span className="bone" style={{ width: `${45 + ((row * 17 + i * 29) % 45)}%` }} />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              : rows}
+          </tbody>
+        </table>
+      </div>
+      {waiting ? <Loading quiet /> : null}
+      {list.data && !rows.length ? <p className="empty">{empty}</p> : null}
+      {list.data ? <Pager page={pages.page} pageSize={pages.pageSize} total={pages.total} onPage={onPage} /> : null}
+    </section>
+  );
+}
+
+/** The error of a sorted list; sorting needs a migration that the list does not. */
+export function SortedListError({ list, sort }) {
+  if (!sort.key || list.error?.code !== 'database_outdated') {
+    return <ErrorNotice error={list.error} onRetry={list.reload} />;
+  }
+  return (
+    <div className="notice error" role="alert">
+      <span>
+        Sorting needs a database update. Run <code>supabase/migrations/0019_admin_lists.sql</code> in the Supabase SQL
+        Editor (New query → paste → Run), then try again.
+      </span>
+      <button className="link danger" type="button" onClick={sort.reset}>
+        Usual order
+      </button>
+    </div>
+  );
+}
+
 export function Pager({ page, pageSize, total, onPage }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
+  // The last row of the last page may be gone, for example after resolving it.
+  const gone = page > pages;
+  useEffect(() => {
+    if (gone) onPage(pages);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone, pages]);
   return (
     <div className="pager">
       <span>
@@ -91,22 +211,64 @@ export function ErrorNotice({ error, onRetry }) {
   );
 }
 
-export function Dialog({ title, onClose, wide = false, children }) {
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)';
+
+/**
+ * A window over the page. Escape, the X and a click beside it close it, but
+ * ask first when something was typed here, or `unsaved` says so. Cancel
+ * buttons call `onClose` themselves.
+ */
+export function Dialog({ title, onClose, wide = false, unsaved = false, children }) {
   const ref = useRef(null);
+  const typed = useRef(new Map()); // Each field that was typed in, and what it held before.
+  const [asking, setAsking] = useState(false);
+
+  function leave() {
+    const changed = [...typed.current].some(([field, before]) => field.isConnected && field.value !== before);
+    if (changed || unsaved) setAsking(true);
+    else onClose();
+  }
+  function stay() {
+    setAsking(false);
+    ([...typed.current.keys()].findLast((field) => field.isConnected) ?? ref.current).focus();
+  }
+  // The page behind renders again and again; the window must not notice.
+  const escape = useRef(null);
   useEffect(() => {
+    escape.current = asking ? stay : leave;
+  });
+
+  useEffect(() => {
+    const dialog = ref.current;
     const previous = document.activeElement;
-    ref.current?.focus();
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
+    dialog.focus();
+
+    function onKey(e) {
+      if (e.key === 'Escape') escape.current();
+      if (e.key !== 'Tab') return;
+      // Tab stays in the window.
+      const all = [...dialog.querySelectorAll(FOCUSABLE)];
+      const end = e.shiftKey ? all[0] : all.at(-1);
+      const outside = !dialog.contains(document.activeElement);
+      if (outside || document.activeElement === end || (e.shiftKey && document.activeElement === dialog)) {
+        e.preventDefault();
+        (e.shiftKey ? all.at(-1) : all[0])?.focus();
+      }
+    }
+    const onType = ({ target }) => {
+      if (!typed.current.has(target)) typed.current.set(target, target.value);
     };
     document.addEventListener('keydown', onKey);
+    dialog.addEventListener('beforeinput', onType);
     return () => {
       document.removeEventListener('keydown', onKey);
+      dialog.removeEventListener('beforeinput', onType);
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, []);
+
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && leave()}>
       <div
         className={wide ? 'dialog wide' : 'dialog'}
         role="dialog"
@@ -117,17 +279,53 @@ export function Dialog({ title, onClose, wide = false, children }) {
       >
         <div className="dialog-head">
           <h2>{title}</h2>
-          <button className="icon-btn" type="button" aria-label="Close" onClick={onClose}>
+          <button className="icon-btn" type="button" aria-label="Close" onClick={leave}>
             <X size={18} />
           </button>
         </div>
+        {asking ? (
+          <div className="notice error confirm unsaved" role="alert">
+            <span>Close and lose what you wrote?</span>
+            <div className="spacer" />
+            <button className="btn small" type="button" autoFocus onClick={stay}>
+              Keep writing
+            </button>
+            <button className="btn small danger" type="button" onClick={onClose}>
+              Discard
+            </button>
+          </div>
+        ) : null}
         {children}
       </div>
     </div>
   );
 }
 
-/** Loads data with `load`, and reloads when `deps` change or `reload()` is called. */
+/** Keeps the menu usable when a page breaks. `key` it by page. */
+export class PageGuard extends Component {
+  state = { broken: false };
+
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+
+  render() {
+    if (!this.state.broken) return this.props.children;
+    return (
+      <div className="notice error" role="alert">
+        <span>This page could not be shown. The rest of the panel still works.</span>
+        <button className="link danger" type="button" onClick={() => window.location.reload()}>
+          Reload
+        </button>
+      </div>
+    );
+  }
+}
+
+/**
+ * Loads what a window needs to decide something, always afresh, and again when
+ * `deps` change or `reload()` is called. Pages use `useAnswer` instead.
+ */
 export function useLoad(load, deps) {
   const [state, setState] = useState({ data: null, error: null, loading: true });
   const [tick, setTick] = useState(0);

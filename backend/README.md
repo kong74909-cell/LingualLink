@@ -8,7 +8,7 @@ its access token to this API as `Authorization: Bearer <token>`.
 
 1. In Supabase, open **SQL Editor** and run `../supabase/migrations/0001_accounts.sql`,
    then `../supabase/seed.sql`, then the other files in `../supabase/migrations`
-   in number order (0002 to 0018).
+   in number order (0002 to 0019).
 2. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`.
 3. Install and run (Node 20 or later):
@@ -240,16 +240,16 @@ then checks that deleting an account leaves the member's id nowhere.
 | GET | /admin/me | admin | The signed-in admin |
 | GET | /admin/overview | admin | Numbers and recent actions for the Overview page |
 | GET | /admin/statistics | admin | Totals per day for the Statistics page: `days` (7, 30, 84) and `offset` (the admin's minutes ahead of UTC). `uncounted` is how many older members' lessons are not included yet; ask again to count more |
-| GET | /admin/users | admin | Members: `q`, `filter` (all, active, suspended, admins), `page`. `warnings` is how many each has had, or null before 0014 has been run |
+| GET | /admin/users | admin | Members: `q`, `filter` (all, active, suspended, admins), `page`, `sort` (name, role, status, reports, warnings, joined), `dir` (asc, desc). `warnings` is how many each has had, or null before 0014 has been run |
 | GET | /admin/users/:id | admin | One member with reports, warnings and suspension history |
 | POST | /admin/users/:id/warnings | admin | Warn: `id` (a UUID made by the panel; the same one is sent once), `reason` (any but underage), `message` (1–1000 characters, the member reads it), `reportId?`, which is then resolved |
 | POST | /admin/users/:id/suspension | admin | Suspend: `reason`, `duration` (24h, 7d, 30d, permanent), `note?`, `reportId?` |
 | DELETE | /admin/users/:id/suspension | admin | Lift a suspension early (`note?`) |
-| GET | /admin/reports | admin | Reports: `status` (open, resolved, dismissed, all), `priority`, `page` |
+| GET | /admin/reports | admin | Reports: `status` (open, resolved, dismissed, all), `priority`, `page`, `sort` (reason, priority, received, status), `dir` |
 | GET | /admin/reports/:id | admin | One report with the call it names and its history |
 | PATCH | /admin/reports/:id | admin | Set `status` (open, reviewing, resolved, dismissed) with a `note?` |
-| GET | /admin/suspensions | admin | Suspensions: `filter` (all, temporary, permanent, ended), `page` |
-| GET | /admin/appeals | admin | Appeals: `filter` (pending, approved, rejected, all), `page`, and how many there are of each |
+| GET | /admin/suspensions | admin | Suspensions: `filter` (all, temporary, permanent, ended), `page`, `sort` (name, reason, duration, suspended, ends, status), `dir` |
+| GET | /admin/appeals | admin | Appeals: `filter` (pending, approved, rejected, all), `page`, `sort` (name, reason, duration, suspended, sent, earlier, status), `dir`, and how many there are of each |
 | GET | /admin/appeals/:id | admin | One appeal with its suspension, the member and earlier suspensions |
 | PATCH | /admin/appeals/:id | admin | Decide: `decision` (approved lifts the suspension, rejected keeps it) with a `reply?` the member can read |
 | GET | /admin/missions | admin | Every mission and deck, drafts included, and the vocabulary languages |

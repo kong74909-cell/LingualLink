@@ -6,7 +6,30 @@ export class ApiError extends Error {
   }
 }
 
-function query(params = {}) {
+/**
+ * The calls below that change something. `true`: the lists on screen load
+ * again. Checking a text is `false`: the page keeps those itself, and reading
+ * a language takes hundreds of them.
+ */
+export const CHANGES = {
+  suspend: true,
+  warn: true,
+  lift: true,
+  setReportStatus: true,
+  decideAppeal: true,
+  sendAnnouncement: true,
+  withdrawAnnouncement: true,
+  setMatching: true,
+  reviewContent: false,
+  saveContent: true,
+  createMission: true,
+  saveMission: true,
+  setMissionStatus: true,
+  deleteMission: true,
+};
+
+/** "?page=1&q=aina", without what is empty. */
+export function query(params = {}) {
   const pairs = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '');
   return pairs.length ? `?${new URLSearchParams(pairs)}` : '';
 }

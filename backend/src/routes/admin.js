@@ -16,20 +16,29 @@ export const SUSPENSION_DURATIONS = ['24h', '7d', '30d', 'permanent'];
 
 const page = z.coerce.number().int().min(1).max(1000).default(1);
 
+/** The columns a list can be sorted by. Without `sort` it keeps its usual order. */
+const sortedBy = (...columns) => ({
+  sort: z.enum(columns).optional(),
+  dir: z.enum(['asc', 'desc']).optional(),
+});
+
 const usersQuery = z.object({
   q: z.string().trim().max(100).default(''),
   filter: z.enum(['all', 'active', 'suspended', 'admins']).default('all'),
+  ...sortedBy('name', 'role', 'status', 'reports', 'warnings', 'joined'),
   page,
 });
 
 const reportsQuery = z.object({
   status: z.enum(['open', 'resolved', 'dismissed', 'all']).default('open'),
   priority: z.enum(['high', 'medium', 'low']).optional(),
+  ...sortedBy('reason', 'priority', 'received', 'status'),
   page,
 });
 
 const suspensionsQuery = z.object({
   filter: z.enum(['all', 'temporary', 'permanent', 'ended']).default('all'),
+  ...sortedBy('name', 'reason', 'duration', 'suspended', 'ends', 'status'),
   page,
 });
 
@@ -72,6 +81,7 @@ const statisticsQuery = z.object({
 
 const appealsQuery = z.object({
   filter: z.enum(['pending', 'approved', 'rejected', 'all']).default('pending'),
+  ...sortedBy('name', 'reason', 'duration', 'suspended', 'sent', 'earlier', 'status'),
   page,
 });
 
@@ -153,8 +163,8 @@ export function adminRoutes(store, notify = silentNotifier) {
   });
 
   router.get('/users', async (req, res) => {
-    const { q, filter, page: n } = parseBody(usersQuery, req.query);
-    const result = await store.adminListUsers({ query: q, filter, ...pageOf(n) });
+    const { q, page: n, ...rest } = parseBody(usersQuery, req.query);
+    const result = await store.adminListUsers({ query: q, ...rest, ...pageOf(n) });
     res.json({ ...result, page: n, pageSize: PAGE_SIZE });
   });
 
@@ -197,8 +207,8 @@ export function adminRoutes(store, notify = silentNotifier) {
   });
 
   router.get('/reports', async (req, res) => {
-    const { status, priority, page: n } = parseBody(reportsQuery, req.query);
-    const result = await store.adminListReports({ status, priority, ...pageOf(n) });
+    const { page: n, ...rest } = parseBody(reportsQuery, req.query);
+    const result = await store.adminListReports({ ...rest, ...pageOf(n) });
     res.json({ ...result, page: n, pageSize: PAGE_SIZE });
   });
 
@@ -218,14 +228,14 @@ export function adminRoutes(store, notify = silentNotifier) {
   });
 
   router.get('/suspensions', async (req, res) => {
-    const { filter, page: n } = parseBody(suspensionsQuery, req.query);
-    const result = await store.adminListSanctions({ filter, ...pageOf(n) });
+    const { page: n, ...rest } = parseBody(suspensionsQuery, req.query);
+    const result = await store.adminListSanctions({ ...rest, ...pageOf(n) });
     res.json({ ...result, page: n, pageSize: PAGE_SIZE });
   });
 
   router.get('/appeals', async (req, res) => {
-    const { filter, page: n } = parseBody(appealsQuery, req.query);
-    const result = await store.adminListAppeals({ filter, ...pageOf(n) });
+    const { page: n, ...rest } = parseBody(appealsQuery, req.query);
+    const result = await store.adminListAppeals({ ...rest, ...pageOf(n) });
     res.json({ ...result, page: n, pageSize: PAGE_SIZE });
   });
 

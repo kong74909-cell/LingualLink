@@ -2,10 +2,11 @@ import { useState } from 'react';
 
 import { number } from '../lib/format.js';
 
-/** One headline number with a line under it. */
-export function Kpi({ title, icon: Icon, value, extra, note }) {
+/** One number of a page. With `href` it opens the page that has the details. */
+export function Kpi({ title, icon: Icon, value, extra, note, href }) {
+  const Card = href ? 'a' : 'div';
   return (
-    <div className="card kpi">
+    <Card className="card kpi" href={href}>
       <div className="top">
         <span>{title}</span>
         <Icon size={20} aria-hidden="true" />
@@ -17,7 +18,7 @@ export function Kpi({ title, icon: Icon, value, extra, note }) {
       <div className={`small tone-${note.tone}`} style={{ fontWeight: 600 }}>
         {note.text}
       </div>
-    </div>
+    </Card>
   );
 }
 

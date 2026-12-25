@@ -391,6 +391,16 @@ later, in Chinese.
     nobody can start a new match and searches are stopped; calls go on, and an
     invitation already sent can still be accepted. The Match page shows the
     message and checks again every 30 seconds.
+  - **Tables:** press a column to sort by it, once more for the other
+    direction, and a third time for the usual order. In a narrow window a table
+    scrolls sideways while its buttons stay in view.
+  - **Moving around:** a page that was open before shows at once and is brought
+    up to date behind it; what the panel remembers is only in that tab's memory
+    and gone after a change, a reload or signing out. The filter, order and page
+    of a list are in the address, so **Back** returns to the same place. The
+    lists load again when an admin comes back to the tab after a minute.
+  - **Windows:** closing one with unsaved text asks first. When the API was
+    asleep, the panel says that it may need a minute to start.
   - Every admin action is written to an audit log in the same database
     transaction. The API can add to the log but cannot change or delete it.
 
@@ -467,7 +477,8 @@ emulator, and a free [Supabase](https://supabase.com) project.
    `supabase/migrations/0015_account_deletion.sql`,
    `supabase/migrations/0016_learn_spoken_languages.sql`,
    `supabase/migrations/0017_matching_pause.sql`,
-   `supabase/migrations/0018_course_review.sql`.
+   `supabase/migrations/0018_course_review.sql`,
+   `supabase/migrations/0019_admin_lists.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -593,6 +604,7 @@ the project:
 | The admin Announcements page asks for a database update, or the app says the announcements could not be loaded | The announcements migration has not been run | Run `supabase/migrations/0013_announcements.sql` in the Supabase SQL Editor, then press **Try again** |
 | The admin Settings page asks for a database update | The matching pause migration has not been run. Matching works without it, but cannot be paused | Run `supabase/migrations/0017_matching_pause.sql` in the Supabase SQL Editor, then press **Try again** |
 | The admin Course Content page asks for a database update | The course review migration has not been run. Learners notice nothing | Run `supabase/migrations/0018_course_review.sql` in the Supabase SQL Editor, then press **Try again** |
+| Sorting a table in the admin panel asks for a database update | The admin lists migration has not been run. The tables work without it, in their usual order | Run `supabase/migrations/0019_admin_lists.sql` in the Supabase SQL Editor, then press the column again |
 | **Show my city** or **Country** says the phone could not find its approximate location | Only the approximate location is allowed. Android then uses Wi-Fi and mobile masts, not GPS, and an emulator has neither | Press **Open settings**, then **Permissions → Location → Use precise location** |
 | **Show my city** or **Country** says the area could not be looked up | Android asks Google for the name of the place, which needs a connection and Google's services | Check the connection and try again, or press **Choose from a list** under *Country* |
 | **Show my city** shows Mountain View, or **Country** finds the United States, on an emulator | Emulators start at Google's office | Set another point under **Extended controls (⋮) → Location** |
@@ -705,8 +717,8 @@ cd ../admin
 npm test              # admin panel tests; no API or Supabase needed
 ```
 
-All of them passed when they were last run: 273 for the app, 249 for the API and
-54 for the admin panel. We also tried the features by hand on Android emulators against
+All of them passed when they were last run: 273 for the app, 258 for the API and
+79 for the admin panel. We also tried the features by hand on Android emulators against
 the live Supabase project. [PROGRESS.md](PROGRESS.md) lists these manual tests,
 and the ones that need physical phones.
 
