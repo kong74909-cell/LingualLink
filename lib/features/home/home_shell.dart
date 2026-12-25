@@ -115,6 +115,8 @@ class _HomeShellState extends State<HomeShell> {
           chat == null ? Routes.friends : Routes.chat(chat),
           extra: _learn,
         );
+      case PushType.friendRequest || PushType.friendAccepted:
+        context.go(Routes.friends, extra: _learn);
       case PushType.announcement:
         context.go(Routes.announcements);
       case PushType.warning:
@@ -128,7 +130,10 @@ class _HomeShellState extends State<HomeShell> {
     switch (message.type) {
       case PushType.mission:
         _learn?.sync();
-      case PushType.friendMessage || PushType.announcement:
+      case PushType.friendMessage ||
+          PushType.friendRequest ||
+          PushType.friendAccepted ||
+          PushType.announcement:
         // Only over the tabs: not over a call, nor over the chat itself.
         if (ModalRoute.of(context)?.isCurrent != true) return;
       default:
@@ -202,7 +207,9 @@ class _HomeShellState extends State<HomeShell> {
                   tabs: AppTab.all,
                   index: _index,
                   onSelect: _select,
-                  unread: {AppTab.profile: context.watch<ChatInbox>().state},
+                  unread: {
+                    AppTab.profile: context.watch<ChatInbox>().state.total,
+                  },
                 ),
               ),
             ),

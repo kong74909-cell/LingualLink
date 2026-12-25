@@ -1,5 +1,5 @@
 import '../../core/language/language.dart';
-import '../profile/view/friends_page.dart';
+import '../profile/view/friend_request.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -209,12 +209,13 @@ class _SessionSummaryPageState extends State<SessionSummaryPage> {
                   if (key != null) _mission(context, book, key),
                   if (s.sessionId != null && safety != null) ...[
                     const SizedBox(height: 14),
-                    OutlinedButton.icon(
-                      onPressed: () =>
-                          requestFriend(context, s.sessionId!, s.partnerName),
-                      icon: const Icon(Icons.person_add_alt),
-                      label: Text(tr('Add friend')),
-                    ),
+                    if (!blocked) ...[
+                      FriendAfterCall(
+                        sessionId: s.sessionId!,
+                        name: s.partnerName,
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     _safety(context, s.sessionId!),
                   ],
                 ],

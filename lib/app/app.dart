@@ -172,7 +172,9 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
   // (HomeShell).
   void _onReceived(PushMessage message) {
     switch (message.type) {
-      case PushType.friendMessage:
+      case PushType.friendMessage ||
+          PushType.friendRequest ||
+          PushType.friendAccepted:
         inbox.refresh();
         return;
       case PushType.announcement:

@@ -44,6 +44,8 @@ in with the service-account key (`src/push.js`). What is sent, and when
 | An admin rejects an appeal (an approved one lifts the suspension, as above) | That member | "Appeal reviewed", without the decision |
 | An admin warns a member | That member | "A message about your account", without saying that it is a warning, or why |
 | An admin resolves or dismisses a report, or warns or suspends from it | The reporter | "Report reviewed", without the outcome |
+| A member asks to be friends; the same member's requests are announced once an hour at most | The one who is asked | "New friend request", without the name |
+| A friend request is accepted, or both have asked each other; a rejected one is not announced | The one who asked first | "Friend request accepted", without the name |
 | A friend sends a message | The other friend; the app shows nothing while a chat is open | "New message", without the text or the name |
 | A mission or deck is published for the first time | Topic `missions` (every signed-in phone) | "New mission" / "New vocabulary deck" and its title |
 | An admin sends an announcement | Topic `announcements` (every signed-in phone) | Its title and the first 200 characters, for up to 3 days if the phone is off |
@@ -226,10 +228,11 @@ then checks that deleting an account leaves the member's id nowhere.
 | PUT | /match/:ticket/accept | user | Accept the proposed partner |
 | PUT | /match/:ticket/events | user | Send chat and WebRTC signalling to the partner |
 | DELETE | /match/:ticket | user | Leave the queue or end the call |
-| GET | /friends | user | Friends and requests: `received`, `sent` or `friends`; real names, the last message and the unread count only for friends |
-| POST | /friends | user | Send a request to the other person in a call: `sessionId` |
-| PUT | /friends/:id | user | `action`: accept, reject, cancel or remove |
-| GET | /friends/unread | user | How many messages from friends are unread |
+| GET | /friends | user | Friends and requests: `received`, `sent` or `friends`, and since when (`at`); real names, the last message and the unread count only for friends; `new` marks a friend who accepted since the member last looked |
+| POST | /friends | user | Send a request to the other person in a call: `sessionId`. `state` in the answer is `sent`, or `friends` when they had asked already |
+| PUT | /friends/:id | user | `action`: accept, reject, cancel, remove, or `seen` to take the `new` mark off |
+| GET | /friends/call/:sessionId | user | For the summary of a call: `none`, `sent`, `received` or `friends`, and the `id` of the request or friendship |
+| GET | /friends/unread | user | For the badges: unread messages from friends (`unread`), requests to answer (`requests`) and the member's own requests that were accepted since they last looked (`accepted`) |
 | GET | /friends/:id/messages | user | Chat with a friend: the newest 50 messages; `?before=` an id for older ones; `?after=` an id marks messages up to it as read and waits up to 20 seconds for new ones, or not at all with `&wait=0` |
 | POST | /friends/:id/messages | user | Send `text` (1–1000 characters) with a `clientId` (UUID); the same one is saved once. 60 a minute at most |
 | GET | /announcements | user | What the admins announced, the newest first, without the withdrawn ones |

@@ -175,6 +175,172 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
+  group('friend requests', () {
+    const asked = PushMessage(
+      'friend_request',
+      title: 'New friend request',
+      body: 'Someone you practised with wants to be friends.',
+    );
+    const accepted = PushMessage(
+      'friend_accepted',
+      title: 'Friend request accepted',
+      body: 'You have a new friend. Say hello!',
+    );
+    final mei = {
+      'id': 'r1',
+      'state': 'received',
+      'nickname': 'Mei',
+      'at': '2026-12-03T10:00:00Z',
+    };
+
+    testWidgets('one that arrives is offered, counted and answered', (t) async {
+      await pumpApp(t);
+      expect(find.byType(CountBadge), findsNothing);
+      safety.api.rows.add({...mei});
+      chats.requests = 1;
+      channel.incoming.add(asked);
+      await settle(t);
+      expect(find.text('New friend request'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Profile, tab 5 of 5, 1 unread'),
+        findsOneWidget,
+      );
+      await tapAndSettle(t, find.text('View'));
+      expect(find.text('Requests · 1'), findsOneWidget);
+      expect(find.text('Wants to be friends · 3\u00a0Dec'), findsOneWidget);
+      expect(find.textContaining('Mei Lin'), findsNothing);
+
+      chats.requests = 0;
+      await tapAndSettle(t, find.text('Accept'));
+      expect(find.textContaining('each other’s real names'), findsOneWidget);
+      // The friend is there at once, before the list has been read again.
+      await t.tap(find.widgetWithText(FilledButton, 'Accept').last);
+      final hold = Completer<void>();
+      await t.pump();
+      safety.api.hold = hold;
+      await settle(t);
+      expect(safety.api.actions, ['friends/r1 accept']);
+      expect(find.text('Requests · 1'), findsNothing);
+      expect(find.text('Friends · 2'), findsOneWidget);
+      safety.api.hold = null;
+      hold.complete();
+      await settle(t);
+      expect(find.textContaining('Mei Lin'), findsOneWidget);
+      await tapAndSettle(t, find.byTooltip('Back'));
+      expect(find.byType(CountBadge), findsNothing);
+    });
+
+    testWidgets('a rejected one is gone without a question', (t) async {
+      safety.api.rows.add({...mei});
+      chats.requests = 1;
+      await pumpApp(t);
+      await tapAndSettle(t, key('tab-Profile'));
+      expect(find.text('Requests to answer: 1'), findsOneWidget);
+      await tapAndSettle(t, find.text('Friends & requests'));
+      await tapAndSettle(t, find.text('Reject'));
+      expect(safety.api.actions, ['friends/r1 reject']);
+      expect(find.text('Mei'), findsNothing);
+      expect(find.text('Friends · 1'), findsOneWidget);
+    });
+
+    testWidgets('the member hears that theirs was accepted', (t) async {
+      safety.api.rows.add({...mei, 'state': 'sent'});
+      await pumpApp(t);
+      await openFriends(t);
+      expect(find.text('Sent requests · 1'), findsOneWidget);
+      expect(find.textContaining('Waiting for an answer'), findsOneWidget);
+      expect(find.textContaining('They can see your request'), findsOneWidget);
+
+      // The open page follows, without a banner over it.
+      safety.api.rows.last.addAll({
+        'state': 'friends',
+        'name': 'Mei Lin',
+        'new': true,
+      });
+      chats.accepted = 1;
+      channel.incoming.add(accepted);
+      await settle(t);
+      expect(find.text('Friend request accepted'), findsNothing);
+      expect(find.text('Accepted your request. Say hello!'), findsOneWidget);
+      expect(key('new-r1'), findsOneWidget);
+      expect(find.textContaining('Sent requests'), findsNothing);
+      // Newer than the friend without a message.
+      expect(
+        t.getTopLeft(key('friend-r1')).dy,
+        lessThan(t.getTopLeft(key('friend-f1')).dy),
+      );
+      // Seen, so the badge can go. The mark stays while the page is open.
+      expect(safety.api.actions, ['friends/r1 seen']);
+      chats.accepted = 0;
+      await tapAndSettle(t, find.byTooltip('Refresh'));
+      expect(key('new-r1'), findsOneWidget);
+      await tapAndSettle(t, find.byTooltip('Back'));
+      await tapAndSettle(t, find.text('Friends & requests'));
+      expect(key('new-r1'), findsNothing);
+      expect(safety.api.actions, hasLength(1));
+    });
+
+    testWidgets('a tapped notification opens the friends', (t) async {
+      chats.accepted = 1;
+      await pumpApp(t, launch: accepted);
+      expect(find.byType(FriendsPage), findsOneWidget);
+      await tapAndSettle(t, find.byTooltip('Back'));
+      await tapAndSettle(t, key('tab-Profile'));
+      expect(find.text('Your friend request was accepted'), findsOneWidget);
+      channel.taps.add(asked);
+      await settle(t);
+      expect(find.byType(FriendsPage), findsOneWidget);
+    });
+
+    testWidgets('the list stays when it cannot be read again', (t) async {
+      safety.api.rows.add({...mei});
+      await pumpApp(t);
+      await openFriends(t);
+      safety.api.down = chatOffline;
+      await tapAndSettle(t, find.byTooltip('Refresh'));
+      expect(find.text("Can't reach us."), findsOneWidget);
+      expect(find.text('Friends · 1'), findsOneWidget);
+      await tapAndSettle(t, find.text('Reject'));
+      expect(find.text('Requests · 1'), findsOneWidget);
+      safety.api.down = null;
+      await tapAndSettle(t, find.text('Retry'));
+      expect(find.text("Can't reach us."), findsNothing);
+
+      // And it is there at once when the page opens again.
+      await tapAndSettle(t, find.byTooltip('Back'));
+      final hold = safety.api.hold = Completer<void>();
+      await tapAndSettle(t, find.text('Friends & requests'));
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Requests · 1'), findsOneWidget);
+      hold.complete();
+      await settle(t);
+    });
+
+    testWidgets('a long list can be searched, an empty one explains', (
+      t,
+    ) async {
+      safety.api.rows.addAll([
+        for (var i = 2; i < 9; i++) friendRow('f$i', 'Friend $i', 'Nick $i'),
+      ]);
+      await pumpApp(t);
+      await openFriends(t);
+      await t.enterText(find.byType(TextField), ' nAo ');
+      await settle(t);
+      expect(key('friend-f1'), findsOneWidget);
+      expect(key('friend-f2'), findsNothing);
+      expect(find.text('Friends · 8'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'zz');
+      await settle(t);
+      expect(find.text('Nobody by that name.'), findsOneWidget);
+
+      safety.api.rows.clear();
+      await tapAndSettle(t, find.byTooltip('Refresh'));
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('No friends yet'), findsOneWidget);
+      expect(find.textContaining('tap Add friend'), findsOneWidget);
+    });
+  });
+
   testWidgets('two friends write to each other', (t) async {
     await openChat(t);
     expect(chats.opened, 'f1');

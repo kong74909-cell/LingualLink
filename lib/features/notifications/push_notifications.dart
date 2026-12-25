@@ -16,6 +16,8 @@ abstract final class PushType {
   static const report = 'report';
   static const mission = 'mission';
   static const friendMessage = 'friend_message';
+  static const friendRequest = 'friend_request';
+  static const friendAccepted = 'friend_accepted';
   static const announcement = 'announcement';
   static const warning = 'warning';
 }

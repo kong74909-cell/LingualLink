@@ -504,18 +504,35 @@ const ms = {
   'Profile updated.': 'Profil dikemas kini.',
 
   // Friends
+  'New': 'Baharu',
+  'No friends yet': 'Belum ada kawan',
+  'Practise with someone, then add them.':
+      'Berlatih dengan seseorang, kemudian tambah mereka.',
+  'Search friends': 'Cari kawan',
+  'Nobody by that name.': 'Tiada kawan dengan nama itu.',
+  'Wants to be friends': 'Mahu berkawan',
+  'Waiting for an answer': 'Menunggu jawapan',
+  'Accepted your request. Say hello!':
+      'Menerima permintaan anda. Ucapkan helo!',
+  'They can see your request on their Friends page. We’ll tell you when they accept.': 'Mereka boleh melihat permintaan anda di halaman Kawan. Kami akan memberitahu anda apabila diterima.',
+  'They can see it on their Friends page. We’ll tell you when they accept.': 'Mereka boleh melihatnya di halaman Kawan. Kami akan memberitahu anda apabila diterima.',
+  'Request sent. We’ll tell you when {name} accepts.': 'Permintaan dihantar. Kami akan memberitahu anda apabila {name} menerimanya.',
+  'Request sent to {name}': 'Permintaan dihantar kepada {name}',
+  '{name} wants to be friends': '{name} mahu berkawan',
+  'You can also answer later on your Friends page.':
+      'Anda juga boleh menjawab kemudian di halaman Kawan.',
+  'You and {name} are friends now.': 'Anda dan {name} kini berkawan.',
+  'Requests to answer: {n}': 'Permintaan untuk dijawab: {n}',
+  'Your friend request was accepted': 'Permintaan kawan anda telah diterima',
   'Add {name}?': 'Tambah {name}?',
   'You’ll both see each other’s real names after the request is accepted.': 'Anda berdua akan melihat nama sebenar masing-masing selepas permintaan diterima.',
   'Send request': 'Hantar permintaan',
-  'Friend request sent.': 'Permintaan kawan dihantar.',
   'Remove friend?': 'Buang kawan?',
   'Accept request?': 'Terima permintaan?',
   'You and {name} will only see each other’s nicknames, and your messages will be deleted for both of you.': 'Anda dan {name} hanya akan melihat nama panggilan masing-masing, dan mesej anda akan dipadam untuk kedua-dua pihak.',
   'You and {name} will be able to see each other’s real names.':
       'Anda dan {name} akan dapat melihat nama sebenar masing-masing.',
   'After a call, tap Add friend in the summary or select a call in Progress → History.': 'Selepas panggilan, ketik Tambah kawan dalam ringkasan atau pilih panggilan di Kemajuan → Sejarah.',
-  'Pending': 'Menunggu',
-  'Friend request': 'Permintaan kawan',
   'Reject': 'Tolak',
   'Remove friend': 'Buang kawan',
   'Friends': 'Kawan',
@@ -605,9 +622,8 @@ const ms = {
       'Pemberitahuan LinguaLink disekat dalam tetapan telefon anda.',
   'Open settings': 'Buka tetapan',
   'Push notifications': 'Pemberitahuan tolak',
+  'Partner found, friends, new missions, announcements and account updates': 'Rakan ditemui, kawan, misi baharu, pengumuman dan kemas kini akaun',
   'Blocked in your phone settings': 'Disekat dalam tetapan telefon anda',
-  'Partner found, new missions, announcements and account updates':
-      'Rakan ditemui, misi baharu, pengumuman dan kemas kini akaun',
   'Reset password': 'Tetapkan semula kata laluan',
   'Password updated.': 'Kata laluan dikemas kini.',
   'Unable to update your account. Please try again.':
@@ -834,7 +850,6 @@ const ms = {
   'You have already reported this call.':
       'Anda telah melaporkan panggilan ini.',
   'This connection is unavailable.': 'Hubungan ini tidak tersedia.',
-  'Already friends or a request is pending. Check Connections.': 'Sudah berkawan atau permintaan sedang menunggu. Semak Kawan & permintaan.',
   'This request has changed. Refresh your friends list.':
       'Permintaan ini telah berubah. Muat semula senarai kawan anda.',
   'Finish the lesson before this one first.':
@@ -845,8 +860,16 @@ const ms = {
       'Buang beberapa kad sebelum menyimpan lagi.',
   'Too many requests. Wait a few minutes and try again.':
       'Terlalu banyak permintaan. Tunggu beberapa minit dan cuba lagi.',
+  'You are already friends.': 'Anda sudah berkawan.',
+  'You have already sent a request. It is waiting for an answer.': 'Anda sudah menghantar permintaan. Ia sedang menunggu jawapan.',
 
   // Notifications shown while the app is open
+  'New friend request': 'Permintaan kawan baharu',
+  'Someone you practised with wants to be friends.':
+      'Seseorang yang pernah berlatih dengan anda mahu berkawan.',
+  'Friend request accepted': 'Permintaan kawan diterima',
+  'You have a new friend. Say hello!':
+      'Anda ada kawan baharu. Ucapkan helo!',
   'Account suspended': 'Akaun digantung',
   'An admin has suspended your LinguaLink account. Open the app for details.': 'Pentadbir telah menggantung akaun LinguaLink anda. Buka aplikasi untuk butiran.',
   'Welcome back': 'Selamat kembali',

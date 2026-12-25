@@ -24,6 +24,7 @@ class ProfileTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final profile = context.select((SessionCubit c) => c.state.profile);
     if (profile == null) return const SizedBox.shrink();
+    final friends = context.watch<ChatInbox>().state;
     final scheme = Theme.of(context).colorScheme;
     const section = SizedBox(height: 22);
     // A heading with a button is taller by itself.
@@ -116,8 +117,16 @@ class ProfileTab extends StatelessWidget {
                 child: _SettingsRow(
                   icon: Icons.group_outlined,
                   label: tr('Friends & requests'),
-                  about: tr('Chat with friends and answer requests'),
-                  unread: context.watch<ChatInbox>().state,
+                  about: switch (friends) {
+                    FriendNews(requests: > 0) => tr('Requests to answer: {n}', {
+                      'n': friends.requests,
+                    }),
+                    FriendNews(accepted: > 0) => tr(
+                      'Your friend request was accepted',
+                    ),
+                    _ => tr('Chat with friends and answer requests'),
+                  },
+                  unread: friends.total,
                   onTap: () => context.push(
                     Routes.friends,
                     extra: context.read<LearnCubit>(),

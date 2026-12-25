@@ -27,7 +27,7 @@ class FakeChats extends Fake implements FriendChatRepository {
 
   /// Sent messages are saved, but the app never hears that they were.
   bool loseAnswers = false;
-  int count = 0;
+  int count = 0, requests = 0, accepted = 0;
   int pageSize = 50;
   String? opened;
 
@@ -113,9 +113,9 @@ class FakeChats extends Fake implements FriendChatRepository {
   }
 
   @override
-  Future<int> unread() async {
+  Future<FriendNews> news() async {
     _check();
-    return count;
+    return FriendNews(messages: count, requests: requests, accepted: accepted);
   }
 }
 
@@ -127,9 +127,17 @@ class FriendsApi extends Fake implements ApiClient {
   /// Requests wait for this one while it is set.
   Completer<void>? hold;
 
+  /// Thrown by every request while set.
+  ApiException? down;
+
+  /// What the summary of a call hears about the partner.
+  Map<String, dynamic> afterCall = {'state': 'none'};
+
   @override
   Future<dynamic> get(String path) async {
     await hold?.future;
+    if (down case final error?) throw error;
+    if (path.startsWith('friends/call/')) return afterCall;
     return {
       'contacts': [
         for (final r in rows) {...r},
@@ -140,8 +148,18 @@ class FriendsApi extends Fake implements ApiClient {
   @override
   Future<dynamic> put(String path, Object? body) async {
     await hold?.future;
-    actions.add('$path ${(body as Map)['action']}');
-    rows.removeWhere((r) => path == 'friends/${r['id']}');
+    if (down case final error?) throw error;
+    final action = (body as Map)['action'];
+    actions.add('$path $action');
+    bool named(Map<String, dynamic> r) => path == 'friends/${r['id']}';
+    switch (action) {
+      case 'accept':
+        rows.firstWhere(named).addAll({'state': 'friends', 'name': 'Mei Lin'});
+      case 'seen':
+        rows.firstWhere(named).remove('new');
+      default:
+        rows.removeWhere(named);
+    }
   }
 }
 

@@ -47,6 +47,8 @@ export function recordingNotifier() {
     appealReviewed: record('appealReviewed'),
     memberWarned: record('memberWarned'),
     reportReviewed: record('reportReviewed'),
+    friendRequested: record('friendRequested'),
+    friendAccepted: record('friendAccepted'),
     friendMessage: record('friendMessage'),
     missionPublished: record('missionPublished'),
     announcementSent: record('announcementSent'),

@@ -54,6 +54,18 @@ export const MESSAGES = {
     body: 'Thanks for your report. Our team has reviewed it.',
     tag: 'report',
   }),
+  friendRequested: () => ({
+    type: 'friend_request',
+    title: 'New friend request',
+    body: 'Someone you practised with wants to be friends.',
+    tag: 'friend-request',
+  }),
+  friendAccepted: () => ({
+    type: 'friend_accepted',
+    title: 'Friend request accepted',
+    body: 'You have a new friend. Say hello!',
+    tag: 'friend-accepted',
+  }),
   friendMessage: (chatId) => ({
     type: 'friend_message',
     title: 'New message',
@@ -144,6 +156,14 @@ export function createNotifier({ store, sender, log = console }) {
     reportReviewed(reporterId) {
       toUser(reporterId, MESSAGES.reportReviewed());
     },
+    /** The one who was asked. */
+    friendRequested(userId) {
+      toUser(userId, MESSAGES.friendRequested());
+    },
+    /** The one who had asked. A rejected request is not announced. */
+    friendAccepted(userId) {
+      toUser(userId, MESSAGES.friendAccepted());
+    },
     friendMessage(userId, chatId) {
       toUser(userId, MESSAGES.friendMessage(chatId));
     },
@@ -175,6 +195,8 @@ export const silentNotifier = Object.freeze({
   appealReviewed() {},
   memberWarned() {},
   reportReviewed() {},
+  friendRequested() {},
+  friendAccepted() {},
   friendMessage() {},
   missionPublished() {},
   announcementSent() {},
