@@ -545,6 +545,61 @@ void main() {
       await until(again, SessionStatus.serverUnavailable);
     });
 
+    test('does not wait for the API when the phone has a profile', () async {
+      await until(start(), SessionStatus.ready);
+      await store.pending(me); // The profile has been written.
+
+      final slow = _SlowProfiles();
+      final session = SessionCubit(auth, slow, store: store)..start();
+      addTearDown(session.close);
+      await until(session, SessionStatus.ready);
+      expect(session.state.profile, completedProfile());
+      expect(slow.answers, hasLength(1));
+
+      // The answer replaces it without going through the loading page.
+      final seen = <SessionStatus>[];
+      session.stream.listen((s) => seen.add(s.status));
+      slow.answers.single.complete(completedProfile(status: 'suspended'));
+      await until(session, SessionStatus.suspended);
+      expect(seen, [SessionStatus.suspended]);
+
+      // An admin ended it, and a notification says so.
+      final refreshed = session.refresh();
+      slow.answers.last.complete(completedProfile());
+      await refreshed;
+      await pumpEventQueue();
+      expect(seen, [SessionStatus.suspended, SessionStatus.ready]);
+    });
+
+    test('an older answer does not undo a change made meanwhile', () async {
+      await until(start(), SessionStatus.ready);
+      await store.pending(me);
+
+      final slow = _SlowProfiles();
+      final session = SessionCubit(auth, slow, store: store)..start();
+      addTearDown(session.close);
+      await until(session, SessionStatus.ready);
+      final changed = completedProfile().withLocation(
+        const MemberLocation(country: 'Malaysia', at: LatLng(2.3, 111.8)),
+      );
+      session.profileUpdated(changed);
+      slow.answers.single.complete(completedProfile());
+      await pumpEventQueue();
+      expect(session.state.profile, changed);
+    });
+
+    test('a session that has ended closes the saved profile', () async {
+      await until(start(), SessionStatus.ready);
+      await store.pending(me);
+      profiles.fetchError = const ApiException(
+        ApiErrorKind.unauthorized,
+        'Expired.',
+      );
+      final session = start();
+      await until(session, SessionStatus.signedOut);
+      expect(auth.signOuts, 1);
+    });
+
     test('logging out empties the phone; an expired session keeps what is not sent', () async {
       var session = start();
       await until(session, SessionStatus.ready);
@@ -681,4 +736,15 @@ void main() {
     await tapAndSettle(t, find.text('Log out').last);
     expect(phone.answers, isEmpty);
   });
+}
+
+/// Answers when the test says so, like a server that is waking up.
+class _SlowProfiles extends FakeProfileRepository {
+  final answers = <Completer<Profile>>[];
+
+  @override
+  Future<Profile> fetchMe() {
+    answers.add(Completer());
+    return answers.last.future;
+  }
 }

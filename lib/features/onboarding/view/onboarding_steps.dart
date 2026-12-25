@@ -260,7 +260,6 @@ class _Languages extends StatelessWidget {
               const SizedBox(height: 12),
               Wrap(
                 spacing: 7,
-                runSpacing: 8,
                 children: [
                   for (final language in languages)
                     SelectChip(
@@ -308,7 +307,6 @@ class _Languages extends StatelessWidget {
           ),
           Wrap(
             spacing: 7,
-            runSpacing: 8,
             children: [
               for (final l in levels)
                 SelectChip(
@@ -349,7 +347,6 @@ class _Goals extends StatelessWidget {
       SectionTitle(tr('Why are you learning?')),
       Wrap(
         spacing: 8,
-        runSpacing: 8,
         children: [
           for (final goal in reference.goals)
             SelectChip(
@@ -363,7 +360,6 @@ class _Goals extends StatelessWidget {
       SectionTitle(tr('Weekly practice goal')),
       Wrap(
         spacing: 8,
-        runSpacing: 8,
         children: [
           for (final minutes in OnboardingDraft.weeklyGoalOptions)
             SelectChip(
@@ -433,7 +429,6 @@ class _Interests extends StatelessWidget {
         const SizedBox(height: 14),
         Wrap(
           spacing: 8,
-          runSpacing: 10,
           children: [
             for (final interest in reference.interests)
               SelectChip(

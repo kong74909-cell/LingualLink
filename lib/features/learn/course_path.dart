@@ -509,8 +509,8 @@ class MeaningsMenu extends StatelessWidget {
               child: Text(value, style: inLanguage(key, const TextStyle())),
             ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -187,14 +187,14 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
       case PushType.matchFound || PushType.mission:
         return;
       case PushType.account:
-        // A suspension or its end: reload, and the router shows the right page.
-        session.loadProfile();
+        // A suspension or its end: the router shows the right page after it.
+        session.refresh();
     }
     _messenger.currentState?.showSnackBar(pushSnackBar(message));
   }
 
   void _onOpened(PushMessage message) {
-    if (message.type == PushType.account) session.loadProfile();
+    if (message.type == PushType.account) session.refresh();
   }
 
   @override

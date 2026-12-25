@@ -188,15 +188,19 @@ class _HomeShellState extends State<HomeShell> {
                         child: IndexedStack(
                           index: _index,
                           children: [
-                            HomeTab(onOpenTab: _select),
-                            MatchTab(onHistory: _showHistory),
-                            const LearnTab(),
-                            ProgressTab(
-                              key: _progress,
-                              active: _index == AppTab.progress,
-                              onLearn: () => _select(AppTab.learn),
-                            ),
-                            const ProfileTab(),
+                            for (final (i, tab) in [
+                              HomeTab(onOpenTab: _select),
+                              MatchTab(onHistory: _showHistory),
+                              const LearnTab(),
+                              ProgressTab(
+                                key: _progress,
+                                active: _index == AppTab.progress,
+                                onLearn: () => _select(AppTab.learn),
+                              ),
+                              const ProfileTab(),
+                            ].indexed)
+                              // Nothing moves in a tab that is not shown.
+                              TickerMode(enabled: i == _index, child: tab),
                           ],
                         ),
                       ),
@@ -275,16 +279,21 @@ class HomeTab extends StatelessWidget {
                     ),
                   ),
                   const AnnouncementBell(),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   Tooltip(
                     message: tr('Your profile'),
                     child: InkResponse(
                       radius: 28,
                       onTap: () => onOpenTab(AppTab.profile),
-                      child: UserAvatar(
-                        name: profile.displayName,
-                        url: profile.avatarUrl,
-                        size: 44,
+                      child: SizedBox.square(
+                        dimension: 48,
+                        child: Center(
+                          child: UserAvatar(
+                            name: profile.displayName,
+                            url: profile.avatarUrl,
+                            size: 44,
+                          ),
+                        ),
                       ),
                     ),
                   ),

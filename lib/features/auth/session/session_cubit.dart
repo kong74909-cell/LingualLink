@@ -56,10 +56,6 @@ class SessionCubit extends Cubit<SessionState> {
   /// The profile on screen is the one this phone saved earlier.
   bool _fromPhone = false;
 
-  /// How long to wait for the API before showing the saved profile. A free
-  /// server can take a minute to wake up.
-  static const patience = Duration(seconds: 5);
-
   void start() {
     _subscription = _auth.userChanges.listen(_onUser);
     _onUser(_auth.currentUserId);
@@ -83,29 +79,26 @@ class SessionCubit extends Cubit<SessionState> {
     }
   }
 
+  /// Opens the app with the profile this phone saved, and asks the API for the
+  /// present one meanwhile: a free server can take a minute to wake up. Without
+  /// a saved profile the member has to wait for the API.
   Future<void> loadProfile() async {
     final userId = _userId;
     emit(const SessionState(SessionStatus.loadingProfile));
     final saved = await _savedProfile(userId);
     if (userId != _userId || isClosed) return;
-    void showSaved() {
-      if (userId != _userId || isClosed) return;
+    if (saved != null) {
       _fromPhone = true;
       emit(SessionState(SessionStatus.ready, profile: saved));
+      return refresh();
     }
-
-    final slow = saved == null ? null : Timer(patience, showSaved);
     try {
       final profile = await _profiles.fetchMe();
-      slow?.cancel();
-      if (userId == _userId) profileUpdated(profile);
+      if (userId == _userId && !isClosed) profileUpdated(profile);
     } on ApiException catch (e) {
-      slow?.cancel();
-      if (userId != _userId) return;
+      if (userId != _userId || isClosed) return;
       if (e.kind == ApiErrorKind.unauthorized) {
         await _end();
-      } else if (saved != null && e.isConnectionProblem) {
-        showSaved();
       } else {
         emit(SessionState(SessionStatus.serverUnavailable, message: e.message));
       }
@@ -129,13 +122,22 @@ class SessionCubit extends Cubit<SessionState> {
   }
 
   /// Replaces a profile that came from the phone, once the API can be reached.
-  /// The page stays as it is until then.
   Future<void> refreshSaved() async {
+    if (_fromPhone) await refresh();
+  }
+
+  /// Asks the API for the profile. The page stays as it is until the answer is
+  /// there, and also when the API cannot be reached.
+  Future<void> refresh() async {
     final userId = _userId;
-    if (!_fromPhone || userId == null) return;
+    if (userId == null) return;
+    final before = state.profile;
     try {
       final profile = await _profiles.fetchMe();
-      if (userId == _userId && !isClosed) profileUpdated(profile);
+      if (userId != _userId || isClosed) return;
+      // The member saved a change meanwhile, which this answer may not have.
+      if (state.profile != before) return;
+      profileUpdated(profile);
     } on ApiException catch (e) {
       if (userId == _userId && e.kind == ApiErrorKind.unauthorized) {
         await _end();

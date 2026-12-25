@@ -734,7 +734,7 @@ cd ../admin
 npm test              # admin panel tests; no API or Supabase needed
 ```
 
-All of them passed when they were last run: 285 for the app, 264 for the API and
+All of them passed when they were last run: 293 for the app, 264 for the API and
 79 for the admin panel. We also tried the features by hand on Android emulators against
 the live Supabase project. [PROGRESS.md](PROGRESS.md) lists these manual tests,
 and the ones that need physical phones.
