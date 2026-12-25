@@ -78,4 +78,7 @@ class FakeSafetyRepository extends Fake implements SafetyRepository {
   }
 }
 
-class _NoApi extends Fake implements ApiClient {}
+class _NoApi extends Fake implements ApiClient {
+  @override
+  Future<dynamic> get(String path) async => {'state': 'none'};
+}

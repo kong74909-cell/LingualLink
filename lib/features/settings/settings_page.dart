@@ -257,8 +257,8 @@ class _LanguageChoice extends StatelessWidget {
   }
 }
 
-/// Push notifications on this phone: partner found, new missions and
-/// changes to the account.
+/// Push notifications on this phone: partner found, friends, new missions,
+/// announcements and changes to the account.
 class _NotificationsSwitch extends StatelessWidget {
   const _NotificationsSwitch();
 
@@ -304,7 +304,7 @@ class _NotificationsSwitch extends StatelessWidget {
           state.enabled && state.blocked
               ? tr('Blocked in your phone settings')
               : tr(
-                  'Partner found, new missions, announcements and account updates',
+                  'Partner found, friends, new missions, announcements and account updates',
                 ),
         ),
         value: state.on,

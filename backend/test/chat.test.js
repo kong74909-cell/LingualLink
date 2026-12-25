@@ -100,7 +100,9 @@ test('two friends write to each other, and the database cannot read it', async (
   assert.ok(Math.abs(Date.now() - Date.parse(got.at)) < 60000);
 
   // A phone is told, without the text or a name on its locked screen.
-  assert.deepEqual(notify.sent, [['friendMessage', idOf('b'), id]]);
+  assert.deepEqual(notify.sent, [
+    ['friendRequested', idOf('b')], ['friendAccepted', idOf('a')], ['friendMessage', idOf('b'), id],
+  ]);
   const [row] = await db.query('select body from friend_messages');
   assert.ok(!Buffer.from(row.body, 'base64').toString('utf8').includes('你好'));
 
@@ -123,7 +125,7 @@ test('a message sent again after a lost answer is saved and announced once', asy
   const two = (await a.say(id, 'Once', clientId).expect(201)).body;
   assert.equal(two.id, one.id);
   assert.deepEqual(texts(await b.open(id)), ['Once']);
-  assert.equal(notify.sent.length, 1);
+  assert.equal(notify.sent.filter(([name]) => name === 'friendMessage').length, 1);
   // Nobody can take over a message of the other person.
   await b.say(id, 'Mine now', clientId).expect(403);
 });
@@ -177,6 +179,28 @@ test('only accepted friends can open a chat', async () => {
   await a.open('nonsense').expect(422);
   await a.open(pending.id, '?after=-1').expect(422);
   await call('post', 'a', `friends/${pending.id}/messages`, { text: 'Hi', clientId: randomUUID(), mine: false }).expect(422);
+});
+
+test('a request and its answer can be followed on both sides', async () => {
+  const { met, call, notify } = await fixture();
+  const session = await met('a', 'b');
+  const news = async (name) => (await call('get', name, 'friends/unread').expect(200)).body;
+  const after = async (name) => (await call('get', name, `friends/call/${session}`).expect(200)).body;
+  assert.deepEqual(await after('a'), { state: 'none' });
+  assert.deepEqual((await call('post', 'a', 'friends', { sessionId: session }).expect(201)).body, { sent: true, state: 'sent' });
+  assert.deepEqual(await news('b'), { unread: 0, requests: 1, accepted: 0 });
+  const { id } = await after('b');
+  assert.deepEqual([await after('a'), await after('b')], [{ id, state: 'sent' }, { id, state: 'received' }]);
+  await call('get', 'c', `friends/call/${session}`).expect(404);
+  await call('get', 'a', 'friends/call/nonsense').expect(422);
+
+  await call('put', 'b', `friends/${id}`, { action: 'accept' }).expect(204);
+  assert.deepEqual(await news('b'), { unread: 0, requests: 0, accepted: 0 });
+  assert.deepEqual(await news('a'), { unread: 0, requests: 0, accepted: 1 });
+  await call('put', 'a', `friends/${id}`, { action: 'seen' }).expect(204);
+  assert.deepEqual(await news('a'), { unread: 0, requests: 0, accepted: 0 });
+  assert.equal((await call('post', 'b', 'friends', { sessionId: session }).expect(409)).body.error.message, 'You are already friends.');
+  assert.deepEqual(notify.sent, [['friendRequested', idOf('b')], ['friendAccepted', idOf('a')]]);
 });
 
 test('ending a friendship deletes the chat for both, and tells an open app', async () => {

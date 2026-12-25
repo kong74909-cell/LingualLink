@@ -489,11 +489,30 @@ const zh = {
   'Profile updated.': '个人资料已更新。',
 
   // Friends
+  'New': '新',
+  'No friends yet': '还没有好友',
+  'Practise with someone, then add them.': '先和别人练习，再加为好友。',
+  'Search friends': '搜索好友',
+  'Nobody by that name.': '没有叫这个名字的好友。',
+  'Wants to be friends': '想加你为好友',
+  'Waiting for an answer': '等待对方回应',
+  'Accepted your request. Say hello!': '接受了你的好友请求，打个招呼吧！',
+  'They can see your request on their Friends page. We’ll tell you when they accept.':
+      '对方可以在“好友”页面看到你的请求。对方接受后，我们会通知你。',
+  'They can see it on their Friends page. We’ll tell you when they accept.':
+      '对方可以在“好友”页面看到。对方接受后，我们会通知你。',
+  'Request sent. We’ll tell you when {name} accepts.':
+      '请求已发送。{name} 接受后，我们会通知你。',
+  'Request sent to {name}': '已向 {name} 发送请求',
+  '{name} wants to be friends': '{name} 想加你为好友',
+  'You can also answer later on your Friends page.': '你也可以之后在“好友”页面回应。',
+  'You and {name} are friends now.': '你和 {name} 现在是好友了。',
+  'Requests to answer: {n}': '等你回应的请求：{n}',
+  'Your friend request was accepted': '对方接受了你的好友请求',
   'Add {name}?': '加 {name} 为好友？',
   'You’ll both see each other’s real names after the request is accepted.':
       '对方接受后，你们会看到彼此的真实姓名。',
   'Send request': '发送请求',
-  'Friend request sent.': '好友请求已发送。',
   'Remove friend?': '删除好友？',
   'Accept request?': '接受请求？',
   'You and {name} will only see each other’s nicknames, and your messages will be deleted for both of you.':
@@ -502,8 +521,6 @@ const zh = {
       '你和 {name} 将能看到彼此的真实姓名。',
   'After a call, tap Add friend in the summary or select a call in Progress → History.':
       '通话结束后，在总结页点“加为好友”，或在“进度 → 通话记录”里选择一次通话。',
-  'Pending': '等待中',
-  'Friend request': '好友请求',
   'Reject': '拒绝',
   'Remove friend': '删除好友',
   'Friends': '好友',
@@ -594,9 +611,9 @@ const zh = {
       '手机设置里关闭了 LinguaLink 的通知。',
   'Open settings': '打开设置',
   'Push notifications': '推送通知',
+  'Partner found, friends, new missions, announcements and account updates':
+      '找到伙伴、好友、新任务、公告和账号更新',
   'Blocked in your phone settings': '已在手机设置里关闭',
-  'Partner found, new missions, announcements and account updates':
-      '找到伙伴、新任务、公告和账号更新',
   'Reset password': '重设密码',
   'Password updated.': '密码已更新。',
   'Unable to update your account. Please try again.': '无法更新你的账号，请再试一次。',
@@ -801,15 +818,20 @@ const zh = {
   "We couldn't find that call.": '找不到这次通话。',
   'You have already reported this call.': '你已经举报过这次通话。',
   'This connection is unavailable.': '无法使用这个好友关系。',
-  'Already friends or a request is pending. Check Connections.':
-      '你们已经是好友，或有请求在等待处理。请查看“好友与请求”。',
   'This request has changed. Refresh your friends list.': '这个请求已有变化，请刷新好友列表。',
+  'You are already friends.': '你们已经是好友了。',
+  'You have already sent a request. It is waiting for an answer.':
+      '你已经发送过请求，正在等待对方回应。',
   'Finish the lesson before this one first.': '请先完成上一课。',
   'Add this language to your learning languages first.': '请先把这种语言加到正在学的语言里。',
   'Remove some cards before saving more.': '请先移除一些卡片再保存。',
   'Too many requests. Wait a few minutes and try again.': '操作太频繁了，请过几分钟再试。',
 
   // Notifications shown while the app is open
+  'New friend request': '新的好友请求',
+  'Someone you practised with wants to be friends.': '和你练习过的人想加你为好友。',
+  'Friend request accepted': '好友请求已被接受',
+  'You have a new friend. Say hello!': '你有了新好友，打个招呼吧！',
   'Account suspended': '账号已被停用',
   'An admin has suspended your LinguaLink account. Open the app for details.':
       '管理员停用了你的 LinguaLink 账号。打开应用查看详情。',

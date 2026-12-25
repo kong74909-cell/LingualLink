@@ -60,7 +60,7 @@ export function createApp({
   api.use('/reference', referenceRoutes(store));
   api.use('/learn', signedIn, learnRoutes(store,progress));
   api.use('/match', signedIn, matchRoutes(store,matching));
-  const friends = friendships(store,progress.contacts,(a,b)=>chats.forget(a,b));
+  const friends = friendships(store,progress.contacts,(a,b)=>chats.forget(a,b),notify);
   const chats = friendChats({ store, friends, sealer: chatSealer, notify, watch });
   api.use('/friends', signedIn, friendRoutes(friends, chats));
   api.use('/safety', signedIn, safetyRoutes(store, friends));

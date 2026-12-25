@@ -149,6 +149,8 @@ test('Notifications never name a partner or say what happened to a report', () =
     MESSAGES.appealReviewed(),
     MESSAGES.reportReviewed(),
     MESSAGES.friendMessage('chat-1'),
+    MESSAGES.friendRequested(),
+    MESSAGES.friendAccepted(),
   ].map((m) => `${m.title} ${m.body}`);
   for (const text of texts) assert.doesNotMatch(text, /suspended them|blocked|dismissed|resolved|rejected/i);
   assert.equal(MESSAGES.missionPublished({ id: 'x', kind: 'deck', title: 'Getting around' }).title, 'New vocabulary deck');

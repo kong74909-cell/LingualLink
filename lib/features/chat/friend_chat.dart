@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/network/api_client.dart';
@@ -108,8 +109,120 @@ class FriendChatRepository {
         }) as Map<String, dynamic>,
       );
 
-  Future<int> unread() async =>
-      ((await _api.get('friends/unread')) as Map)['unread'] as int;
+  Future<FriendNews> news() async {
+    final news = await _api.get('friends/unread') as Map;
+    return FriendNews(
+      messages: news['unread'] as int,
+      requests: news['requests'] as int? ?? 0,
+      accepted: news['accepted'] as int? ?? 0,
+    );
+  }
+}
+
+/// What the member has not seen or answered yet, for the badges.
+class FriendNews extends Equatable {
+  const FriendNews({this.messages = 0, this.requests = 0, this.accepted = 0});
+
+  /// Unread messages from friends.
+  final int messages;
+
+  /// Friend requests to answer.
+  final int requests;
+
+  /// Friend requests of the member that were accepted.
+  final int accepted;
+
+  int get total => messages + requests + accepted;
+
+  /// Something arrived since [before].
+  bool moreThan(FriendNews before) =>
+      messages > before.messages ||
+      requests > before.requests ||
+      accepted > before.accepted;
+
+  @override
+  List<Object?> get props => [messages, requests, accepted];
+}
+
+/// What someone is to the member: a friend, someone who asked to be one, or
+/// someone the member asked.
+enum ContactState { received, friends, sent }
+
+/// Someone in the friends list, as the API sends it.
+class Contact {
+  const Contact({
+    required this.id,
+    required this.state,
+    required this.nickname,
+    this._name,
+    this.avatarUrl,
+    this.since,
+    this.fresh = false,
+    this.unread = 0,
+    this.last,
+  });
+
+  factory Contact.fromJson(Map<String, dynamic> j) {
+    DateTime? time(Object? at) =>
+        at is String ? DateTime.parse(at).toLocal() : null;
+    final last = j['last'] as Map<String, dynamic>?;
+    return Contact(
+      id: j['id'] as String,
+      state: ContactState.values.byName(j['state'] as String),
+      nickname: j['nickname'] as String,
+      name: j['name'] as String?,
+      avatarUrl: j['avatarUrl'] as String?,
+      since: time(j['at']),
+      fresh: j['new'] == true,
+      unread: j['unread'] as int? ?? 0,
+      last: last == null
+          ? null
+          : (
+              mine: last['mine'] as bool,
+              text: last['text'] as String?,
+              at: time(last['at'])!,
+            ),
+    );
+  }
+
+  /// The id of the friendship, also while it is only a request.
+  final String id;
+  final ContactState state;
+  final String nickname;
+  final String? _name, avatarUrl;
+
+  /// When they became friends, or the request was sent. Not known for the
+  /// ones from before version 1.4.
+  final DateTime? since;
+
+  /// They accepted, and the member has not seen that yet.
+  final bool fresh;
+  final int unread;
+
+  /// The text is null when the server can no longer decrypt it.
+  final ({bool mine, String? text, DateTime at})? last;
+
+  /// Only friends see the real name.
+  String get name => _name ?? nickname;
+  DateTime? get latest => last?.at ?? since;
+
+  Contact accepted() => Contact(
+    id: id,
+    state: ContactState.friends,
+    nickname: nickname,
+    since: DateTime.now(),
+  );
+
+  /// The chat was open until [message], the last one in it.
+  Contact read(ChatMessage message) => Contact(
+    id: id,
+    state: state,
+    nickname: nickname,
+    name: _name,
+    avatarUrl: avatarUrl,
+    since: since,
+    last: (mine: message.mine, text: message.text, at: message.at),
+  );
 }
 
 final _random = Random.secure();
@@ -133,10 +246,13 @@ String newMessageId() {
   ].join('-');
 }
 
-/// How many messages from friends are unread, for the badges.
-class ChatInbox extends Cubit<int> {
-  ChatInbox(this._repository) : super(0);
+/// Unread messages and friend requests, for the badges.
+class ChatInbox extends Cubit<FriendNews> {
+  ChatInbox(this._repository) : super(const FriendNews());
   final FriendChatRepository? _repository;
+
+  /// The friends list as it was last shown, to show it at once next time.
+  List<Contact>? contacts;
   final _closed =
       StreamController<({String id, ChatMessage? last})>.broadcast();
   String? _member;
@@ -159,7 +275,8 @@ class ChatInbox extends Cubit<int> {
   void memberChanged(String? member) {
     if (member == _member) return;
     _member = member;
-    emit(0);
+    contacts = null;
+    emit(const FriendNews());
     refresh();
   }
 
@@ -168,8 +285,8 @@ class ChatInbox extends Cubit<int> {
     final repository = _repository;
     if (repository == null || member == null) return;
     try {
-      final unread = await repository.unread();
-      if (!isClosed && member == _member) emit(unread);
+      final news = await repository.news();
+      if (!isClosed && member == _member) emit(news);
     } on ApiException {
       // The badge keeps what it showed; the next refresh tries again.
     }

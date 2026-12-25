@@ -1,5 +1,5 @@
 import '../../core/language/language.dart';
-import '../profile/view/friends_page.dart';
+import '../profile/view/friend_request.dart';
 import '../safety/safety_repository.dart';
 
 import 'dart:async';
