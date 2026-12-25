@@ -44,7 +44,7 @@ void main() {
   });
 
   /// Opens the page from its card on Home.
-  Future<void> open(WidgetTester t, {Size size = const Size(390, 844)}) async {
+  Future<void> open(WidgetTester t, {Size size = const Size(390, 870)}) async {
     SharedPreferences.setMockInitialValues({});
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;

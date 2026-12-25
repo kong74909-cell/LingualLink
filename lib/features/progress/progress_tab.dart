@@ -474,7 +474,6 @@ class ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
           if (book.profile.learning.length > 1) ...[
             Wrap(
               spacing: 8,
-              runSpacing: 8,
               children: [
                 for (final other in book.profile.learning)
                   SelectChip(
@@ -485,7 +484,7 @@ class ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                   ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
           ],
           Text(
             '${tr(skill.name)} · ${levelName(skill.level)}',
@@ -594,7 +593,6 @@ class ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
         children: [
           Wrap(
             spacing: 8,
-            runSpacing: 8,
             children: [
               for (final v in [false, true])
                 SelectChip(
@@ -604,7 +602,7 @@ class ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Row(
             children: [
               IconButton(
@@ -676,7 +674,7 @@ class ProgressTabState extends State<ProgressTab> with WidgetsBindingObserver {
                       child: Column(
                         children: [
                           SizedBox(
-                            height: peak == 0 ? 12 : 118,
+                            height: peak == 0 ? 24 : 118,
                             child: Align(
                               alignment: Alignment.bottomCenter,
                               child: bar(i),

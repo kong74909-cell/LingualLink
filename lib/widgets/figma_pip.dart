@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+/// Pip waves a few times when it comes into view and once more when it looks
+/// somewhere else. After that it sits still, so that an open page does not
+/// draw a new picture 60 times a second and empty the battery.
 class FigmaPip extends StatefulWidget {
   final Offset direction;
   const FigmaPip(this.direction, {super.key});
@@ -11,15 +14,57 @@ class FigmaPip extends StatefulWidget {
 }
 
 class _PipState extends State<FigmaPip> with SingleTickerProviderStateMixin {
+  static const greeting = 3;
   late final AnimationController wave;
   Offset gaze = Offset.zero;
+
+  /// Waves still to make, the one being made included.
+  int _left = 0;
+
+  /// Whether this page is in view, and whether the phone allows animations.
+  bool _seen = false, _still = false;
+
   @override
   void initState() {
     super.initState();
-    wave = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 860),
-    )..repeat(reverse: true);
+    wave =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 860),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed) wave.reverse();
+          if (status == AnimationStatus.dismissed && --_left > 0) {
+            wave.forward();
+          }
+        });
+  }
+
+  void _wave(int times) {
+    if (_still) return;
+    _left = math.max(_left, times);
+    if (!wave.isAnimating) wave.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Off in another tab, and under another page.
+    final seen = TickerMode.valuesOf(context).enabled;
+    _still = MediaQuery.disableAnimationsOf(context);
+    if (_still) {
+      _left = 0;
+      wave.value = 0;
+    } else if (seen && !_seen) {
+      _wave(greeting);
+    }
+    _seen = seen;
+  }
+
+  @override
+  void didUpdateWidget(FigmaPip old) {
+    super.didUpdateWidget(old);
+    // The eyes move along with a wave. One that is nearly over is too short.
+    if (old.direction != widget.direction) _wave(wave.isAnimating ? 2 : 1);
   }
 
   @override
@@ -38,7 +83,9 @@ class _PipState extends State<FigmaPip> with SingleTickerProviderStateMixin {
           child: AnimatedBuilder(
             animation: wave,
             builder: (_, child) {
-              gaze = Offset.lerp(gaze, widget.direction, .23)!;
+              gaze = _still
+                  ? widget.direction
+                  : Offset.lerp(gaze, widget.direction, .23)!;
               return Stack(
                 clipBehavior: Clip.none,
                 children: [

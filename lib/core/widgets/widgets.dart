@@ -176,7 +176,8 @@ class PasswordToggle extends StatelessWidget {
 }
 
 /// The design's choice chip: grey until chosen, then filled lime (or violet
-/// for levels) with a soft glow.
+/// for levels) with a soft glow. It brings about 4 pixels of space above and
+/// below itself, so rows of chips need none between them.
 class SelectChip extends StatelessWidget {
   const SelectChip({
     super.key,
@@ -203,41 +204,58 @@ class SelectChip extends StatelessWidget {
     final fill = violet ? scheme.secondary : Palette.lime;
     final onFill = violet ? scheme.onSecondary : Palette.ink;
     return Semantics(
+      container: true,
       selected: selected,
       button: true,
       enabled: active,
-      child: AnimatedContainer(
-        duration: Duration(milliseconds: reduce ? 0 : 200),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: selected ? fill : scheme.outline,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            if (selected)
-              BoxShadow(
-                color: fill.withValues(alpha: .22),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
+      // A tap just beside the chip counts too: it is lower than a finger.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: active ? onTap : null,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: AnimatedContainer(
+              duration: Duration(milliseconds: reduce ? 0 : 200),
+              curve: Curves.easeOutCubic,
+              decoration: BoxDecoration(
+                color: selected ? fill : scheme.outline,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  if (selected)
+                    BoxShadow(
+                      color: fill.withValues(alpha: .22),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                ],
               ),
-          ],
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: active ? onTap : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: selected
-                      ? onFill
-                      : active
-                      ? scheme.onSurface
-                      : scheme.onSurfaceVariant.withValues(alpha: .6),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: active ? onTap : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 10,
+                    ),
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: selected
+                            ? onFill
+                            : active
+                            ? scheme.onSurface
+                            : scheme.onSurfaceVariant.withValues(alpha: .6),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

@@ -126,7 +126,8 @@ class _LearnTabState extends State<LearnTab> {
                     borderRadius: BorderRadius.circular(28),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(4),
+                    // The buttons bring the space above and below themselves.
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Row(
                       children: [
                         for (final v in [false, true])
@@ -141,9 +142,8 @@ class _LearnTabState extends State<LearnTab> {
                                   foregroundColor: vocab == v
                                       ? scheme.onSurface
                                       : scheme.onSurfaceVariant,
-                                  minimumSize: const Size(0, 38),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
+                                  minimumSize: const Size(0, 40),
+                                  tapTargetSize: MaterialTapTargetSize.padded,
                                 ),
                                 onPressed: () => setState(() {
                                   vocab = v;
@@ -188,7 +188,6 @@ class _LearnTabState extends State<LearnTab> {
                   if (course != null) ...[
                     Wrap(
                       spacing: 8,
-                      runSpacing: 8,
                       children: [
                         for (final v in [false, true])
                           SelectChip(
@@ -395,18 +394,24 @@ class _LanguageMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.tertiary.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 14, right: 6),
-        child: DropdownButtonHideUnderline(
+    return Stack(
+      children: [
+        // A little lower than the area that can be tapped.
+        Positioned.fill(
+          top: 4,
+          bottom: 4,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.tertiary.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+          ),
+        ),
+        DropdownButtonHideUnderline(
           child: DropdownButton<LanguageSkill>(
             value: book.target,
             isDense: true,
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
             borderRadius: BorderRadius.circular(16),
             iconEnabledColor: scheme.tertiary,
             style: TextStyle(
@@ -424,7 +429,7 @@ class _LanguageMenu extends StatelessWidget {
             },
           ),
         ),
-      ),
+      ],
     );
   }
 }

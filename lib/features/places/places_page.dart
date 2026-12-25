@@ -410,7 +410,6 @@ class _PlacesList extends StatelessWidget {
         if (kinds.length > 1) ...[
           Wrap(
             spacing: 8,
-            runSpacing: 8,
             children: [
               SelectChip(
                 label: tr('All'),
@@ -426,7 +425,7 @@ class _PlacesList extends StatelessWidget {
                   ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
         ],
         if (shown.isEmpty)
           Padding(

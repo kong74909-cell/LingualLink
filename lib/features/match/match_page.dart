@@ -472,20 +472,22 @@ class _PreferencesState extends State<_Preferences> {
   @override
   Widget build(BuildContext context) {
     final fellow = exchange == ExchangeType.fellow;
-    Widget group(String label, List<Widget> items) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _gap,
-        Text(
-          label,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(spacing: 7, runSpacing: 7, children: items),
-      ],
-    );
+    // Chips bring space above and below themselves.
+    Widget group(String label, List<Widget> items, {bool chips = true}) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _gap,
+            Text(
+              label,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            SizedBox(height: chips ? 4 : 8),
+            Wrap(spacing: 7, runSpacing: chips ? 0 : 7, children: items),
+          ],
+        );
     return Scaffold(
       appBar: AppBar(title: Text(tr('Matching preferences'))),
       body: SafeArea(
@@ -511,7 +513,7 @@ class _PreferencesState extends State<_Preferences> {
                                 }),
                               ),
                             ),
-                        ]),
+                        ], chips: false),
                         group(tr('Target language'), [
                           for (final skill in profile.learning)
                             SelectChip(
@@ -537,11 +539,14 @@ class _PreferencesState extends State<_Preferences> {
                               onTap: () => setState(() => level = value),
                             ),
                           if (!fellow)
-                            Text(
-                              tr(
-                                'With Any, you can also meet someone who is learning the same language. Choose Fluent to meet fluent speakers only.',
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                tr(
+                                  'With Any, you can also meet someone who is learning the same language. Choose Fluent to meet fluent speakers only.',
+                                ),
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
-                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                         ]),
                         group(tr('Topics · optional'), [
