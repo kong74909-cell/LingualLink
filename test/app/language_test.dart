@@ -13,6 +13,7 @@ import 'package:lingual_link/core/theme/theme_cubit.dart';
 import 'package:lingual_link/core/validation/validators.dart';
 import 'package:lingual_link/core/widgets/widgets.dart';
 import 'package:lingual_link/features/chat/friend_chat.dart';
+import 'package:lingual_link/features/chat/friend_chat_page.dart';
 import 'package:lingual_link/features/learn/course.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
 import 'package:lingual_link/features/learn/speech.dart';
@@ -302,7 +303,9 @@ void main() {
 
   testWidgets('a call works the same in Chinese', (t) async {
     final match = TestMatch();
-    await pumpApp(t, match: match);
+    final friends = FriendsSafety();
+    friends.api.afterCall = {'id': 'f1', 'state': 'friends'};
+    await pumpApp(t, match: match, friends: friends);
     await choose(t, AppLanguage.zh);
     await tapAndSettle(t, find.byTooltip('返回'));
     await tapAndSettle(t, key('tab-Home'));
@@ -343,6 +346,12 @@ void main() {
     await tapAndSettle(t, find.byTooltip('挂断'));
     expect(find.text('你和 Nao 一起练习了 · 🇲🇾 Kuala Lumpur, 马来西亚'), findsOneWidget);
     expect(leftInEnglish(t, zh), isEmpty);
+    // The chat opens over the summary, and closes back to it.
+    expect(find.text('你和 Nao 现在是好友了。'), findsOneWidget);
+    await tapAndSettle(t, find.text('聊天'));
+    expect(find.byType(FriendChatPage), findsOneWidget);
+    await tapAndSettle(t, find.byTooltip('返回').last);
+    expect(find.byType(FriendChatPage), findsNothing);
     await tapAndSettle(t, find.text('举报'));
     expect(find.text('举报 Nao'), findsOneWidget);
     expect(leftInEnglish(t, zh), isEmpty);
@@ -364,9 +373,11 @@ void main() {
       final friends = FriendsSafety();
       final phone = FakeLocator();
       final now = DateTime.now();
+      const asked = '2020-12-03T10:00:00Z';
       friends.api.rows.addAll([
-        {'id': 'r', 'state': 'received', 'nickname': 'Mei'},
-        {'id': 's', 'state': 'sent', 'nickname': 'Ana'},
+        {'id': 'r', 'state': 'received', 'nickname': 'Mei', 'at': asked},
+        {'id': 's', 'state': 'sent', 'nickname': 'Ana', 'at': asked},
+        {...friendRow('n', 'Lina Haddad', 'Lin'), 'at': asked, 'new': true},
         friendRow('f1', 'Naomi Sato', 'Nao'),
         friendRow('f2', 'Kenji Ito', 'Ken', unread: 3, at: now),
         friendRow('f3', 'Sol Kim', 'Sol', text: 'Hi', mine: true, at: now),
@@ -512,8 +523,14 @@ void main() {
       check('Nearby facilities, refused');
       phone.problem = null;
       await tapAndSettle(t, find.text(texts['Use my location']!));
-      expect(find.text(texts['Nearest']!), findsOneWidget);
       check('Nearby facilities');
+      // The café is the nearest, but stands under the better kinds.
+      await t.scrollUntilVisible(
+        find.text(texts['Nearest']!),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      check('Nearby facilities, the cafés');
       await tapAndSettle(t, find.byTooltip(texts['Choose a town']!));
       check('Choose a town');
       await tapAndSettle(t, key('town-${towns.first.name}'));

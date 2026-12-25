@@ -9,11 +9,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/language/language.dart';
 import '../location/locator.dart';
 
+/// The best kinds to practise at first.
 enum PlaceKind {
   library('Library', 'Libraries', Icons.local_library_outlined),
   school('Language school', 'Language schools', Icons.school_outlined),
-  cafe('Café', 'Cafés', Icons.local_cafe_outlined),
-  community('Community centre', 'Community centres', Icons.groups_outlined);
+  community('Community centre', 'Community centres', Icons.groups_outlined),
+  cafe('Café', 'Cafés', Icons.local_cafe_outlined);
 
   const PlaceKind(this.one, this.many, this.icon);
   final String one, many;
@@ -223,6 +224,20 @@ class PlacesState {
     for (final p in all ?? const <Place>[])
       if (kind == null || p.kind == kind) p,
   ];
+
+  /// [shown] by kind in the order of [PlaceKind], so the many cafés do not hide
+  /// the libraries. A kind that is only found far away comes last.
+  List<(PlaceKind, List<Place>)> get groups {
+    final found = [
+      for (final kind in PlaceKind.values)
+        if (shown.where((p) => p.kind == kind).toList() case final places
+            when places.isNotEmpty)
+          (kind, places),
+    ];
+    bool isFar((PlaceKind, List<Place>) group) =>
+        distanceTo(group.$2.first) > 25000;
+    return [...found.where((group) => !isFar(group)), ...found.where(isFar)];
+  }
 
   /// The same area and places, seen differently.
   PlacesState _seen({

@@ -30,7 +30,7 @@ no version for iPhone.
 | **Learn** | 18 units, 180 words and 72 sentences in each of four languages, daily quests, XP and stars, and pronunciation practice by voice |
 | **Conversation missions** | Topics with objectives, notes and vocabulary to do with a partner, and your own word cards |
 | **Progress** | Weekly goal, streak, charts and call history, always the same numbers as Learn |
-| **Friends** | Requests after a call, and a chat with unread counts |
+| **Friends** | Requests after a call with notifications for both sides, and a chat with unread counts |
 | **Location** | Your country by GPS, your city if you choose to show it, and a map with the distance to your partner |
 | **Nearby facilities** | The nearest libraries, language schools, cafés and community centres in Malaysia, on a map and in a list, with directions |
 | **Offline** | Lessons, words and progress work without a connection and upload later |
@@ -97,9 +97,13 @@ later, in Chinese.
   languages and interests in matching, calls, chat and history, and your city
   if you choose to show it; accounts without a nickname show as *LinguaLink
   member*. After a call, **Add friend** in the summary or
-  in Progress history sends a request. Once it is accepted, both people see
-  each other's real name and photo under *Friends & requests*, until either
-  removes or blocks the other.
+  in Progress history sends a request. The other member gets a notification and
+  a red badge on Profile, and the one who asked gets both once it is accepted.
+  The summary and the friends list show how far a request is: waiting, to be
+  answered, or friends. When both people ask each other they are friends at
+  once. From then on both see each other's real name and photo under *Friends &
+  requests*, until either removes or blocks the other. A rejected request
+  disappears without a message.
 - **Chat with friends.** Tap a friend to open the chat. Messages arrive by
   themselves while it is open, are kept for next time, and show as unread on
   the friend, in Profile and on the Profile tab until they are read. A message
@@ -250,15 +254,19 @@ later, in Chinese.
   **Stop showing my city** deletes it. LinguaLink saves the city and an area
   about 11 km wide, not the exact position.
 - **Nearby facilities.** The card on Home finds the nearest public places to
-  practise at: libraries, language schools, cafés and community centres. They
-  stand on a map and in a list, the nearest first, with the distance in a
-  straight line. You can show one kind only, open a place for its address,
-  opening hours and Wi-Fi, and press **Get directions** to open it in the
-  phone's map app. Without the location you can choose one of 19 towns.
-  - The list has about 7,000 places in Malaysia from OpenStreetMap and is part
+  practise at: libraries, language schools, community centres and cafés. They
+  stand on a map and in a list by kind, the nearest three of each first, with
+  the distance in a straight line and a sign for places known to have Wi-Fi.
+  You can show one kind in full, open a place for its address and opening
+  hours, and press **Get directions** to open it in the phone's map app.
+  Without the location you can choose one of 19 towns.
+  - The list has about 4,600 places in Malaysia from OpenStreetMap and is part
     of the app. The phone searches it by itself, so the search works without a
     connection and the location never leaves the phone. Map pictures that were
     not seen before need a connection.
+  - Places that do not suit practising are left out by their name, such as
+    ordinary schools, event halls, food stalls and tea counters. Nobody has
+    visited the places, so a café can still be loud or full.
   - The list is as complete as OpenStreetMap, and a place may have closed.
     See [Nearby facilities](#nearby-facilities) to get a newer one.
 
@@ -312,12 +320,16 @@ later, in Chinese.
     time it is published.
   - **New message** goes to a member when a friend writes to them; a tap opens
     that chat.
+  - **New friend request** goes to the member who is asked, and **Friend
+    request accepted** to the one who asked; a tap opens the friends list. The
+    same person's requests are announced once an hour at most.
   - **Announcements** go to everyone, with their title and first lines; a tap
     opens the Announcements page.
 
   While the app is open they appear as a short message inside it instead,
   with a button to the Learn tab for new missions and decks, to the chat for
-  a new message, or to the announcement (not during a call or in a chat). Partner found
+  a new message, to the friends list for a request or its answer, or to the
+  announcement (not during a call or in a chat). Partner found
   shows no message then, because the search page shows the partner and a
   message would cover the buttons of the call. Android 13 and
   later asks for permission first, *Account settings* has a switch to turn
@@ -659,8 +671,11 @@ OpenStreetMap, run this in the project folder and build the app again:
 node tool/places.mjs
 ```
 
-It leaves out places that are private, only for staff or on the map twice. If
-OpenStreetMap is busy, nothing changes; try again a few minutes later.
+It leaves out places that are private, only for staff or on the map twice, and
+those with a name that does not suit practising a language. The words it looks
+for are at the top of the file (`UNSUITABLE`, `DISH` and `SUITABLE`): add one
+there if a wrong place turns up. If OpenStreetMap is busy, nothing changes; try
+again a few minutes later.
 
 ### App texts in Chinese and Malay
 
@@ -717,7 +732,7 @@ cd ../admin
 npm test              # admin panel tests; no API or Supabase needed
 ```
 
-All of them passed when they were last run: 273 for the app, 258 for the API and
+All of them passed when they were last run: 285 for the app, 264 for the API and
 79 for the admin panel. We also tried the features by hand on Android emulators against
 the live Supabase project. [PROGRESS.md](PROGRESS.md) lists these manual tests,
 and the ones that need physical phones.

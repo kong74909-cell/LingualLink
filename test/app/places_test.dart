@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:lingual_link/app/app.dart';
 import 'package:lingual_link/core/language/language.dart';
 import 'package:lingual_link/core/theme/theme_cubit.dart';
+import 'package:lingual_link/core/widgets/widgets.dart';
 import 'package:lingual_link/features/learn/learn_cubit.dart';
 import 'package:lingual_link/features/learn/speech.dart';
 import 'package:lingual_link/features/match/match_controller.dart';
@@ -82,33 +83,81 @@ void main() {
       if (tile.key case ValueKey(value: final String id)) id,
   ];
 
-  testWidgets('nothing is asked before the member wants it, then the nearest '
-      'places come first', (t) async {
+  testWidgets(
+    'nothing is asked before the member wants it, then the best kinds '
+    'come first',
+    (t) async {
+      await open(t);
+      expect(find.textContaining('stays on this phone'), findsOneWidget);
+      expect(phone.asked, 0);
+      expect(places.asked, isEmpty);
+
+      await tapAndSettle(t, find.text('Use my location'));
+      expect(phone.asked, 1);
+      expect(listed(t), ['place-n1', 'place-n3', 'place-w2']);
+      expect(find.text('100 m'), findsOneWidget);
+      expect(find.text('11 km'), findsOneWidget);
+      // The café is the nearest of all, even under the library.
+      expect(
+        find.descendant(of: key('place-w2'), matching: find.text('Nearest')),
+        findsOneWidget,
+      );
+      expect(find.text('Nearest'), findsOneWidget);
+      expect(find.text('Kuala Lumpur Library'), findsOneWidget);
+      // Only the library is known to have Wi-Fi.
+      expect(
+        find.descendant(
+          of: key('place-n1'),
+          matching: find.byIcon(Icons.wifi_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.wifi_rounded), findsOneWidget);
+      expect(find.bySemanticsLabel('You are here'), findsOneWidget);
+      expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+      await tapAndSettle(t, find.text('© OpenStreetMap contributors'));
+      expect(phone.pages.single.host, 'www.openstreetmap.org');
+
+      // Only one kind, on the map too.
+      expect(find.text('See all'), findsNothing);
+      await tapAndSettle(t, find.widgetWithText(SelectChip, 'Libraries'));
+      expect(listed(t), ['place-n1']);
+      expect(key('pin-n1'), findsOneWidget);
+      expect(key('pin-w2'), findsNothing);
+      expect(find.text('Nearest'), findsOneWidget);
+      await tapAndSettle(t, find.text('All'));
+      expect(listed(t), hasLength(3));
+    },
+  );
+
+  testWidgets('many cafés stand behind "See all"', (t) async {
+    phone.granted = true;
+    places.places = [
+      for (var i = 0; i < 9; i++)
+        Place(
+          id: 'c$i',
+          kind: PlaceKind.cafe,
+          name: 'Cafe $i',
+          at: LatLng(3.1412 + i / 1000, 101.6865),
+        ),
+      library,
+    ];
     await open(t);
-    expect(find.textContaining('stays on this phone'), findsOneWidget);
-    expect(phone.asked, 0);
-    expect(places.asked, isEmpty);
+    expect(listed(t), ['place-n1', 'place-c0', 'place-c1', 'place-c2']);
+    // The map shows more than the list.
+    expect(key('pin-c5'), findsOneWidget);
 
-    await tapAndSettle(t, find.text('Use my location'));
-    expect(phone.asked, 1);
-    expect(listed(t), ['place-w2', 'place-n1', 'place-n3']);
-    expect(find.text('100 m'), findsOneWidget);
-    expect(find.text('11 km'), findsOneWidget);
-    expect(find.text('Nearest'), findsOneWidget);
-    expect(find.text('Kuala Lumpur Library'), findsOneWidget);
-    expect(find.bySemanticsLabel('You are here'), findsOneWidget);
-    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
-    await tapAndSettle(t, find.text('© OpenStreetMap contributors'));
-    expect(phone.pages.single.host, 'www.openstreetmap.org');
-
-    // Only one kind, on the map too.
-    await tapAndSettle(t, find.text('Libraries'));
-    expect(listed(t), ['place-n1']);
-    expect(key('pin-n1'), findsOneWidget);
-    expect(key('pin-w2'), findsNothing);
-    expect(find.text('Nearest'), findsOneWidget);
-    await tapAndSettle(t, find.text('All'));
-    expect(listed(t), hasLength(3));
+    await t.scrollUntilVisible(
+      key('all-cafe'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tapAndSettle(t, key('all-cafe'));
+    expect(listed(t), hasLength(9));
+    expect(key('pin-n1'), findsNothing);
+    // From the top, where the member can go back to every kind.
+    await tapAndSettle(t, find.widgetWithText(SelectChip, 'All').hitTestable());
+    expect(listed(t), hasLength(4));
   });
 
   testWidgets('a place shows its details and opens in the map app', (t) async {
@@ -207,7 +256,7 @@ void main() {
       await tapAndSettle(t, find.text('Use my location'));
       phone.problem = null;
       await tapAndSettle(t, find.text('Use my location'));
-      expect(find.text('Libraries'), findsOneWidget);
+      expect(find.widgetWithText(SelectChip, 'Libraries'), findsOneWidget);
       await tapAndSettle(t, key('pin-n1'));
       await tapAndSettle(t, find.text('Get directions'));
       expect(phone.opened, hasLength(1));
@@ -273,6 +322,26 @@ void main() {
       expect([for (final p in found) p.id], ['library', 'cafe', 'far cafe']);
     });
 
+    test('stand by kind, and a kind that is far away comes last', () {
+      List<PlaceKind> kinds(List<Place> all) => [
+        for (final (kind, _) in PlacesState(me: here, all: all).groups) kind,
+      ];
+      final cafes = [
+        at('cafe', PlaceKind.cafe, 3.15, 101.69),
+        at('cafe 2', PlaceKind.cafe, 3.2, 101.69),
+      ];
+      final near = at('library', PlaceKind.library, 3.3, 101.69);
+      final far = at('school', PlaceKind.school, 3.9, 101.69);
+      expect(kinds([...cafes, near, far]), [
+        PlaceKind.library,
+        PlaceKind.cafe,
+        PlaceKind.school,
+      ]);
+      final groups = PlacesState(me: here, all: [...cafes, near]).groups;
+      expect(groups.last.$2, cafes);
+      expect(kinds(const []), isEmpty);
+    });
+
     test('keep a library behind many cafés', () {
       final found = nearest([
         for (var i = 0; i < 60; i++)
@@ -296,7 +365,7 @@ void main() {
       expect(file['license'], contains('OpenStreetMap contributors'));
       final all = await repository.all();
       expect(all, hasLength((file['places'] as List).length));
-      expect(all.length, greaterThan(6000));
+      expect(all.length, greaterThan(4000));
       expect({for (final p in all) p.id}, hasLength(all.length));
       expect({for (final p in all) p.kind}, PlaceKind.values.toSet());
       for (final p in all) {
@@ -307,6 +376,27 @@ void main() {
       final named = all.firstWhere((p) => p.names.containsKey('zh'));
       expect(named.nameIn(AppLanguage.zh), named.names['zh']);
       expect(named.nameIn(AppLanguage.zh), isNot(named.name));
+    });
+
+    test('has places that suit practising', () async {
+      final all = await repository.all();
+      // What OpenStreetMap files under the same kinds.
+      for (final (kind, wrong) in [
+        (PlaceKind.library, r'\bSMK\b|hospital|sekolah'),
+        (PlaceKind.school, r'\bSMK\b|calligraphy|书法|sekolah'),
+        (PlaceKind.community, r'dewan|balai|masjid|church|pejabat'),
+        (PlaceKind.cafe, r'tealive|mixue|\bstall\b|food court|kantin'),
+      ]) {
+        final test = RegExp(wrong, caseSensitive: false);
+        expect(
+          [
+            for (final p in all)
+              if (p.kind == kind && test.hasMatch(p.name)) p.name,
+          ],
+          isEmpty,
+          reason: kind.name,
+        );
+      }
     });
 
     test('finds the nearest facilities around every town', () async {
