@@ -29,7 +29,8 @@ class CallPage extends StatefulWidget {
   State<CallPage> createState() => _CallPageState();
 }
 
-class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
+class _CallPageState extends State<CallPage>
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   late final video = VideoCall(widget.controller);
   late final info = widget.controller.state;
   late final partner = info['partner'] as Json;
@@ -52,6 +53,39 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   late final Timer ticker;
   bool sending = false;
   String? sendError;
+
+  bool chatOpen = true;
+
+  /// Messages from the partner that came while the chat was closed.
+  int unread = 0;
+
+  /// How far the chat is pulled down: 0 is open, 1 is out of sight.
+  late final pull = AnimationController(vsync: this, duration: _slide);
+
+  /// The videos: 0 is side by side above the chat, 1 is without the chat.
+  late final spread = AnimationController(vsync: this, duration: _slide);
+  static const _slide = Duration(milliseconds: 250);
+
+  /// How many pixels the chat moves until it is out of sight.
+  double _way = 1;
+
+  void showChat(bool open) {
+    if (!open) FocusScope.of(context).unfocus();
+    setState(() {
+      chatOpen = open;
+      if (open) unread = 0;
+    });
+    _settle(pull, open ? 0 : 1);
+    _settle(spread, open ? 0 : 1);
+  }
+
+  void _settle(AnimationController part, double target) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      part.value = target;
+    } else {
+      part.animateTo(target, curve: Curves.easeOutCubic);
+    }
+  }
 
   @override
   void initState() {
@@ -77,6 +111,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
       setState(() {
         messages.add(event);
         if (messages.length > 200) messages.removeAt(0);
+        if (!chatOpen && event['mine'] != true) unread++;
       });
       if (scroll.hasClients) scroll.jumpTo(0);
     } else {
@@ -87,6 +122,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) video.pause();
+    if (state == AppLifecycleState.resumed) video.resume();
   }
 
   @override
@@ -98,6 +134,8 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     video.dispose();
     draft.dispose();
     scroll.dispose();
+    pull.dispose();
+    spread.dispose();
     super.dispose();
   }
 
@@ -175,7 +213,7 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
               // The Scaffold consumes the bottom inset in its body. Read it
               // from the page context, before that inset is removed.
               final keyboard = MediaQuery.viewInsetsOf(this.context).bottom > 0;
-              if (keyboard && size.maxHeight < 165) {
+              if (chatOpen && keyboard && size.maxHeight < 165) {
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(8),
                   child: SizedBox(height: 200, child: _chat()),
@@ -183,23 +221,14 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
               }
               // Leave room for the message history and composer on a small
               // screen when the keyboard is open.
-              final chatOnly = keyboard && size.maxHeight < 310;
+              final chatOnly = chatOpen && keyboard && size.maxHeight < 310;
               return Column(
                 children: [
                   if (!chatOnly) _callHeader(),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (!chatOnly) ...[
-                            Expanded(flex: 4, child: _stage()),
-                            const SizedBox(height: 8),
-                          ],
-                          Expanded(flex: 6, child: _chat()),
-                        ],
-                      ),
+                      child: chatOnly ? _chat() : _stage(),
                     ),
                   ),
                   if (!keyboard) _controls(),
@@ -260,54 +289,103 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     );
   }
 
-  /// The partner and local preview always occupy separate, equally sized
-  /// video panels. The local camera never covers the partner's video.
+  /// The two videos and the chat. The partner and local preview always have
+  /// separate, equally sized video panels: the local camera never covers the
+  /// partner's video. They are side by side above the chat, and one above the
+  /// other once the chat is closed.
   Widget _stage() {
-    const fit = RTCVideoViewObjectFit.RTCVideoViewObjectFitContain;
-    final remoteReady =
-        video.peerCamera && video.connected && video.remote.srcObject != null;
-    final localReady = video.joined && video.camera;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: _videoPanel(
-            key: const ValueKey('partnerVideo'),
-            label: name,
-            place: place,
-            muted: !video.peerMic,
-            cameraOff: !video.peerCamera,
-            child: remoteReady
-                ? RTCVideoView(video.remote, objectFit: fit)
-                : _videoPlaceholder(
-                    icon: video.peerCamera
-                        ? Icons.person_outline_rounded
-                        : Icons.videocam_off_outlined,
-                    status: video.peerCamera ? video.status : tr('Cam off'),
-                    avatar: video.peerCamera,
-                  ),
+    const gap = 8.0;
+    final partnerVideo = _partnerVideo(), ownVideo = _ownVideo();
+    final chat = _chat();
+    return LayoutBuilder(
+      builder: (context, box) {
+        final Size(width: w, height: h) = box.biggest;
+        Rect left(double height) => Rect.fromLTWH(0, 0, (w - gap) / 2, height);
+        Rect right(double height) => left(height).translate((w + gap) / 2, 0);
+        final top = (h - gap) * .4, half = (h - gap) / 2;
+        // Two short, wide panels would only make the videos smaller.
+        final wide = w > h;
+        final chatTop = top + gap;
+        _way = h - chatTop;
+        return AnimatedBuilder(
+          animation: Listenable.merge([pull, spread]),
+          builder: (context, _) => Stack(
+            children: [
+              Positioned.fromRect(
+                rect: Rect.lerp(
+                  left(top),
+                  wide ? left(h) : Rect.fromLTWH(0, 0, w, half),
+                  spread.value,
+                )!,
+                child: partnerVideo,
+              ),
+              Positioned.fromRect(
+                rect: Rect.lerp(
+                  right(top),
+                  wide ? right(h) : Rect.fromLTWH(0, half + gap, w, half),
+                  spread.value,
+                )!,
+                child: ownVideo,
+              ),
+              // Still there while a finger holds it all the way down.
+              if (chatOpen || pull.value < 1)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: chatTop + _way * pull.value,
+                  height: _way,
+                  child: chat,
+                ),
+            ],
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _videoPanel(
-            key: const ValueKey('localVideo'),
-            label: tr('You'),
-            place: myPlace,
-            muted: video.joined && !video.mic,
-            cameraOff: video.joined && !video.camera,
-            child: localReady
-                ? RTCVideoView(video.local, mirror: video.front, objectFit: fit)
-                : _videoPlaceholder(
-                    icon: Icons.videocam_off_outlined,
-                    status: video.joined ? tr('Cam off') : null,
-                    join: !video.joined,
-                  ),
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
+
+  static const _fit = RTCVideoViewObjectFit.RTCVideoViewObjectFitContain;
+
+  Widget _partnerVideo() {
+    final ready =
+        video.peerCamera && video.connected && video.remote.srcObject != null;
+    return _videoPanel(
+      key: const ValueKey('partnerVideo'),
+      label: name,
+      place: place,
+      muted: !video.peerMic,
+      cameraOff: !video.peerCamera,
+      child: ready
+          ? RTCVideoView(video.remote, objectFit: _fit)
+          : _videoPlaceholder(
+              icon: video.peerCamera
+                  ? Icons.person_outline_rounded
+                  : Icons.videocam_off_outlined,
+              status: video.peerCamera ? video.status : tr('Cam off'),
+              avatar: video.peerCamera,
+            ),
+    );
+  }
+
+  Widget _ownVideo() => _videoPanel(
+    key: const ValueKey('localVideo'),
+    label: tr('You'),
+    place: myPlace,
+    muted: video.joined && !video.mic,
+    cameraOff: video.joined && !video.camera,
+    child: video.joined && video.camera && !video.opening
+        ? RTCVideoView(video.local, mirror: video.front, objectFit: _fit)
+        : _videoPlaceholder(
+            icon: video.opening
+                ? Icons.videocam_outlined
+                : Icons.videocam_off_outlined,
+            status: video.opening
+                ? tr('Opening camera…')
+                : video.joined
+                ? tr('Cam off')
+                : null,
+            join: !video.joined,
+          ),
+  );
 
   Widget _videoPanel({
     required Key key,
@@ -443,6 +521,61 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
     ),
   );
 
+  /// Swiping down on [child] closes the chat. The list of messages is not
+  /// part of this: there, swiping down shows older messages.
+  Widget _pullable(Widget child) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onVerticalDragUpdate: (drag) => pull.value += drag.primaryDelta! / _way,
+    onVerticalDragEnd: (drag) {
+      final speed = drag.primaryVelocity ?? 0;
+      // A quick swipe decides by itself; otherwise it takes a third of the way.
+      showChat(speed.abs() > 500 ? speed < 0 : pull.value < 1 / 3);
+    },
+    child: child,
+  );
+
+  Widget _chatHeader() => Column(
+    children: [
+      Container(
+        width: 36,
+        height: 4,
+        margin: const EdgeInsets.only(top: 4),
+        decoration: BoxDecoration(
+          color: Palette.darkEdge,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr('LIVE CHAT'),
+              style: const TextStyle(
+                color: Color(0xffdab5ff),
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+                letterSpacing: 1,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: () => showChat(false),
+            tooltip: tr('Close chat'),
+            style: IconButton.styleFrom(
+              minimumSize: const Size(44, 32),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: Palette.darkMuted,
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+
   Widget _chat() => Theme(
     data: buildLinguaTheme(Brightness.dark),
     child: Material(
@@ -454,35 +587,23 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
         padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
         child: Column(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    tr('LIVE CHAT'),
-                    style: const TextStyle(
-                      color: Color(0xffdab5ff),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            _pullable(_chatHeader()),
             const Divider(height: 1, color: Palette.darkEdge),
             const SizedBox(height: 8),
             Expanded(
               child: messages.isEmpty
-                  ? Center(
-                      child: Text(
-                        tr(
-                          'Say hello to {name}!\nLong press a message to save a word.',
-                          {'name': name},
-                        ),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Palette.darkMuted,
-                          fontSize: 13,
+                  ? _pullable(
+                      Center(
+                        child: Text(
+                          tr(
+                            'Say hello to {name}!\nLong press a message to save a word.',
+                            {'name': name},
+                          ),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Palette.darkMuted,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     )
@@ -612,11 +733,14 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
       String label,
       String? asset,
       VoidCallback? tap, {
+      IconData icon = Icons.cameraswitch_outlined,
+      String? hint,
       bool off = false,
       bool end = false,
+      bool news = false,
     }) => Expanded(
       child: Tooltip(
-        message: label,
+        message: hint ?? label,
         child: InkWell(
           onTap: tap,
           child: Column(
@@ -625,13 +749,19 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                 radius: 23,
                 backgroundColor: end
                     ? const Color(0xfff02945)
+                    : news
+                    ? Palette.lime
                     : off
                     ? Colors.white
                     : const Color(0xff34343e),
                 child: asset == null
                     ? Icon(
-                        Icons.cameraswitch_outlined,
-                        color: tap == null ? Colors.white38 : Colors.white,
+                        icon,
+                        color: tap == null
+                            ? Colors.white38
+                            : off || news
+                            ? Palette.ink
+                            : Colors.white,
                         size: 21,
                       )
                     : SvgPicture.asset(
@@ -649,9 +779,13 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
                       ),
               ),
               const SizedBox(height: 6),
-              Text(
-                label,
-                style: const TextStyle(fontSize: 11, color: Colors.white),
+              // One line, also in a long language on a small phone.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: const TextStyle(fontSize: 11, color: Colors.white),
+                ),
               ),
             ],
           ),
@@ -679,6 +813,15 @@ class _CallPageState extends State<CallPage> with WidgetsBindingObserver {
             tr('Flip'),
             null,
             video.joined && video.camera ? video.flip : null,
+          ),
+          control(
+            unread > 0 ? tr('Chat ({n})', {'n': unread}) : tr('Chat'),
+            null,
+            () => showChat(!chatOpen),
+            icon: Icons.chat_bubble_outline_rounded,
+            hint: chatOpen ? tr('Close chat') : tr('Open chat'),
+            off: !chatOpen,
+            news: unread > 0,
           ),
         ],
       ),

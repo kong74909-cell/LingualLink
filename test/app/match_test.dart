@@ -406,6 +406,129 @@ void main() {
     expect(find.text('Session ended'), findsNothing);
   });
 
+  group('The chat in a call', () {
+    final partner = find.byKey(const ValueKey('partnerVideo'));
+    final own = find.byKey(const ValueKey('localVideo'));
+    final chat = find.byKey(const ValueKey('liveChat'));
+
+    Future<void> call(WidgetTester t) async {
+      await home(t);
+      await tapAndSettle(t, find.text('Quick Match'));
+      repo.joined.complete(offer);
+      await settle(t);
+      await tapAndSettle(t, find.text('Accept'));
+      repo.confirmed.complete({
+        ...offer,
+        'state': 'confirmed',
+        'remainingMs': null,
+        'sessionId': 'session',
+      });
+      await settle(t);
+      expect(chat, findsOneWidget);
+    }
+
+    void expectStacked(WidgetTester t) {
+      expect(chat, findsNothing);
+      final top = t.getRect(partner), bottom = t.getRect(own);
+      expect(top.left, closeTo(bottom.left, 1));
+      expect(top.width, closeTo(bottom.width, 1));
+      expect(top.height, closeTo(bottom.height, 1));
+      expect(top.bottom, lessThan(bottom.top));
+      expect(
+        bottom.bottom,
+        lessThanOrEqualTo(t.getRect(find.byTooltip('End call')).top),
+      );
+      // They have the whole width of the phone.
+      expect(top.width, greaterThan(t.view.physicalSize.width * .9));
+    }
+
+    testWidgets('closes with a button and the videos go below each other', (
+      t,
+    ) async {
+      await call(t);
+      final before = t.getSize(partner);
+      await tapAndSettle(t, find.byIcon(Icons.keyboard_arrow_down_rounded));
+      expectStacked(t);
+      expect(t.getSize(partner).width, greaterThan(before.width));
+      expect(t.getSize(partner).height, greaterThan(before.height));
+
+      // A small phone, and one on its side: there they stay next to each other.
+      t.view.physicalSize = const Size(320, 568);
+      await settle(t);
+      expectStacked(t);
+      t.view.physicalSize = const Size(844, 390);
+      await settle(t);
+      expect(chat, findsNothing);
+      expect(t.getRect(partner).top, closeTo(t.getRect(own).top, 1));
+      expect(t.getRect(partner).right, lessThan(t.getRect(own).left));
+      t.view.physicalSize = const Size(390, 844);
+      await settle(t);
+
+      // The button in the bar opens it again.
+      await tapAndSettle(t, find.byTooltip('Open chat'));
+      expect(chat, findsOneWidget);
+      expect(t.getSize(partner), before);
+      await tapAndSettle(t, find.text('Chat'));
+      expectStacked(t);
+    });
+
+    testWidgets('closes by swiping it down, and not by a small move', (
+      t,
+    ) async {
+      await call(t);
+      final open = t.getRect(chat);
+      final title = find.text('LIVE CHAT');
+      final finger = await t.startGesture(t.getCenter(title));
+      await finger.moveBy(const Offset(0, 40));
+      await finger.moveBy(const Offset(0, 40));
+      await t.pump();
+      expect(t.getRect(chat).top, greaterThan(open.top + 40));
+      await t.pump(const Duration(seconds: 1));
+      await finger.up();
+      await settle(t);
+      expect(t.getRect(chat), open);
+
+      // Further down it closes, also when the finger goes past the edge.
+      final further = await t.startGesture(t.getCenter(title));
+      for (var i = 0; i < 12; i++) {
+        await further.moveBy(const Offset(0, 50));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      await further.up();
+      await settle(t);
+      expectStacked(t);
+
+      await tapAndSettle(t, find.byTooltip('Open chat'));
+      await t.fling(title, const Offset(0, 90), 1200);
+      await settle(t);
+      expectStacked(t);
+    });
+
+    testWidgets('keeps the draft and counts what the partner wrote', (t) async {
+      await call(t);
+      await t.enterText(find.byType(TextField), 'Not sent yet');
+      await tapAndSettle(t, find.byIcon(Icons.keyboard_arrow_down_rounded));
+      repo.incoming.complete({
+        ...offer,
+        'state': 'confirmed',
+        'remainingMs': null,
+        'version': 3,
+        'events': [
+          {'type': 'chat', 'mine': false, 'text': 'こんにちは'},
+          {'type': 'chat', 'mine': false, 'text': 'Are you there?'},
+          {'type': 'chat', 'mine': true, 'text': 'Yes'},
+        ],
+      });
+      await settle(t);
+      expect(chat, findsNothing);
+      expect(find.text('Chat (2)'), findsOneWidget);
+      await tapAndSettle(t, find.byTooltip('Open chat'));
+      expect(find.text('Chat (2)'), findsNothing);
+      expect(find.text('Are you there?'), findsOneWidget);
+      expect(find.text('Not sent yet'), findsOneWidget);
+    });
+  });
+
   testWidgets('The summary opens when the partner hangs up', (t) async {
     await home(t);
     await tapAndSettle(t, find.text('Quick Match'));

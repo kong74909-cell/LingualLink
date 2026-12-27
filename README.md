@@ -170,6 +170,11 @@ later, in Chinese.
   they go through a Cloudflare TURN relay (step 6 of setup), over TLS on
   port 443 if necessary. Each person gets their own relay password per call,
   cancelled when the call ends.
+- **The chat can be closed** with its arrow, the Chat button or a swipe down on
+  its title. The two videos then sit one above the other (side by side when
+  the phone is held sideways), and the Chat button counts new messages.
+- **In the background** nobody is seen or heard: the app releases the camera
+  and mutes the microphone, and turns on again what was on when you return.
 - **Session summary** opens after every call, whether you press **End call**,
   press back, or your partner hangs up first. It shows the connected video
   time, the mission objectives you have ticked (you can tick more there) and
@@ -736,7 +741,7 @@ cd ../admin
 npm test              # admin panel tests; no API or Supabase needed
 ```
 
-All of them passed when they were last run: 293 for the app, 264 for the API and
+All of them passed when they were last run: 304 for the app, 264 for the API and
 79 for the admin panel. We also tried the features by hand on Android emulators against
 the live Supabase project. [PROGRESS.md](PROGRESS.md) lists these manual tests,
 and the ones that need physical phones.

@@ -17,7 +17,19 @@ class VideoCall extends ChangeNotifier {
   RTCPeerConnection? _pc;
   RTCDataChannel? _mediaChannel;
   MediaStream? _media;
-  Future<void> _chain = Future.value();
+
+  /// The open camera: first the one in [_media], later a stream of its own.
+  /// Null while the camera is closed.
+  MediaStream? _lens;
+  RTCRtpSender? _videoSender;
+  ({MediaStream stream, String track})? _partner;
+  Future<void> _chain = Future.value(), _cameraWork = Future.value();
+
+  /// The app is in the background.
+  bool _away = false;
+
+  /// Turned off by the app instead of the member, so turned on again later.
+  bool _micHeld = false, _cameraHeld = false;
   bool _ended = false,
       _localReady = false,
       _peerReady = false,
@@ -50,6 +62,9 @@ class VideoCall extends ChangeNotifier {
 
   final elapsed = Stopwatch();
   bool get joined => _localReady;
+
+  /// The camera is on but has no picture yet.
+  bool get opening => joined && camera && _lens == null;
   String get status =>
       error ??
       (joining
@@ -64,6 +79,13 @@ class VideoCall extends ChangeNotifier {
     if (!_ended) notifyListeners();
   }
 
+  static Map<String, Object> _picture(bool front) => {
+    'facingMode': front ? 'user' : 'environment',
+    'width': 640,
+    'height': 480,
+    'frameRate': 24,
+  };
+
   Future<void> join() async {
     if (joining || joined || _ended) return;
     joining = true;
@@ -72,18 +94,13 @@ class VideoCall extends ChangeNotifier {
     try {
       final stream = await navigator.mediaDevices.getUserMedia({
         'audio': true,
-        'video': {
-          'facingMode': 'user',
-          'width': 640,
-          'height': 480,
-          'frameRate': 24,
-        },
+        'video': _picture(true),
       });
       if (_ended) {
         await _stop(stream);
         return;
       }
-      _media = stream;
+      _media = _lens = stream;
       await Future.wait([local.initialize(), remote.initialize()]);
       if (_ended) {
         await local.dispose();
@@ -113,9 +130,11 @@ class VideoCall extends ChangeNotifier {
       }
       if (_ended) return;
       pc.onTrack = (event) {
-        if (_ended || event.streams.isEmpty) return;
-        remote.srcObject = event.streams.first;
-        _changed();
+        final track = event.track.id;
+        if (event.track.kind != 'video' || event.streams.isEmpty) return;
+        if (track == null) return;
+        _partner = (stream: event.streams.first, track: track);
+        unawaited(_showPartner());
       };
       pc.onIceCandidate = (ice) async {
         if (_ended ||
@@ -146,6 +165,8 @@ class VideoCall extends ChangeNotifier {
           elapsed.start();
           error = null;
           _timeout?.cancel();
+          _restore();
+          unawaited(_showPartner());
         } else {
           elapsed.stop();
           if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
@@ -155,15 +176,14 @@ class VideoCall extends ChangeNotifier {
         _changed();
       };
       for (final track in stream.getTracks()) {
-        await pc.addTrack(track, stream);
+        final sender = await pc.addTrack(track, stream);
+        if (track.kind == 'video') _videoSender = sender;
       }
       if (_ended) return;
       await session.send({'type': 'ready'});
       if (_ended) return;
       _localReady = true;
-      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
-        pause();
-      }
+      if (_away) _hold();
       if (!_ended) _queue(_negotiate);
     } catch (_) {
       if (_ended) return;
@@ -174,14 +194,29 @@ class VideoCall extends ChangeNotifier {
         if (_ended) return;
         local = RTCVideoRenderer();
         remote = RTCVideoRenderer();
-        _media = null;
+        _media = _lens = null;
         _pc = null;
+        _videoSender = null;
         _failed();
       }
     } finally {
       joining = false;
       _changed();
     }
+  }
+
+  /// Shows the partner's video. It is looked up by its track, because WebRTC
+  /// announces the track before the stream is known to the renderer: with the
+  /// stream alone the picture sometimes stayed empty for the whole call.
+  Future<void> _showPartner() async {
+    final partner = _partner;
+    if (_ended || partner == null) return;
+    try {
+      await remote.setSrcObject(stream: partner.stream, trackId: partner.track);
+    } catch (_) {
+      return; // Tried again when the call connects.
+    }
+    _changed();
   }
 
   // Keep SDP and candidate updates in order even when HTTP responses overlap.
@@ -292,7 +327,9 @@ class VideoCall extends ChangeNotifier {
     }
     try {
       await channel!.send(
-        RTCDataChannelMessage(jsonEncode({'mic': mic, 'camera': camera})),
+        RTCDataChannelMessage(
+          jsonEncode({'mic': mic, 'camera': camera && !opening}),
+        ),
       );
     } catch (_) {
       // A channel that has closed cannot deliver state. Media controls still
@@ -301,42 +338,124 @@ class VideoCall extends ChangeNotifier {
   }
 
   void toggleMic() {
-    mic = !mic;
+    _micHeld = false;
+    _setMic(!mic);
+  }
+
+  void toggleCamera() {
+    _cameraHeld = false;
+    _setCamera(!camera);
+  }
+
+  void _setMic(bool on) {
+    mic = on;
     for (final t in _media!.getAudioTracks()) {
-      t.enabled = mic;
+      t.enabled = on;
     }
     _changed();
     unawaited(_sendMediaState());
   }
 
-  void toggleCamera() {
-    camera = !camera;
-    for (final t in _media!.getVideoTracks()) {
-      t.enabled = camera;
+  void _setCamera(bool on) {
+    camera = on;
+    for (final t in _lens?.getVideoTracks() ?? const <MediaStreamTrack>[]) {
+      t.enabled = on;
+    }
+    _changed();
+    unawaited(_sendMediaState());
+    _cameraWork = _cameraWork
+        .then((_) => camera ? _open() : _close())
+        .catchError((Object _) {});
+  }
+
+  /// Releases the camera, so that another app can use it. One that is only
+  /// covered stays black for good once another app has taken it.
+  Future<void> _close() async {
+    final lens = _lens;
+    if (_ended || lens == null) return;
+    _lens = null;
+    try {
+      local.srcObject = null;
+      for (final track in lens.getVideoTracks()) {
+        await track.stop();
+      }
+      if (!identical(lens, _media)) await lens.dispose();
+    } catch (_) {
+      // It is already closed.
+    }
+  }
+
+  Future<void> _open() async {
+    if (_ended || _lens != null) return;
+    MediaStream? lens;
+    try {
+      lens = await navigator.mediaDevices.getUserMedia({
+        'audio': false,
+        'video': _picture(front),
+      });
+      if (!_ended) {
+        final track = lens.getVideoTracks().first..enabled = camera;
+        await _videoSender!.replaceTrack(track);
+      }
+      if (_ended) return await _stop(lens);
+      _lens = lens;
+      local.srcObject = lens;
+    } catch (_) {
+      if (lens != null) await _stop(lens);
+      if (_ended) return;
+      // The camera button turns it on again.
+      _lens = null;
+      camera = _cameraHeld = false;
     }
     _changed();
     unawaited(_sendMediaState());
   }
 
   Future<void> flip() async {
+    final track = _lens?.getVideoTracks().firstOrNull;
+    if (track == null) return;
     try {
-      front = await Helper.switchCamera(_media!.getVideoTracks().first);
+      front = await Helper.switchCamera(track);
       _changed();
     } catch (_) {
       /* Keep the current lens on a single-camera device. */
     }
   }
 
+  /// The app went to the background: nobody is seen or heard there.
   void pause() {
+    _away = true;
+    _hold();
+  }
+
+  /// The app is back: what was on when it left is on again.
+  void resume() {
+    _away = false;
+    _restore();
+  }
+
+  void _hold() {
     if (!joined || _ended) return;
-    if (camera) toggleCamera();
-    if (mic) toggleMic();
+    if (camera) {
+      _cameraHeld = true;
+      _setCamera(false);
+    }
+    if (mic) {
+      _micHeld = true;
+      _setMic(false);
+    }
+  }
+
+  void _restore() {
+    if (!joined || _ended || _away || error != null) return;
+    if (_cameraHeld) toggleCamera();
+    if (_micHeld) toggleMic();
   }
 
   void _failed() {
     if (_ended) return;
     error = tr('Video unavailable. Keep chatting or start a new match.');
-    pause();
+    _hold();
     _changed();
   }
 
@@ -349,11 +468,9 @@ class VideoCall extends ChangeNotifier {
 
   Future<void> _release() async {
     final pc = _pc;
-    final media = _media;
-    if (media != null) {
-      for (final track in media.getTracks()) {
-        track.enabled = false;
-      }
+    final media = _media, lens = _lens;
+    for (final track in [...?media?.getTracks(), ...?lens?.getTracks()]) {
+      track.enabled = false;
     }
     final channel = _mediaChannel;
     _mediaChannel = null;
@@ -367,6 +484,7 @@ class VideoCall extends ChangeNotifier {
       }
     }
     if (media != null) await _stop(media);
+    if (lens != null && !identical(lens, media)) await _stop(lens);
     if (pc != null) {
       await pc.close();
       await pc.dispose();

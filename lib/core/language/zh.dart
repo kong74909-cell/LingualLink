@@ -225,6 +225,8 @@ const zh = {
   'End call': '挂断',
   'Chat': '聊天',
   'Chat ({n})': '聊天 ({n})',
+  'Close chat': '关闭聊天',
+  'Open chat': '打开聊天',
   'Flip': '翻转',
   'Opening camera…': '正在打开摄像头…',
   'Video invitation': '视频邀请',

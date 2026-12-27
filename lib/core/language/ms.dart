@@ -223,6 +223,8 @@ const ms = {
   'End call': 'Tamat',
   'Chat': 'Sembang',
   'Chat ({n})': 'Sembang ({n})',
+  'Close chat': 'Tutup sembang',
+  'Open chat': 'Buka sembang',
   'Flip': 'Tukar',
   'Opening camera…': 'Membuka kamera…',
   'Video invitation': 'Jemputan video',
