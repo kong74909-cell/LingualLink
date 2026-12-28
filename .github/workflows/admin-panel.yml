@@ -30,7 +30,6 @@ jobs:
           cache: npm
           cache-dependency-path: admin/package-lock.json
       - run: npm ci
-      - run: npm test
       - name: Build
         env:
           VITE_API_URL: https://lingualink-api-hctl.onrender.com/api/v1

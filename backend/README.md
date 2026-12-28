@@ -184,11 +184,8 @@ publishes it.
 
 ## Test
 
-```
-npm test
-```
-
-Tests need no Supabase project. Matching, calls and Progress run against real
+The automated tests are kept by the team and are not part of this repository.
+They need no Supabase project. Matching, calls and Progress run against real
 PostgreSQL inside the test process ([PGlite](https://pglite.dev), a
 development-only package) with every file in `supabase/migrations`, once with
 one API server and once with two that share the database. Appeals,
@@ -196,9 +193,8 @@ statistics, member locations, announcements, warnings and account deletion run
 against the same SQL with one server. The other tests use an in-memory store.
 All use fake tokens.
 
-A new table that belongs to a member needs `on delete cascade` to `profiles`
-and a row in `test/deletion.test.js`, which fails until it has one. The test
-then checks that deleting an account leaves the member's id nowhere.
+A new table that belongs to a member needs `on delete cascade` to `profiles`,
+so that deleting an account leaves the member's id nowhere.
 
 ## Endpoints
 

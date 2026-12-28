@@ -469,9 +469,6 @@ backend/               Express API (see backend/README.md)
 admin/                 Admin panel website (React + Vite)
 supabase/              Database migrations and seed data
 render.yaml            Settings for putting the API online
-test/app/              Tests for the real app
-test/frames_test.dart, test/widget_test.dart
-                       Tests for the design prototype
 assets/design/         Figma export used by the prototype
 assets/icons/          Icons from the design
 assets/places-my.json  The places of Nearby facilities, from OpenStreetMap
@@ -669,8 +666,7 @@ The flagged words are in `backend/src/content-words.js`, for the four course
 languages. The list is short on purpose and does not replace reading the texts.
 
 `supabase/migrations/0008_courses.sql` holds the content a new project starts
-with. After changing it, run `npm test` in `backend`: it checks every row with
-the same rules.
+with.
 
 ### Nearby facilities
 
@@ -694,7 +690,7 @@ Screens ask for their texts in English: `tr('Log out')`, or with a value
 `lib/core/language/zh.dart` and `ms.dart`, with the English text as the key.
 
 - **New text:** wrap it in `tr()` and add a line to both files. A text without
-  a translation is shown in English, and `flutter test` names it.
+  a translation is shown in English.
 - **Names from the database** (languages, levels, interests, goals, unit
   titles) stay in English in the data and are translated where they are shown,
   because the app compares them. Add new ones to both files too.
@@ -733,17 +729,9 @@ on the same data. To put one online yourself, see
 
 ## Tests
 
-```
-flutter analyze
-flutter test          # app and prototype tests
-cd backend
-npm test              # API tests; no Supabase project needed
-cd ../admin
-npm test              # admin panel tests; no API or Supabase needed
-```
-
-All of them passed when they were last run: 304 for the app, 264 for the API and
-79 for the admin panel. We also tried the features by hand on Android emulators against
+The automated tests are kept by the team and are not part of this repository.
+All of them passed on version 1.5.0: 304 for the app, 264 for the API and 79 for
+the admin panel. We also tried the features by hand on Android emulators against
 the live Supabase project. [PROGRESS.md](PROGRESS.md) lists these manual tests,
 and the ones that need physical phones.
 
