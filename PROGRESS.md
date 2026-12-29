@@ -1,266 +1,266 @@
-# LinguaLink 项目进度
+# LinguaLink project progress
 
-更新日期：2026 年 12 月 27 日　|　版本：1.5.0　|　截止日期：2027 年 1 月 2 日
+Updated: 29 December 2026 | Version: 1.5.0 | Deadline: 2 January 2027
 
-App、API 和管理后台的主要功能都已经完成，作业规定的 6 个必要功能也都写好了。剩下的是在真手机上测试、写报告，以及有时间才做的后台功能。
+The main features of the app, the API and the admin panel are all finished, and so are the 6 required features of the assignment. The tests on real phones are done. What is left is a few checks with test accounts, the report, and some admin features if there is time.
 
-- **App：** [下载 LinguaLink-1.5.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.5.0/LinguaLink-1.5.0.apk)
-- **管理后台：** <https://kong74909-cell.github.io/LingualLink/>
+- **App:** [Download LinguaLink-1.5.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.5.0/LinguaLink-1.5.0.apk)
+- **Admin panel:** <https://kong74909-cell.github.io/LingualLink/>
 
-功能的详细说明和安装步骤在 [README.md](README.md)，API 的说明在 [backend/README.md](backend/README.md)。
+The features and the setup steps are described in detail in [README.md](README.md), and the API in [backend/README.md](backend/README.md).
 
-## 作业的 6 个必要功能
+## The 6 required features of the assignment
 
-| 要求 | 状态 | 现在的情况 |
+| Requirement | Status | Current state |
 | --- | --- | --- |
-| 安全登录（注册、登录、token 管理） | ✅ 完成 | 邮箱注册和登录、重置密码，登录凭证加密保存在手机里 |
-| MVVM/BLoC 仪表板 | ✅ 完成 | 首页和进度页用 BLoC，数据来自 API |
-| 定位功能（GPS 地图、附近地点） | ✅ 完成 | 用 GPS 找出最近的图书馆、咖啡馆等设施，显示在地图和列表上；配对和通话时双方看到对方在哪里和相隔多远。还没在真手机上测过 |
-| 资料提交（相机、相册、表单验证） | ✅ 完成 | 头像可以拍照或从相册选择，表单会检查内容 |
-| 本地离线缓存 | ✅ 完成 | 用 SQLite 保存课程、单词、进度和个人资料；离线也能做课，有网络后自动上传。还没在真手机上测过 |
-| 推送通知和提示 | ✅ 完成 | Firebase 推送，App 打开时显示为页面内的提示 |
+| Secure login (sign-up, login, token management) | ✅ Done | Sign-up and login by email, password reset, and login tokens stored encrypted on the phone |
+| MVVM/BLoC dashboard | ✅ Done | The home and progress pages use BLoC, with data from the API |
+| Location features (GPS map, nearby places) | ✅ Done | Finds the nearest libraries, cafés and other facilities by GPS and shows them on a map and in a list; when matching and in calls, both partners see where the other one is and how far away. Tested on real phones |
+| Data submission (camera, gallery, form validation) | ✅ Done | The profile photo can be taken with the camera or picked from the gallery, and forms check what is entered |
+| Local offline cache | ✅ Done | SQLite keeps the lessons, words, progress and profile; lessons also work offline and upload by themselves once there is a connection. Tested on real phones |
+| Push notifications and alerts | ✅ Done | Firebase push notifications, shown as a message inside the page while the app is open |
 
-## 已完成
+## Finished
 
 ### App
 
-- **账号：** 注册、登录、重置密码、修改密码、7 步建立个人资料、编辑资料和头像。
-- **注销账号：** 会员可以在“账号设置”永久删除自己的账号和所有资料，要输入密码并再确认一次。会员提交过的举报会保留给管理员处理，但不显示名字。管理员账号要先取消管理员身份；停用期间不能注销，避免用新账号绕过停用。
-- **配对：** 快速配对、按条件配对、双方确认后才开始。快速配对会先找会员在“想和谁练习”里选择的伙伴，没有适合的人时再找其他人；选“都可以”就找等得最久的人。管理员暂停配对时，配对页面会显示说明，恢复后马上可以再用。
-- **会说的语言也能学：** 会员可以选择自己会说的语言来学，用来巩固基础或继续提升，程度自己选。
-- **国家用 GPS 定位：** 注册和编辑个人资料时，点一下“国家”就会找出目前所在的国家，只保存国家。手机找不到位置时才可以从列表选择。
-- **伙伴的位置：** 配对、通话和总结页面显示对方的国旗和国家；会员在“我的”页面选择显示城市后，对方还能在地图上看到大概位置和相隔多少公里。只保存城市和约 11 公里范围的区域，随时可以关掉。
-- **附近设施：** 从首页打开，用 GPS 找出最近的图书馆、语言学校、社区中心和咖啡馆，按类型分开，每类先显示最近的 3 个，有 Wi-Fi 的会标出来；可以查看全部、看营业时间和打开地图 App 查路线。名单有约 4,600 个马来西亚的地点，已经按名称去掉不适合练习的地方（普通中学、书法班、礼堂、小吃摊、奶茶店等），放在 App 里面，所以没有网络也能查，会员的位置不会离开手机。
-- **通话：** 视频和语音、静音、关镜头、通话中聊天，网络受限时自动改走中继服务器。聊天可以用按钮或下滑关闭，关闭后两个画面上下排列，Chat 按钮显示未读数量。
-- **通话后：** 总结页面、保存单词、加好友、举报和屏蔽。
-- **Learn：** 英文、中文、马来文和日文课程，每种语言 18 个单元、180 个单词和 72 个句子，有经验值、星星和每日任务。
-- **发音练习：** 用语音完成单词练习，不保存录音。
-- **任务和单词卡：** 5 个对话任务、单词卡，可以自己加单词。
-- **进度：** 每周目标、连续天数、图表和通话记录，数字和 Learn 一致。
-- **好友：** 昵称、好友请求、好友聊天、未读数量。收到请求和请求被接受时都有通知和红点；通话总结和好友页面会显示请求的状态（等待对方回应、等你回应、已经是好友）；双方都发送请求时直接成为好友。
-- **停用和申诉：** 被停用的会员可以看到原因和期限，并提出申诉。
-- **警告：** 会员看到警告的原因、日期和管理员写的说明，按“我知道了”才关闭。通话、配对或聊天时不会挡住画面，结束后才显示。
-- **公告：** 首页的铃铛显示有几则新公告，点进去可以看全部公告，离线也能看。公告只用英文。
-- **离线使用：** 没有网络时显示手机里保存的内容和更新时间，可以继续做课、练发音、存单词；有网络后自动上传，不会重复计算。打卡和配对需要网络。
-- **设置：** 浅色和深色主题，英文、中文和马来文界面，通知开关。
+- **Account:** sign-up, login, password reset, password change, a 7-step profile setup, and editing the profile and photo.
+- **Account deletion:** members can permanently delete their own account and all its data in "Account settings", after entering their password and confirming once more. Reports they submitted are kept for the admins to handle, but without their name. An admin account has to give up its admin role first. A suspended member cannot delete the account, so that nobody gets around a suspension with a new one.
+- **Matching:** Quick Match, Preference Match, and a start only after both sides accept. Quick Match first looks for the kind of partner the member chose under "Who do you want to practise with?", and looks for others when nobody suitable is there; with "Open to all" it picks whoever has waited longest. When an admin pauses matching, the matching page shows a message, and matching works again as soon as it is resumed.
+- **Learning a language you already speak:** members can choose a language they speak as one to learn, to strengthen the basics or keep improving, and pick the level themselves.
+- **Country by GPS:** when signing up or editing the profile, a tap on "Country" finds the current country, and only the country is saved. The list can only be used when the phone cannot find its location.
+- **Partner's location:** the matching, call and summary pages show the partner's flag and country. After a member chooses to show their city on the "Profile" page, the partner also sees the approximate place on a map and the distance in kilometres. Only the city and an area of about 11 km are saved, and this can be turned off at any time.
+- **Nearby facilities:** opened from the home page. GPS finds the nearest libraries, language schools, community centres and cafés, grouped by type with the nearest 3 of each first, and places with Wi-Fi are marked. Members can see all of them, check the opening hours and open a map app for directions. The list has about 4,600 places in Malaysia; places unsuited to practising (ordinary secondary schools, calligraphy classes, halls, snack stalls, bubble tea shops and so on) were removed by name. It is stored inside the app, so it also works without a connection and the member's location never leaves the phone.
+- **Calls:** video and voice, mute, camera off, chat during the call, and an automatic switch to a relay server on restricted networks. The chat can be closed with a button or a swipe down; the two videos then sit one above the other, and the Chat button shows the number of unread messages.
+- **After a call:** a summary page, saving words, adding a friend, reporting and blocking.
+- **Learn:** English, Mandarin, Malay and Japanese courses, each with 18 units, 180 words and 72 sentences, plus XP, stars and daily quests.
+- **Pronunciation practice:** word exercises done by voice; no recording is kept.
+- **Missions and word cards:** 5 conversation missions and word cards, and members can add their own words.
+- **Progress:** weekly goal, streak, charts and call history, with the same numbers as Learn.
+- **Friends:** nicknames, friend requests, friend chat and unread counts. Receiving a request and having one accepted both bring a notification and a red dot. The call summary and the friends page show the state of a request (waiting for the other person, waiting for you, already friends), and when both people send a request they become friends right away.
+- **Suspensions and appeals:** a suspended member can see the reason and the end date, and submit an appeal.
+- **Warnings:** members see the reason, the date and the admin's explanation, and the warning closes only after they tap "I understand". It never covers the screen during a call, matching or a chat, and appears afterwards instead.
+- **Announcements:** the bell on the home page shows how many announcements are new, and opens the full list, which can also be read offline. Announcements are in English only.
+- **Offline use:** without a connection the app shows what is saved on the phone and when it was last updated. Members can keep doing lessons, practising pronunciation and saving words; everything uploads by itself once there is a connection and is never counted twice. The check-in and matching need a connection.
+- **Settings:** light and dark theme, an interface in English, Chinese and Malay, and notification switches.
 
-### 管理后台
+### Admin panel
 
-管理后台只有网页版，手机 App 里没有管理功能。
+The admin panel is a website only; the mobile app has no admin features.
 
-- **Overview：** 会员、举报和停用的数字，以及最近的管理操作。
-- **Statistics：** 新会员、通话、课程、热门语言和课程完成率的图表。
-- **Manage Users：** 搜索会员、查看资料和记录，发出警告，并看到每个会员的警告次数和有没有读过。
-- **Feedback & Reports：** 查看和处理举报，可以直接警告或停用被举报的会员。
-- **Suspensions：** 停用 24 小时、7 天、30 天或永久，也可以提前解除。
-- **Appeals：** 批准或拒绝申诉，可以写回复。
-- **Missions：** 新增、修改和发布任务与单词卡。
-- **Course Content：** 按语言检查全部单词、句子、任务和单词卡，标出可疑的词，也可以直接修改单词、读音和句子，并保留旧的版本。
-- **Announcements：** 向所有会员发公告，发送前可以预览，发出后可以撤下。
-- **Settings：** 维护时暂停配对，可以写说明给会员看，确认后才生效；正在进行的通话不受影响。
-- **表格：** 点栏目名称可以排序；窗口较窄时表格可以左右滑动，右边的按钮一直看得到。
-- **切换页面：** 打开过的页面马上显示，再在后面更新；筛选、排序和页数会保留，按“返回”会回到原来的位置。
-- **窗口：** 写了内容还没保存就关闭时会先问；API 休眠后第一次打开较慢时，会说明原因。
-- **操作记录：** 每个管理操作都会记录，不能修改或删除。
+- **Overview:** numbers of members, reports and suspensions, and the latest admin actions.
+- **Statistics:** charts of new members, calls, lessons, popular languages and lesson completion.
+- **Manage Users:** search for members, see their profile and history, send warnings, and see how many warnings each member has and whether they were read.
+- **Feedback & Reports:** view and handle reports, and warn or suspend the reported member directly.
+- **Suspensions:** suspend for 24 hours, 7 days, 30 days or permanently, or lift a suspension early.
+- **Appeals:** approve or reject appeals, with an optional reply.
+- **Missions:** add, edit and publish missions and word cards.
+- **Course Content:** check all words, sentences, missions and word cards by language, with suspicious words marked. Words, readings and sentences can also be corrected directly, and old versions are kept.
+- **Announcements:** send an announcement to all members, with a preview before sending, and withdraw it afterwards.
+- **Settings:** pause matching for maintenance with an optional message for members. It takes effect only after confirming, and calls in progress are not affected.
+- **Tables:** click a column name to sort. In a narrow window the tables scroll sideways and the buttons on the right always stay visible.
+- **Switching pages:** a page opened before appears at once and then updates in the background. Filters, sorting and page numbers are kept, and "Back" returns to the same position.
+- **Dialogs:** closing one with unsaved text asks first. When the first load after the API has been asleep is slow, the panel explains why.
+- **Audit log:** every admin action is recorded and cannot be changed or deleted.
 
-### 服务器和安全
+### Server and security
 
-- API 已经放在 Render（免费方案，15 分钟没人用会休眠），管理后台放在 GitHub Pages，不用再开着自己的电脑。
-- Express API 加 Supabase 数据库，共 19 个数据库更新文件（`0001` 到 `0019`）。
-- 所有数据表都开启权限保护，App 只能通过 API 读写。
-- 聊天内容加密保存，管理员看不到聊天和通话。
+- The API runs on Render (free plan, which sleeps after 15 minutes without use) and the admin panel on GitHub Pages, so nobody has to keep their own computer running.
+- An Express API with a Supabase database, and 19 database migration files (`0001` to `0019`).
+- Every table has its access protection turned on, and the app can only read and write through the API.
+- Chat messages are stored encrypted, and admins cannot see chats or calls.
 
-### 测试结果
+### Test results
 
-| 项目 | 最近一次自动测试 |
+| Part | Latest automated test run |
 | --- | --- |
-| App | 304 个通过 |
-| API | 264 个通过 |
-| 管理后台 | 79 个通过 |
+| App | 304 passed |
+| API | 264 passed |
+| Admin panel | 79 passed |
 
-自动测试的文件从 12 月 28 日起只留在组员的电脑里，不放在 GitHub 上。
+Since 28 December the automated test files are kept only on the team's computers and not on GitHub.
 
-配对、双方位置、好友聊天、推送、重置密码、申诉（批准）、统计页面、公告、警告、注销账号、学习会说的语言、暂停配对和修改课程内容也用真实数据测过。
+Matching, both partners' locations, friend chat, push notifications, password reset, appeals (approving), the statistics page, announcements, warnings, account deletion, learning a language you speak, pausing matching and editing the course content were also tested with real data.
 
-12 月 27 日修复了“打开了摄像头，对方却看不到”的问题（1.5.0）：对方的画面有时没有挂上，以及 App 自己关掉的摄像头没有恢复。修复前在模拟器重复 20 次第一次通话，有 5 次出问题；修复后 12 次都正常。
+On 27 December we fixed the problem "my camera is on, but my partner cannot see me" (1.5.0): sometimes the partner's video was not attached, and a camera that the app itself had turned off did not come back. Before the fix, 5 of 20 repeated first calls on emulators had the problem; after it, all 12 were fine.
 
-离线功能在模拟器用飞行模式测过（学习记录写到测试服务器，没有改动真实会员的记录）：离线打开 App、做一课、存单词、重开 App、登录凭证过期、服务器没有反应、恢复网络后只上传一次。
+The offline features were tested on an emulator in flight mode (the learning records went to a test server, so no real member's records were changed): opening the app offline, doing a lesson, saving a word, reopening the app, an expired login, a server that does not respond, and uploading only once after the connection returned.
 
-## 待完成
+## To do
 
-### 第一优先：作业必要功能
+### Priority 1: required features of the assignment
 
-#### 1. 本地离线缓存
+#### 1. Local offline cache
 
-用 SQLite 保存最近一次读取的内容（`lib/core/storage/offline_store.dart`）。
+SQLite keeps the content that was loaded last (`lib/core/storage/offline_store.dart`).
 
-- [x] 没有网络时，仍然可以看课程、单词、进度和个人资料
-- [x] 页面清楚显示现在是离线状态，以及内容的更新时间
-- [x] 离线完成的课先存在手机，有网络后自动上传，不会重复计算
-- [x] 服务器没有反应时，改动也先存在手机，关掉 App 不会丢失
-- [x] 退出登录时清除手机里的内容
-- [ ] 在真手机上打开飞行模式测试一遍（API 也要更新到同一个版本）
+- [x] Lessons, words, progress and the profile can still be seen without a connection
+- [x] Pages clearly show that the app is offline and when the content was last updated
+- [x] Lessons finished offline are saved on the phone first, upload by themselves once there is a connection, and are not counted twice
+- [x] When the server does not respond, changes are also saved on the phone first and are not lost when the app is closed
+- [x] Logging out clears the content on the phone
+- [x] Test everything once on a real phone in flight mode (the API also has to be updated to the same version)
 
-**完成标准：** 打开飞行模式后仍能做一课，恢复网络后进度正确。
+**Done when:** a lesson can still be done in flight mode, and the progress is correct after the connection returns.
 
-### 第二优先：管理后台新功能
+### Priority 2: new admin panel features
 
-#### 2. 课程内容管理（大）
+#### 2. Course content management (large)
 
-主要用来检查课程有没有违规内容，发现问题可以直接修改。
+Mainly for checking the courses for content that breaks the rules, and correcting problems directly.
 
-检查：
+Checking:
 
-- [x] 查看全部单元、单词、句子、任务和单词卡，可以按语言和级别筛选、搜索
-- [x] 自动标出可能违规的词、网址和号码，由管理员判断，不会自动删除（名单很短，不能代替人工检查）
-- [x] 每一项可以标记为“未检查”“没问题”或“需要修改”，并记录检查的人和时间；每种语言分开检查，内容改过后要重新检查
+- [x] See all units, words, sentences, missions and word cards, with filters by language and level, and search
+- [x] Automatically mark words that may break the rules, web addresses and numbers; an admin decides, and nothing is deleted automatically (the word list is short and cannot replace a check by a person)
+- [x] Each item can be marked "Not checked", "Fine" or "Needs a change", with who checked it and when; each language is checked separately, and changed content has to be checked again
 
-修改：
+Editing:
 
-- [x] 直接在后台修改单词、读音和句子（任务和单词卡在 Missions 页面修改）
-- [x] 保存前检查规则，例如同一单元不能有重复的单词
-- [x] 每次修改都写进操作记录，保留修改前的内容，可以放回旧的版本
-- [x] 在本机的测试数据库走完一遍：检查、标记、修改、放回旧的版本
-- [x] 在 Supabase 运行 `supabase/migrations/0018_course_review.sql`
-- [x] 用模拟器和真的数据库试一次：改一个单词，App 刷新后看到新的内容，再改回来
-- [ ] 请懂马来文和日文的组员检查一遍全部内容
-- [x] 上线：和系统设置一起更新 API 和后台网站（12 月 24 日，1.3.0）
+- [x] Edit words, readings and sentences directly in the panel (missions and word cards are edited on the Missions page)
+- [x] Check the rules before saving, for example no repeated words in the same unit
+- [x] Record every change in the audit log, keep the content from before the change, and allow going back to an old version
+- [x] Go through everything once on the local test database: check, mark, edit, go back to an old version
+- [x] Run `supabase/migrations/0018_course_review.sql` in Supabase
+- [x] Try it once with an emulator and the real database: change a word, see the new content after refreshing the app, then change it back
+- [ ] Ask team members who know Malay and Japanese to check all the content
+- [x] Go live: update the API and the admin website together with the system settings (24 December, 1.3.0)
 
-**完成标准：** 在后台改一个单词，App 刷新后就看到新的内容。
+**Done when:** a word is changed in the panel, and the new content shows after refreshing the app.
 
-#### 3. 警告会员（中）
+#### 3. Warning members (medium)
 
-停用账号之前，可以先发出警告。
+A warning can be sent before an account is suspended.
 
-- [x] 在会员资料和举报页面发出警告，选择原因并写说明
-- [x] 会员在 App 里看到警告，按“我知道了”才关闭
-- [x] 发送通知，但锁屏上不显示警告原因
-- [x] 后台显示每个会员的警告次数和记录
-- [x] App 的文字有英文、中文和马来文
-- [x] 在 Supabase 运行 `supabase/migrations/0014_warnings.sql`
-- [x] 向一个测试会员发出警告，检查通知、App 画面和后台记录
-- [ ] 在真手机上再试一次
+- [x] Send a warning from the member's profile or the reports page, with a reason and an explanation
+- [x] The member sees the warning in the app, and it closes only after they tap "I understand"
+- [x] Send a notification, but do not show the reason on the lock screen
+- [x] The panel shows the number of warnings and the history of each member
+- [x] The app's text is available in English, Chinese and Malay
+- [x] Run `supabase/migrations/0014_warnings.sql` in Supabase
+- [x] Send a warning to a test member and check the notification, the app screen and the record in the panel
+- [x] Try it again on a real phone
 
-**完成标准：** 发出警告后，会员在 App 里看得到，后台有记录。
+**Done when:** after a warning is sent, the member can see it in the app and the panel has a record of it.
 
-#### 4. 发公告（小）
+#### 4. Announcements (small)
 
-向所有会员发送消息，例如维护时间或新功能。
+Send a message to all members, for example about maintenance times or new features.
 
-公告和公告页面只用英文，不做中文和马来文版本。
+Announcements and the announcements page are in English only, without Chinese or Malay versions.
 
-- [x] 填写标题和内容，发送前可以预览，并再确认一次
-- [x] 会员收到通知，在 App 里也能再看一遍
-- [x] 后台有公告列表，可以撤下旧公告
-- [x] 在 Supabase 运行 `supabase/migrations/0013_announcements.sql`
-- [x] 发一则真的公告，两个模拟器都收到，撤下后也都消失
-- [ ] 在两台真手机上再试一次
+- [x] Enter a title and a text, preview them before sending, and confirm once more
+- [x] Members get a notification and can read the announcement again in the app
+- [x] The panel has a list of announcements, and old ones can be withdrawn
+- [x] Run `supabase/migrations/0013_announcements.sql` in Supabase
+- [x] Send a real announcement: both emulators received it, and it disappeared from both after it was withdrawn
+- [x] Try it again on two real phones
 
-**完成标准：** 发一则公告，两台手机都收到。
+**Done when:** an announcement is sent and both phones receive it.
 
-#### 5. 系统设置（中）
+#### 5. System settings (medium)
 
-- [x] 维护时可以暂停配对，正在进行的通话不受影响
-- [x] 可以填写说明，App 的配对页面会显示给会员（没有填写时显示标准说明；和公告一样只用英文）
-- [x] 保存前再确认一次，并写进操作记录
-- [x] 在本机的测试数据库走完一遍：暂停、停止正在寻找的人、通话继续、恢复
-- [x] 在 Supabase 运行 `supabase/migrations/0017_matching_pause.sql`（第一次的版本不能保存暂停，已经修正并重新运行）
-- [x] 用模拟器和真的数据库试一次：暂停、换说明、恢复、操作记录都正确（12 月 24 日）
-- [ ] 用两台手机试一次：通话进行中暂停配对，通话不会断（目前只在测试数据库试过）
-- [x] 上线：更新 Render 的 API 和后台网站，发布新的 APK（12 月 24 日，1.3.0）
+- [x] Matching can be paused for maintenance without affecting calls in progress
+- [x] A message can be entered, which the matching page of the app shows to members (a standard message is shown when it is empty; in English only, like the announcements)
+- [x] Confirm once more before saving, and record it in the audit log
+- [x] Go through everything once on the local test database: pause, stop the members who are searching, calls continue, resume
+- [x] Run `supabase/migrations/0017_matching_pause.sql` in Supabase (the first version could not save the pause; it was corrected and run again)
+- [x] Try it once with an emulator and the real database: pausing, changing the message, resuming and the audit log are all correct (24 December)
+- [x] Try it once with two phones: pause matching during a call, and the call is not cut off
+- [x] Go live: update the API on Render and the admin website, and release a new APK (24 December, 1.3.0)
 
-**完成标准：** 暂停后不能开始新的配对，恢复后马上可以使用。
+**Done when:** no new match can start after pausing, and matching works right away after resuming.
 
-#### 6. 画面整理（小）
+#### 6. Tidying up the screens (small)
 
-放在最后做，这样新页面可以一起整理。
+Done last, so that the new pages could be tidied up at the same time.
 
-- [x] 窗口较窄时，表格右边的按钮不会被切掉
-- [x] 会员、举报、停用和申诉表格可以按栏目排序（点一次、再点一次换方向、第三次恢复原来的顺序）
-- [x] 同一时间的操作记录按正确的先后显示
-- [x] 检查所有页面在电脑和窄窗口的画面（1366、1024、760 和 500 宽，用测试数据库和编造的会员）
-- [x] 在 Supabase 运行 `supabase/migrations/0019_admin_lists.sql`
-- [x] 用真的数据库试一次：四个表格的每一栏都可以排序，操作记录的先后正确（12 月 25 日）
-- [x] 上线：更新后台网站和 Render 的 API，在线上试过四个表格的每一栏（12 月 25 日，不需要新的 APK）
+- [x] In a narrow window, the buttons on the right of a table are not cut off
+- [x] The member, report, suspension and appeal tables can be sorted by column (click once to sort, again to reverse, and a third time for the original order)
+- [x] Audit log entries from the same moment are shown in the correct order
+- [x] Check the look of all pages on a computer and in narrow windows (1366, 1024, 760 and 500 wide, with the test database and made-up members)
+- [x] Run `supabase/migrations/0019_admin_lists.sql` in Supabase
+- [x] Try it once with the real database: every column of the four tables can be sorted, and the audit log is in the correct order (25 December)
+- [x] Go live: update the admin website and the API on Render, and try every column of the four tables online (25 December, no new APK needed)
 
-**完成标准：** 所有页面在窄窗口都能正常操作。
+**Done when:** all pages can be used normally in a narrow window.
 
-#### 7. 整体优化（中）
+#### 7. Overall optimisation (medium)
 
-- [x] 打开更快：字体从 876 kB 减到 67 kB，程序从 152 kB 减到 121 kB（压缩后）
-- [x] 切换更快：再次打开同一页从 0.5–2.3 秒减到 0.05 秒以内，每次切换的请求从 3 个减到 1 个
-- [x] 筛选、排序和页数保留在网址里，返回或重新整理后不会丢失
-- [x] 窗口：关闭前提醒未保存的内容，按钮一直看得到，键盘操作不会跑到窗口后面
-- [x] 载入时显示灰色占位；API 休眠时说明原因；一个页面出错时，其他页面仍可使用
-- [x] 用真的数据库打开全部 10 页（只查看，没有修改），再用编造的会员检查画面
-- [x] 上线：和画面整理一起更新，在线上用密码重新登录，并打开过全部 10 页（12 月 25 日）
+- [x] Faster to open: fonts down from 876 kB to 67 kB, and the program from 152 kB to 121 kB (compressed)
+- [x] Faster to switch: opening the same page again went from 0.5–2.3 seconds to under 0.05 seconds, and from 3 requests per switch to 1
+- [x] Filters, sorting and page numbers are kept in the web address, so they are not lost after going back or reloading
+- [x] Dialogs: a reminder about unsaved content before closing, buttons that are always visible, and keyboard focus that never moves behind the dialog
+- [x] Grey placeholders while loading; an explanation when the API has been asleep; when one page fails, the others still work
+- [x] Open all 10 pages with the real database (viewing only, without changes), then check the screens with made-up members
+- [x] Go live: updated together with the tidied screens; logged in again online with a password and opened all 10 pages (25 December)
 
-**完成标准：** 打开过的页面马上显示，修改后不会看到旧的内容。
+**Done when:** a page opened before appears at once, and no old content shows after a change.
 
-### 第三优先：实际测试
+### Priority 3: testing in practice
 
-- [ ] 两台真手机完成配对和视频通话，其中一台用限制较多的网络，例如校园网络
-- [x] 通话中切去相机 App 再回来，以及按 Camera 关掉再打开，检查双方的画面（12 月 27 日，两台模拟器，1.5.0 的 APK）
-- [ ] 在真手机上用 GPS 找出国家：注册时和编辑个人资料时
-- [ ] 在真手机上显示城市（包括在室内），并在配对时看到对方的位置
-- [x] 附近设施：在模拟器用吉隆坡和诗巫的位置查找，也试了筛选、查路线、选城市、没有网络和中文界面（12 月 24 日）
-- [ ] 在真手机上用 GPS 查附近设施，看距离和路线对不对
-- [ ] 在真手机上用四种语言试发音练习
-- [ ] 拒绝申诉，检查会员收到的通知和回复
-- [ ] 有人通话时，检查统计页面的“正在进行的通话”
-- [ ] 从 App 举报到后台处理，完整走一遍
-- [ ] 发布一个新任务，检查会员有没有收到通知
-- [x] 在 Supabase 运行 `supabase/migrations/0015_account_deletion.sql`，用新注册的测试账号注销一次，没有留下资料
-- [x] 在 Render 把 API 更新到 1.1.1，用正式版 APK 选“都可以”配对，线上 API 接受了
-- [ ] 从正式版 APK 注销一个测试账号
-- [x] 在 Supabase 运行 `supabase/migrations/0016_learn_spoken_languages.sql`
-- [x] 用一个账号同时选择“会说”和“想学”同一种语言，保存后检查 Learn 页面（12 月 24 日手动测试）
-- [x] 两个账号都选“一起学习”，用两台设备试 Quick Match，检查是不是配成“一起学习”（12 月 24 日手动测试）
+- [x] Match and hold a video call between two real phones, one of them on a more restricted network such as the campus network
+- [x] Switch to the camera app and back during a call, and turn Camera off and on again, checking the video on both sides (27 December, two emulators, the 1.5.0 APK)
+- [x] Find the country by GPS on a real phone: when signing up and when editing the profile
+- [x] Show the city on a real phone (also indoors), and see the partner's location when matching
+- [x] Nearby facilities: searched on an emulator with locations in Kuala Lumpur and Sibu, and also tried filters, directions, choosing a city, no connection and the Chinese interface (24 December)
+- [x] Look for nearby facilities by GPS on a real phone, and check that distances and directions are correct
+- [x] Try the pronunciation practice in all four languages on a real phone
+- [ ] Reject an appeal, and check the notification and the reply the member receives
+- [ ] Check "Calls right now" on the statistics page while somebody is in a call
+- [ ] Go through the whole path once, from a report in the app to handling it in the panel
+- [ ] Publish a new mission, and check whether members get a notification
+- [x] Run `supabase/migrations/0015_account_deletion.sql` in Supabase, and delete a newly registered test account once; no data was left behind
+- [x] Update the API on Render to 1.1.1 and match with "Open to all" from the release APK; the online API accepted it
+- [ ] Delete a test account from the release APK
+- [x] Run `supabase/migrations/0016_learn_spoken_languages.sql` in Supabase
+- [x] Choose the same language as both spoken and learning on one account, save, and check the Learn page (tested by hand on 24 December)
+- [x] Choose "Fellow learner" on two accounts and try Quick Match on two devices, to check that they are matched as fellow learners (tested by hand on 24 December)
 
-### 第四优先：提交前的准备
+### Priority 4: getting ready to submit
 
-- [x] 上传申诉功能、数据图表和定位功能到 GitHub
-- [x] 把最新的 branch 合并到 `main`（交作业前再合并一次新的改动）
-- [x] 决定演示方式：API 放到 Render，别人的手机也能连上
-- [x] 准备部署设置（`render.yaml`），请求次数改成按会员计算，同一个 Wi-Fi 的手机不会互相影响
-- [x] 在 Render 部署 API：<https://lingualink-api-hctl.onrender.com>（步骤在 [backend/README.md](backend/README.md#put-the-api-online)）
-- [x] 准备管理后台的部署设置（GitHub Pages），只有后台网站可以从浏览器调用 API
-- [x] 在 GitHub Pages 上线管理后台：<https://kong74909-cell.github.io/LingualLink/>（步骤在 [backend/README.md](backend/README.md#put-the-admin-panel-online)）
-- [x] 发布 1.1.1：注销账号、国家用 GPS 定位、学自己会说的语言、新的配对顺序
-- [x] 发布 1.2.0：附近设施
-- [x] 发布 1.3.0：暂停配对、课程内容管理
-- [x] 发布 1.4.0：好友请求通知、新的好友页面、整理附近设施的名单
-- [x] 发布 1.4.1：新的 App 图标、更省电、APK 缩小一半、打开更快
-- [x] 发布 1.5.0：通话中可以关闭聊天、修复看不到对方的画面
-- [ ] 演示和评分前，把 Render 改成不会休眠的付费方案，或提前几分钟打开一次网址
-- [x] 打包正式版 APK，在模拟器连接线上的 API 测试
-- [ ] 在真手机上安装正式版 APK 测试
-- [ ] 写技术报告 PDF：项目和组员介绍、UI/UX 设计、技术工具、架构和状态管理、使用手册、GitHub 链接
-- [ ] 确认 3 次进度检查和组员互评的安排
-- [ ] 向老师确认截止日期
-- [x] 做“nearest facility locator”（寻找最近的设施）：已经完成，不用再等老师确认
-- [ ] 把 GitHub 链接、APK 和报告上传到指定的文件夹
-- [ ] 加分项（+5%）：上架 Google Play、App Store 或 AppGallery
+- [x] Upload the appeals, the charts and the location features to GitHub
+- [x] Merge the latest branch into `main` (merge new changes once more before submitting)
+- [x] Decide how to demonstrate: the API runs on Render, so other people's phones can connect too
+- [x] Prepare the deployment settings (`render.yaml`), and count requests per member, so that phones on the same Wi-Fi do not affect each other
+- [x] Deploy the API on Render: <https://lingualink-api-hctl.onrender.com> (steps in [backend/README.md](backend/README.md#put-the-api-online))
+- [x] Prepare the deployment settings of the admin panel (GitHub Pages); only the admin website can call the API from a browser
+- [x] Put the admin panel online on GitHub Pages: <https://kong74909-cell.github.io/LingualLink/> (steps in [backend/README.md](backend/README.md#put-the-admin-panel-online))
+- [x] Release 1.1.1: account deletion, the country by GPS, learning a language you already speak, and a new matching order
+- [x] Release 1.2.0: nearby facilities
+- [x] Release 1.3.0: pausing matching and course content management
+- [x] Release 1.4.0: friend request notifications, a new friends page, and a tidied list of nearby facilities
+- [x] Release 1.4.1: a new app icon, less battery use, an APK half the size, and a faster start
+- [x] Release 1.5.0: the chat can be closed during a call, and a fix for the partner's missing video
+- [ ] Before the demonstration and the grading, change Render to a paid plan that does not sleep, or open the address a few minutes early
+- [x] Build the release APK and test it on an emulator with the online API
+- [x] Install and test the release APK on a real phone
+- [ ] Write the technical report PDF: introduction of the project and the team, UI/UX design, technical tools, architecture and state management, user manual, GitHub link
+- [ ] Confirm the arrangements for the 3 progress checks and the peer evaluation
+- [ ] Confirm the deadline with the lecturer
+- [x] Build the "nearest facility locator": already finished, no need to wait for the lecturer to confirm
+- [ ] Upload the GitHub link, the APK and the report to the required folder
+- [ ] Bonus (+5%): publish on Google Play, the App Store or AppGallery
 
-### 有时间再做
+### If there is time
 
-- [ ] 完整的操作记录页面，可以按管理员和日期查找（现在只显示最近几条）
-- [x] 收到好友请求和请求被接受时发送通知，并优化好友列表页面（12 月 25 日上线，1.4.0；两台手机之间的真实通知还没测过）
-- [x] 整理附近设施的名单，按类型排列，图书馆排在最前面（12 月 25 日上线，1.4.0）
-- [x] App 图标换成 LinguaLink 的 logo（12 月 25 日上线，1.4.1）
-- [x] 优化 App（12 月 25 日上线，1.4.1；数字来自模拟器）：
-  - 吉祥物挥手几次后会休息，看不见时不动：待机时的 CPU 从 24–30% 降到 0%
-  - APK 从 104 MB 减到 49 MB
-  - 打开时先显示手机保存的资料，再在背后更新
-  - 启动画面改成深色，不再闪白色
-  - 偏小的按钮加大了可以点的范围
-- [ ] 直接打电话给好友
-- [ ] App 关闭时收到的通知也支持中文和马来文
+- [ ] A full audit log page with search by admin and date (only the latest entries are shown now)
+- [x] Send a notification when a friend request is received or accepted, and improve the friends page (live on 25 December, 1.4.0)
+- [x] Tidy up the list of nearby facilities and group it by type, with libraries first (live on 25 December, 1.4.0)
+- [x] Change the app icon to the LinguaLink logo (live on 25 December, 1.4.1)
+- [x] Optimise the app (live on 25 December, 1.4.1; numbers from an emulator):
+  - The mascot rests after waving a few times and does not move while out of sight: CPU use when idle went from 24–30% to 0%
+  - The APK went from 104 MB to 49 MB
+  - On opening, the app shows the data saved on the phone first and then updates it in the background
+  - The launch screen is now dark and no longer flashes white
+  - Buttons that were too small have a larger area to tap
+- [ ] Call a friend directly
+- [ ] Chinese and Malay for notifications that arrive while the app is closed
 
-## 决定不做的功能
+## Features we decided not to build
 
-| 设计稿里的功能 | 原因 |
+| Feature in the design | Reason |
 | --- | --- |
-| 查看被标记的聊天、监控通话 | 管理员不应该看到会员的私人聊天和通话 |
-| 后台直接新增会员 | 会员应该自己注册并验证邮箱，管理员不应该经手密码 |
-| 导师角色 | App 里没有导师功能 |
+| Viewing flagged chats, monitoring calls | Admins should not see members' private chats and calls |
+| Adding members directly in the admin panel | Members should sign up and verify their email themselves, and admins should not handle passwords |
+| Tutor role | The app has no tutor features |
