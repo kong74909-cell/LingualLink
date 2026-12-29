@@ -51,7 +51,7 @@ already speak, and a Quick Match that looks first for the kind of partner you
 chose.
 
 [PROGRESS.md](PROGRESS.md) has the project log, the manual tests and ideas for
-later, in Chinese.
+later.
 
 ## Features in detail
 
