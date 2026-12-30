@@ -24,6 +24,8 @@ The features and the setup steps are described in detail in [README.md](README.m
 
 ### App
 
+- **Google login (code finished, not switched on yet):** "Continue with Google" on the login and sign-up pages. It still needs a Google client and the settings in Supabase (step 2 in the README).
+- **First-time guide:** a short interactive tour of the five tabs, which can be skipped and seen again from "Account settings".
 - **Account:** sign-up, login, password reset, password change, a 7-step profile setup, and editing the profile and photo.
 - **Account deletion:** members can permanently delete their own account and all its data in "Account settings", after entering their password and confirming once more. Reports they submitted are kept for the admins to handle, but without their name. An admin account has to give up its admin role first. A suspended member cannot delete the account, so that nobody gets around a suspension with a new one.
 - **Matching:** Quick Match, Preference Match, and a start only after both sides accept. Quick Match first looks for the kind of partner the member chose under "Who do you want to practise with?", and looks for others when nobody suitable is there; with "Open to all" it picks whoever has waited longest. When an admin pauses matching, the matching page shows a message, and matching works again as soon as it is resumed.
@@ -206,6 +208,8 @@ Done last, so that the new pages could be tidied up at the same time.
 - [x] Nearby facilities: searched on an emulator with locations in Kuala Lumpur and Sibu, and also tried filters, directions, choosing a city, no connection and the Chinese interface (24 December)
 - [x] Look for nearby facilities by GPS on a real phone, and check that distances and directions are correct
 - [x] Try the pronunciation practice in all four languages on a real phone
+- [ ] Connect an email service in Supabase, then turn on **Confirm email** and sign up once with an address outside the team
+- [ ] Set up Google login in Google Cloud and Supabase, then try it on a real phone
 - [ ] Reject an appeal, and check the notification and the reply the member receives
 - [ ] Check "Calls right now" on the statistics page while somebody is in a call
 - [ ] Go through the whole path once, from a report in the app to handling it in the panel

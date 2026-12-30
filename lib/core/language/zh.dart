@@ -161,16 +161,6 @@ const zh = {
   'Missions to do together': '可以一起完成的任务',
   'Recent calls': '最近的通话',
   'See all': '查看全部',
-  'How it works': '怎么进行',
-  'Choose how to match': '选择配对方式',
-  'Quick Match looks in all your languages, first for the kind of partner in your profile. With Preference Match you choose the language, level and topics.':
-      '快速配对会在你的所有语言里找伙伴，先找你在个人资料里选择的那一种；条件配对由你选择语言、程度和话题。',
-  'You both accept': '双方都接受',
-  'You see each other’s nickname, languages and interests first. The call starts only when both accept.':
-      '你们会先看到对方的昵称、语言和兴趣，双方都接受后通话才会开始。',
-  'Talk and practise': '开始对话练习',
-  'Talk by video and chat. Your speaking time counts towards your weekly goal.':
-      '用视频和文字聊天练习，对话时间会计入每周目标。',
   'Preference Match': '条件配对',
   'Choose level, interests and exchange type.': '选择程度、兴趣和交流方式。',
   'You can decline a match or leave at any time.': '你可以随时拒绝配对或离开。',
@@ -296,7 +286,6 @@ const zh = {
   'Save word': '保存单词',
   'PRIVATE NOTES': '私人笔记',
   'Add a note': '写笔记',
-  'Return to call': '返回通话',
   'Practise with a partner': '和伙伴练习',
   'Private notes': '私人笔记',
   'Word or phrase': '单词或短语',
@@ -350,8 +339,8 @@ const zh = {
       '语音识别需要网络。请检查网络，然后再试。',
   'The microphone is not ready. Wait a moment, then try again.':
       '麦克风还没准备好。请稍等一下再试。',
-  'Words 1': '单词 1',
-  'Words 2': '单词 2',
+  'First words': '入门单词',
+  'More words': '更多单词',
   'Sentences': '句子',
   'Checkpoint': '单元测验',
   'Practice lessons are ready for English, Mandarin, Malay and Japanese. There are none for {language} yet, but you can practise it with a partner in the missions below.':
@@ -554,16 +543,11 @@ const zh = {
   'You are sending messages too fast. Wait a moment.': '你发得太快了，请稍等一下。',
 
   // Privacy and safety
-  'When you practise saying a word, the speech service of your phone (Google on most phones) turns your voice into text, and may do so online. LinguaLink only keeps which words you said correctly, never a recording.': '练习发音时，手机的语音服务（大部分手机是 Google）会把你的声音变成文字，过程可能需要联网。LinguaLink 只记录你说对了哪些单词，不会保存录音。',
   'Unblock {name}?': '取消屏蔽 {name}？',
   'You may be matched with each other again.': '你们之后可能会再次配对。',
   'Unblock': '取消屏蔽',
   '{name} is unblocked.': '已取消屏蔽 {name}。',
   'Blocked people': '已屏蔽的人',
-  "People you block are never matched with you, and they aren't told. To block or report someone, use the buttons on the summary after a call.":
-      '你屏蔽的人不会再和你配对，对方也不会收到通知。要屏蔽或举报某人，请使用通话结束后总结页上的按钮。',
-  'What LinguaLink keeps': 'LinguaLink 会保留什么',
-  'Who you practised with and when, so a report can point to a real call. Audio and video are never stored. Chat messages in a call are encrypted while they wait on our server, and deleted once delivered or when the call ends. Messages between friends are encrypted and kept until you stop being friends. Your date of birth is never shown to other people. You can delete your account, and this with it, in Account settings.': '我们会保留你和谁、在什么时候练习过，这样举报时才能对应到真实的通话。声音和视频不会被保存。通话里的聊天消息在服务器上等待送达时会加密，送达后或通话结束时就会删除。好友之间的消息会加密保存，直到你们不再是好友。你的出生日期不会让其他人看到。你可以在“账号设置”里注销账号，这些资料会一起删除。',
   'Community guidelines': '社区守则',
   'Blocked people are not available.': '无法查看已屏蔽的人。',
   "You haven't blocked anyone.": '你还没有屏蔽任何人。',
@@ -876,7 +860,6 @@ const zh = {
       '手机用大概位置找不到你在哪里。请在设置里允许准确位置，再试一次。',
   'Your area could not be looked up. Check your connection and try again.':
       '查不到你在哪里。请检查网络后再试一次。',
-  'Partners see the country of your profile when you match and in calls. Your phone finds it when you tap Country, and only the country is saved. They see your city only after you press Show my city in Profile, and you can stop that there at any time. LinguaLink saves the city and an area about 11 km wide, never your exact position and not where you were before. Android asks Google for the name of the place, with your position rounded to about 1 km. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': '配对和通话时，伙伴会看到你个人资料里的国家。你点“国家或地区”时，手机会找出它，而且只保存国家。只有在你按下“我的”页面里的“显示我的城市”后，他们才会看到城市，你也可以随时在那里关掉。LinguaLink 只保存城市和约 11 公里范围的区域，不会保存准确位置，也不会保存你以前去过哪里。Android 会用约 1 公里精度的位置向 Google 查询地点名称。地图图片来自 OpenStreetMap，它会知道你打开的是地图的哪个部分。',
 
   // Nearby facilities
   'Nearby facilities': '附近设施',
@@ -896,8 +879,6 @@ const zh = {
       '查看你附近的图书馆、咖啡馆、语言学校和社区中心。',
   'Your location stays on this phone and is not saved. The map pictures come from OpenStreetMap, which can tell what part of the map is open.':
       '你的位置只留在这台手机上，不会保存。地图图片来自 OpenStreetMap，它会知道你打开的是地图的哪个部分。',
-  'Nearby facilities uses your location only while that page is open, and only if you allow it. The list of places is part of the app, so your location stays on this phone and is not saved.':
-      '“附近设施”只在你打开该页面并允许时才使用你的位置。地点名单就在 App 里面，所以你的位置只留在这台手机上，不会保存。',
   'Use my location': '使用我的位置',
   'Choose a town': '选择城市',
   'You can also choose a town.': '你也可以选择城市。',
@@ -1145,4 +1126,29 @@ const zh = {
   'Yemen': '也门',
   'Zambia': '赞比亚',
   'Zimbabwe': '津巴布韦',
+  'Hide mission': '隐藏任务',
+  'MISSION': '任务',
+  "People you block are never matched with you, and they aren't told.":
+      '被你屏蔽的人不会再与你配对，也不会收到通知。',
+  'You log in with Google. If you have no LinguaLink password yet, set one with a link we email you.':
+      '你使用 Google 登录。如果还没有 LinguaLink 密码，可以通过我们发到邮箱的链接设置。',
+  'Email me the link': '把链接发给我',
+  'We sent a link to {email}. Open it on this phone.':
+      '链接已发送到 {email}。请在这部手机上打开。',
+  'Show the app guide': '查看使用指南',
+  'Welcome to LinguaLink!': '欢迎使用 LinguaLink！',
+  'This is Home. It shows what to practise next.': '这里是首页，会告诉你接下来练什么。',
+  'Meet a partner': '认识练习伙伴',
+  'Quick Match finds someone to talk to. You both accept first.':
+      '快速配对会帮你找到聊天对象，双方都接受后才开始。',
+  'Follow the path': '沿着路线学习',
+  'Each lesson opens the next one. Missions are further down.':
+      '完成一课就会开启下一课。任务在页面下方。',
+  'Watch yourself improve': '看见自己的进步',
+  'Your streak, XP and past calls are here.': '这里有你的连续天数、XP 和通话记录。',
+  'Make it yours': '设置成你喜欢的样子',
+  'Change your languages, photo and settings here.': '在这里更改语言、照片和设置。',
+  'Start practising': '开始练习',
+  'Now tap {tab} below.': '现在点击下方的“{tab}”。',
+  'Skip': '跳过',
 };

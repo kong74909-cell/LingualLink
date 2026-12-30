@@ -8,6 +8,7 @@ import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../auth/data/auth_repository.dart';
 import '../auth/session/session_cubit.dart';
+import '../auth/view/google_login.dart';
 
 /// "Delete account" from Account settings: says what is deleted and what
 /// stays, then asks for the password and once more before doing it.
@@ -128,6 +129,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                       ],
                     ),
                     const SizedBox(height: 22),
+                    const NoPasswordYet(),
                     LabeledField(
                       key: const ValueKey('delete-account-password'),
                       label: tr('Current password'),

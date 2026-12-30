@@ -6,6 +6,7 @@ import '../../../core/language/language.dart';
 import '../../../core/validation/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import '../data/auth_repository.dart';
+import 'google_login.dart';
 
 enum PasswordMode { forgot, reset, change }
 
@@ -144,6 +145,7 @@ class _PasswordPageState extends State<PasswordPage> {
                     ],
                   ] else ...[
                     if (change) ...[
+                      const NoPasswordYet(),
                       LabeledField(
                         label: tr('Current password'),
                         controller: current,

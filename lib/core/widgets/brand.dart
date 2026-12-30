@@ -427,6 +427,10 @@ class LinguaTabBar extends StatelessWidget {
   final Map<int, int> unread;
   final ValueChanged<int> onSelect;
 
+  /// The size without what the phone keeps free below. The guide needs it to
+  /// find a tab.
+  static const height = 72.0, maxWidth = 640.0;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -439,10 +443,10 @@ class LinguaTabBar extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 72,
+            height: height,
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
+                constraints: const BoxConstraints(maxWidth: maxWidth),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

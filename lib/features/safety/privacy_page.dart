@@ -9,7 +9,7 @@ import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import 'safety_repository.dart';
 
-/// Profile → Privacy & safety: who you blocked, what is kept, and the rules.
+/// Profile → Privacy & safety: who you blocked, and the rules.
 class PrivacySafetyPage extends StatefulWidget {
   const PrivacySafetyPage({super.key});
 
@@ -124,75 +124,12 @@ class _PrivacySafetyPageState extends State<PrivacySafetyPage> {
                     Text(
                       tr(
                         "People you block are never matched with you, and they "
-                        "aren't told. To block or report someone, use the "
-                        'buttons on the summary after a call.',
+                        "aren't told.",
                       ),
                       style: muted,
                     ),
                     const SizedBox(height: 12),
                     _blocked(context),
-                    const SizedBox(height: 26),
-                    SectionTitle(tr('What LinguaLink keeps')),
-                    Panel(
-                      child: Text(
-                        tr(
-                          'Who you practised with and when, so a report can '
-                          'point to a real call. Audio and video are never '
-                          'stored. Chat messages in a call are encrypted while '
-                          'they wait on our server, and deleted once delivered '
-                          'or when the call ends. Messages between friends are '
-                          'encrypted and kept until you stop being friends. '
-                          'Your date of birth is never shown to other people. '
-                          'You can delete your account, and this with it, in '
-                          'Account settings.',
-                        ),
-                        style: muted,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Panel(
-                      child: Text(
-                        tr(
-                          'When you practise saying a word, the speech service '
-                          'of your phone (Google on most phones) turns your '
-                          'voice into text, and may do so online. LinguaLink '
-                          'only keeps which words you said correctly, never a '
-                          'recording.',
-                        ),
-                        style: muted,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Panel(
-                      child: Text(
-                        tr(
-                          'Partners see the country of your profile when you '
-                          'match and in calls. Your phone finds it when you '
-                          'tap Country, and only the country is saved. They '
-                          'see your city only after you press Show my city in '
-                          'Profile, and you can stop that there at any time. '
-                          'LinguaLink saves the city and an area about 11 km '
-                          'wide, never your exact position and not where you '
-                          'were before. Android asks Google for the name of '
-                          'the place, with your position rounded to about '
-                          '1 km. The map pictures come from OpenStreetMap, '
-                          'which can tell what part of the map is open.',
-                        ),
-                        style: muted,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Panel(
-                      child: Text(
-                        tr(
-                          'Nearby facilities uses your location only while '
-                          'that page is open, and only if you allow it. The '
-                          'list of places is part of the app, so your location '
-                          'stays on this phone and is not saved.',
-                        ),
-                        style: muted,
-                      ),
-                    ),
                     const SizedBox(height: 12),
                     Panel(
                       padding: EdgeInsets.zero,

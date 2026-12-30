@@ -114,8 +114,9 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'We sent a confirmation link to ${widget.email}. Open it, '
-                  'then come back and log in to build your profile.',
+                  'We sent a confirmation link to ${widget.email}. Open it on '
+                  'this phone and you are logged in. If you open it somewhere '
+                  'else, come back here and log in.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: scheme.onSurfaceVariant, height: 1.4),
                 ),

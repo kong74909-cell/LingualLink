@@ -159,13 +159,6 @@ const ms = {
   'Missions to do together': 'Misi untuk dibuat bersama',
   'Recent calls': 'Panggilan terkini',
   'See all': 'Lihat semua',
-  'How it works': 'Cara ia berfungsi',
-  'Choose how to match': 'Pilih cara padanan',
-  'Quick Match looks in all your languages, first for the kind of partner in your profile. With Preference Match you choose the language, level and topics.': 'Padanan Pantas mencari dalam semua bahasa anda, bermula dengan jenis rakan dalam profil anda. Dengan Padanan Pilihan, anda memilih bahasa, tahap dan topik.',
-  'You both accept': 'Kedua-dua pihak terima',
-  'You see each other’s nickname, languages and interests first. The call starts only when both accept.': 'Anda melihat nama samaran, bahasa dan minat masing-masing dahulu. Panggilan bermula hanya apabila kedua-duanya menerima.',
-  'Talk and practise': 'Berbual dan berlatih',
-  'Talk by video and chat. Your speaking time counts towards your weekly goal.': 'Berbual melalui video dan sembang. Masa bertutur anda dikira ke arah matlamat mingguan.',
   'Preference Match': 'Padanan Pilihan',
   'Choose level, interests and exchange type.':
       'Pilih tahap, minat dan jenis pertukaran.',
@@ -298,7 +291,6 @@ const ms = {
   'Save word': 'Simpan perkataan',
   'PRIVATE NOTES': 'NOTA PERIBADI',
   'Add a note': 'Tambah nota',
-  'Return to call': 'Kembali ke panggilan',
   'Practise with a partner': 'Berlatih dengan rakan',
   'Private notes': 'Nota peribadi',
   'Word or phrase': 'Perkataan atau frasa',
@@ -353,8 +345,8 @@ const ms = {
   'Speech recognition needs the internet. Check your connection, then try again.': 'Pengecaman pertuturan memerlukan internet. Semak sambungan anda, kemudian cuba lagi.',
   'The microphone is not ready. Wait a moment, then try again.':
       'Mikrofon belum bersedia. Tunggu sebentar, kemudian cuba lagi.',
-  'Words 1': 'Perkataan 1',
-  'Words 2': 'Perkataan 2',
+  'First words': 'Perkataan pertama',
+  'More words': 'Lagi perkataan',
   'Sentences': 'Ayat',
   'Checkpoint': 'Ujian unit',
   'Practice lessons are ready for English, Mandarin, Malay and Japanese. There are none for {language} yet, but you can practise it with a partner in the missions below.': 'Pelajaran latihan tersedia untuk Bahasa Inggeris, Mandarin, Melayu dan Jepun. Belum ada untuk {language}, tetapi anda boleh berlatih dengan rakan dalam misi di bawah.',
@@ -566,16 +558,12 @@ const ms = {
       'Anda menghantar mesej terlalu cepat. Tunggu sebentar.',
 
   // Privacy and safety
-  'When you practise saying a word, the speech service of your phone (Google on most phones) turns your voice into text, and may do so online. LinguaLink only keeps which words you said correctly, never a recording.': 'Apabila anda berlatih menyebut perkataan, perkhidmatan pertuturan telefon anda (Google pada kebanyakan telefon) menukar suara anda kepada teks dan mungkin melakukannya dalam talian. LinguaLink hanya menyimpan perkataan yang anda sebut dengan betul, bukan rakaman.',
   'Unblock {name}?': 'Nyahsekat {name}?',
   'You may be matched with each other again.':
       'Anda berdua mungkin dipadankan semula.',
   'Unblock': 'Nyahsekat',
   '{name} is unblocked.': '{name} telah dinyahsekat.',
   'Blocked people': 'Orang yang disekat',
-  "People you block are never matched with you, and they aren't told. To block or report someone, use the buttons on the summary after a call.": 'Orang yang anda sekat tidak akan dipadankan dengan anda dan tidak akan diberitahu. Untuk menyekat atau melaporkan seseorang, gunakan butang pada ringkasan selepas panggilan.',
-  'What LinguaLink keeps': 'Apa yang LinguaLink simpan',
-  'Who you practised with and when, so a report can point to a real call. Audio and video are never stored. Chat messages in a call are encrypted while they wait on our server, and deleted once delivered or when the call ends. Messages between friends are encrypted and kept until you stop being friends. Your date of birth is never shown to other people. You can delete your account, and this with it, in Account settings.': 'Dengan siapa dan bila anda berlatih, supaya laporan boleh merujuk panggilan sebenar. Audio dan video tidak pernah disimpan. Mesej sembang dalam panggilan disulitkan semasa menunggu di pelayan kami, dan dipadam selepas dihantar atau apabila panggilan tamat. Mesej antara kawan disulitkan dan disimpan sehingga anda tidak lagi berkawan. Tarikh lahir anda tidak pernah ditunjukkan kepada orang lain. Anda boleh memadam akaun anda, bersama-sama semua ini, dalam Tetapan akaun.',
   'Community guidelines': 'Garis panduan komuniti',
   'Blocked people are not available.':
       'Senarai orang yang disekat tidak tersedia.',
@@ -624,7 +612,8 @@ const ms = {
       'Pemberitahuan LinguaLink disekat dalam tetapan telefon anda.',
   'Open settings': 'Buka tetapan',
   'Push notifications': 'Pemberitahuan tolak',
-  'Partner found, friends, new missions, announcements and account updates': 'Rakan ditemui, kawan, misi baharu, pengumuman dan kemas kini akaun',
+  'Partner found, friends, new missions, announcements and account updates':
+      'Rakan ditemui, kawan, misi baharu, pengumuman dan kemas kini akaun',
   'Blocked in your phone settings': 'Disekat dalam tetapan telefon anda',
   'Reset password': 'Tetapkan semula kata laluan',
   'Password updated.': 'Kata laluan dikemas kini.',
@@ -863,15 +852,15 @@ const ms = {
   'Too many requests. Wait a few minutes and try again.':
       'Terlalu banyak permintaan. Tunggu beberapa minit dan cuba lagi.',
   'You are already friends.': 'Anda sudah berkawan.',
-  'You have already sent a request. It is waiting for an answer.': 'Anda sudah menghantar permintaan. Ia sedang menunggu jawapan.',
+  'You have already sent a request. It is waiting for an answer.':
+      'Anda sudah menghantar permintaan. Ia sedang menunggu jawapan.',
 
   // Notifications shown while the app is open
   'New friend request': 'Permintaan kawan baharu',
   'Someone you practised with wants to be friends.':
       'Seseorang yang pernah berlatih dengan anda mahu berkawan.',
   'Friend request accepted': 'Permintaan kawan diterima',
-  'You have a new friend. Say hello!':
-      'Anda ada kawan baharu. Ucapkan helo!',
+  'You have a new friend. Say hello!': 'Anda ada kawan baharu. Ucapkan helo!',
   'Account suspended': 'Akaun digantung',
   'An admin has suspended your LinguaLink account. Open the app for details.': 'Pentadbir telah menggantung akaun LinguaLink anda. Buka aplikasi untuk butiran.',
   'Welcome back': 'Selamat kembali',
@@ -912,7 +901,6 @@ const ms = {
   'Your phone could not find its approximate location. Allow precise location in Settings and try again.': 'Telefon anda tidak dapat mencari lokasi anggarannya. Benarkan lokasi tepat dalam Tetapan dan cuba lagi.',
   'Your area could not be looked up. Check your connection and try again.':
       'Kawasan anda tidak dapat dicari. Semak sambungan anda dan cuba lagi.',
-  'Partners see the country of your profile when you match and in calls. Your phone finds it when you tap Country, and only the country is saved. They see your city only after you press Show my city in Profile, and you can stop that there at any time. LinguaLink saves the city and an area about 11 km wide, never your exact position and not where you were before. Android asks Google for the name of the place, with your position rounded to about 1 km. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': 'Rakan melihat negara dalam profil anda semasa dipadankan dan dalam panggilan. Telefon anda mencarinya apabila anda mengetik Negara, dan hanya negara disimpan. Mereka melihat bandar anda hanya selepas anda menekan Tunjukkan bandar saya dalam Profil, dan anda boleh menghentikannya di situ pada bila-bila masa. LinguaLink menyimpan bandar dan kawasan kira-kira 11 km lebar, bukan kedudukan tepat anda atau tempat anda sebelum ini. Android meminta nama tempat itu daripada Google, dengan kedudukan anda dibundarkan kepada kira-kira 1 km. Gambar peta datang daripada OpenStreetMap, yang boleh mengetahui bahagian peta yang dibuka.',
 
   // Nearby facilities
   'Nearby facilities': 'Kemudahan berdekatan',
@@ -931,7 +919,6 @@ const ms = {
   'Find the nearest place to practise': 'Cari tempat berlatih yang terdekat',
   'See libraries, cafés, language schools and community centres near you.': 'Lihat perpustakaan, kafe, pusat bahasa dan pusat komuniti berdekatan anda.',
   'Your location stays on this phone and is not saved. The map pictures come from OpenStreetMap, which can tell what part of the map is open.': 'Lokasi anda kekal pada telefon ini dan tidak disimpan. Gambar peta datang daripada OpenStreetMap, yang boleh mengetahui bahagian peta yang dibuka.',
-  'Nearby facilities uses your location only while that page is open, and only if you allow it. The list of places is part of the app, so your location stays on this phone and is not saved.': 'Kemudahan berdekatan menggunakan lokasi anda hanya semasa halaman itu dibuka, dan hanya jika anda membenarkannya. Senarai tempat berada dalam aplikasi, jadi lokasi anda kekal pada telefon ini dan tidak disimpan.',
   'Use my location': 'Guna lokasi saya',
   'Choose a town': 'Pilih bandar',
   'You can also choose a town.': 'Anda juga boleh memilih bandar.',
@@ -1179,4 +1166,28 @@ const ms = {
   'Yemen': 'Yaman',
   'Zambia': 'Zambia',
   'Zimbabwe': 'Zimbabwe',
+  'Hide mission': 'Sembunyikan misi',
+  'MISSION': 'MISI',
+  "People you block are never matched with you, and they aren't told.": 'Orang yang anda sekat tidak akan dipadankan dengan anda, dan mereka tidak diberitahu.',
+  'You log in with Google. If you have no LinguaLink password yet, set one with a link we email you.': 'Anda log masuk dengan Google. Jika anda belum ada kata laluan LinguaLink, tetapkannya melalui pautan yang kami e-melkan.',
+  'Email me the link': 'E-melkan pautan kepada saya',
+  'We sent a link to {email}. Open it on this phone.':
+      'Kami telah menghantar pautan ke {email}. Buka pada telefon ini.',
+  'Show the app guide': 'Tunjukkan panduan aplikasi',
+  'Welcome to LinguaLink!': 'Selamat datang ke LinguaLink!',
+  'This is Home. It shows what to practise next.':
+      'Ini Laman Utama. Di sini anda nampak apa yang perlu dilatih seterusnya.',
+  'Meet a partner': 'Temui rakan berlatih',
+  'Quick Match finds someone to talk to. You both accept first.': 'Padanan Pantas mencari teman berbual. Kedua-dua pihak perlu terima dahulu.',
+  'Follow the path': 'Ikut laluan',
+  'Each lesson opens the next one. Missions are further down.': 'Setiap pelajaran membuka pelajaran seterusnya. Misi ada di bahagian bawah.',
+  'Watch yourself improve': 'Lihat kemajuan anda',
+  'Your streak, XP and past calls are here.':
+      'Hari berturut-turut, XP dan panggilan lepas anda ada di sini.',
+  'Make it yours': 'Jadikan milik anda',
+  'Change your languages, photo and settings here.':
+      'Tukar bahasa, foto dan tetapan anda di sini.',
+  'Start practising': 'Mula berlatih',
+  'Now tap {tab} below.': 'Sekarang ketik {tab} di bawah.',
+  'Skip': 'Langkau',
 };

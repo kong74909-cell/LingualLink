@@ -57,9 +57,14 @@ later.
 
 ### Accounts and profile
 
-- **Sign up and log in** with email and password, with clear error messages
-  (wrong password, email already used, weak password, no connection, etc.).
-  Email confirmation is supported when it is switched on in Supabase.
+- **Sign up and log in** with Google, or with email and password, with clear
+  error messages (wrong password, email already used, weak password, no
+  connection, etc.). A new Google member goes straight to the profile steps,
+  which ask for the nickname and date of birth. Email confirmation is supported
+  when it is switched on in Supabase: the link opens the app and logs in.
+- **First-time guide.** The first time a member opens the app on a phone, a
+  short guide explains each tab and asks them to tap the next one. It can be
+  skipped, and seen again from *Account settings*.
 - **Forgot password?** emails a link that opens the app on its *Reset
   password* page. A link that has expired or was already used says so and
   offers a new one, and closing the app on that page does not lose the
@@ -85,7 +90,7 @@ later.
   Learn and the page for your interests. Pull down to refresh.
 - **Match** starts a *Quick Match* or a *Preference Match*, or a match in one
   of your languages. Below are missions to do with a partner, your last three
-  calls, how matching works, and the community guidelines.
+  calls, and the community guidelines.
 - **Profile** is in five parts, each with its own way to change it: your details
   (*Edit profile*: name, nickname, date of birth, country, bio), *Languages &
   goals*, *Interests*, *Connections* (friends and requests) and *Settings*:
@@ -174,6 +179,8 @@ later.
 - **The chat can be closed** with its arrow, the Chat button or a swipe down on
   its title. The two videos then sit one above the other (side by side when
   the phone is held sideways), and the Chat button counts new messages.
+- **View mission** opens the mission in the place of the chat, so both videos
+  stay in view. The objectives can be ticked there during the call.
 - **In the background** nobody is seen or heard: the app releases the camera
   and mutes the microphone, and turns on again what was on when you return.
 - **Session summary** opens after every call, whether you press **End call**,
@@ -460,6 +467,7 @@ lib/
     chat/              Chat between friends and its unread count
     onboarding/        The profile steps, also used to edit the profile
     profile/           Profile data, API calls and the Profile tab
+    guide/             The guide for a member's first time in the app
     home/              Home screen and bottom tabs
     location/          The phone's location, the shared map, and where members are
     places/            Nearby facilities: the search, the map and the list
@@ -501,9 +509,22 @@ emulator, and a free [Supabase](https://supabase.com) project.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
-   For password resets, add `lingualink://auth/reset` under
-   **Authentication → URL Configuration → Redirect URLs**, so the link in the
-   email opens the app.
+   - Under **Authentication → URL Configuration → Redirect URLs**, add
+     `lingualink://auth/reset` (password resets) and
+     `lingualink://auth/callback` (email confirmation and Google), so that
+     these links open the app.
+   - Supabase's own email service only sends to members of the project's team,
+     and only 2 emails an hour. For everybody else, connect an email service
+     under **Authentication → SMTP Settings** *before* turning on **Confirm
+     email**. Otherwise nobody outside the team can finish signing up.
+   - **Google login (optional).** In the
+     [Google Cloud console](https://console.cloud.google.com/auth/clients),
+     create an OAuth client of the type **Web application**. As its authorized
+     redirect URI, use the callback URL that Supabase shows under
+     **Authentication → Sign In / Providers → Google**. Enter the client ID and
+     secret on that Supabase page and enable it. While it is off, the button
+     says that Google login is not available yet. While the Google app is in
+     testing, only the test users you list there can log in.
 3. **API.** Copy `backend/.env.example` to `backend/.env` and fill in
    `SUPABASE_URL` and the secret (service role) key, then:
 
@@ -636,6 +657,8 @@ the project:
 | The API log says `Relay password not issued (Cloudflare answered 404)` | The key ID is not a TURN key, for example a Serverless SFU app ID or the account ID | Create a key under **Realtime → TURN Server** and use its ID and secret (step 6 above) |
 | The API log says `Relay password not issued (Cloudflare answered 401)` | The secret does not belong to that key | Copy the secret again, or create a new TURN key |
 | The link in a password reset email opens a web page instead of the app | The app's address is not allowed in Supabase | Add `lingualink://auth/reset` to the Redirect URLs (step 2 above), then ask for a new email |
+| The confirmation link or Google opens a web page instead of the app | The app's address is not allowed in Supabase | Add `lingualink://auth/callback` to the Redirect URLs (step 2 above) |
+| Nobody receives the confirmation email | **Confirm email** is off, or no email service is connected | See step 2 above |
 | A new reset link says it has expired | Gmail groups the emails, so the link you see is from an older one | Open the newest email and tap **•••** at its end to show its link |
 | The admin panel says "No admin access" | The account does not have the admin role | Run the `update public.profiles set role = 'admin' ...` statement in [Admin panel](#admin-panel) |
 | The API stops with `Missing or invalid settings: ...` | `backend/.env` is missing or not filled in | Copy `backend/.env.example` to `backend/.env` and fill it in (step 3 above) |
@@ -759,7 +782,7 @@ and the ones that need physical phones.
 - Pronunciation practice uses the phone's speech service, which may send the
   voice to its maker (Google on most phones) to turn it into text. The app
   sends LinguaLink only the course words that were said correctly, and the API
-  accepts nothing else. *Privacy & safety* tells members this.
+  accepts nothing else.
 - For safety reports the database keeps only who practised with whom and when
   (`practice_sessions`), so admins can review a report without access to the
   private conversation.
@@ -775,11 +798,11 @@ and the ones that need physical phones.
   city with Google, from a position rounded to about 1 km. Only the API can
   read the table, and a row is deleted when the member stops showing the city
   or their account is deleted. Showing the country cannot be switched off;
-  onboarding and *Privacy & safety* say so.
+  the profile says that partners see it.
 - Nearby facilities asks for the location only on its own page. The phone
   searches a list inside the app, so the position is neither sent nor saved.
 - The map pictures come straight from OpenStreetMap, which can tell what part
-  of the map is open. *Privacy & safety* tells members this.
+  of the map is open.
 - The Firebase service-account key stays outside the project, and only its
   path is in `backend/.env`. `android/app/google-services.json` holds only
   public app identifiers and is ignored by Git too. Phone tokens for

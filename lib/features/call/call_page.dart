@@ -19,6 +19,9 @@ import '../auth/session/session_cubit.dart';
 import '../location/member_location.dart';
 import '../location/partner_place.dart';
 
+/// What can be open below the videos.
+enum _Panel { chat, mission }
+
 class CallPage extends StatefulWidget {
   const CallPage({super.key, required this.controller, required this.onEnd});
   final MatchController controller;
@@ -54,29 +57,41 @@ class _CallPageState extends State<CallPage>
   bool sending = false;
   String? sendError;
 
-  bool chatOpen = true;
+  /// What is open below the videos, or null when they have all the room.
+  _Panel? panel = _Panel.chat;
+
+  /// The panel that was opened last. It is still drawn while it slides away.
+  _Panel shown = _Panel.chat;
+
+  /// What the mission took the place of, to go back to.
+  _Panel? beforeMission;
+
+  bool get chatOpen => panel == _Panel.chat;
+  bool get missionOpen => panel == _Panel.mission;
 
   /// Messages from the partner that came while the chat was closed.
   int unread = 0;
 
-  /// How far the chat is pulled down: 0 is open, 1 is out of sight.
+  /// How far the panel is pulled down: 0 is open, 1 is out of sight.
   late final pull = AnimationController(vsync: this, duration: _slide);
 
-  /// The videos: 0 is side by side above the chat, 1 is without the chat.
+  /// The videos: 0 is side by side above the panel, 1 is without it.
   late final spread = AnimationController(vsync: this, duration: _slide);
   static const _slide = Duration(milliseconds: 250);
 
-  /// How many pixels the chat moves until it is out of sight.
+  /// How many pixels the panel moves until it is out of sight.
   double _way = 1;
 
-  void showChat(bool open) {
-    if (!open) FocusScope.of(context).unfocus();
+  void show(_Panel? next) {
+    if (next != _Panel.chat) FocusScope.of(context).unfocus();
     setState(() {
-      chatOpen = open;
-      if (open) unread = 0;
+      if (next == _Panel.mission && !missionOpen) beforeMission = panel;
+      if (next != null) shown = next;
+      if (next == _Panel.chat) unread = 0;
+      panel = next;
     });
-    _settle(pull, open ? 0 : 1);
-    _settle(spread, open ? 0 : 1);
+    _settle(pull, next == null ? 1 : 0);
+    _settle(spread, next == null ? 1 : 0);
   }
 
   void _settle(AnimationController part, double target) {
@@ -172,12 +187,7 @@ class _CallPageState extends State<CallPage>
         book.target;
   }
 
-  void mission() {
-    final target = skill, current = lesson;
-    if (target != null && current != null) {
-      openMission(context, current, target, inCall: true);
-    }
-  }
+  void toggleMission() => show(missionOpen ? beforeMission : _Panel.mission);
 
   void end({bool partnerLeft = false}) {
     if (ended) return;
@@ -198,10 +208,12 @@ class _CallPageState extends State<CallPage>
 
   @override
   Widget build(BuildContext context) => PopScope(
-    // Back ends the call and shows the summary, like End call.
+    // Back closes the mission first. Otherwise it ends the call and shows the
+    // summary, like End call.
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) end();
+      if (didPop) return;
+      missionOpen ? toggleMission() : end();
     },
     child: Scaffold(
       backgroundColor: Palette.ink,
@@ -213,22 +225,23 @@ class _CallPageState extends State<CallPage>
               // The Scaffold consumes the bottom inset in its body. Read it
               // from the page context, before that inset is removed.
               final keyboard = MediaQuery.viewInsetsOf(this.context).bottom > 0;
-              if (chatOpen && keyboard && size.maxHeight < 165) {
+              if (panel != null && keyboard && size.maxHeight < 165) {
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(8),
-                  child: SizedBox(height: 200, child: _chat()),
+                  child: SizedBox(height: 200, child: _lower()),
                 );
               }
               // Leave room for the message history and composer on a small
               // screen when the keyboard is open.
-              final chatOnly = chatOpen && keyboard && size.maxHeight < 310;
+              final panelOnly =
+                  panel != null && keyboard && size.maxHeight < 310;
               return Column(
                 children: [
-                  if (!chatOnly) _callHeader(),
+                  if (!panelOnly) _callHeader(),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                      child: chatOnly ? _chat() : _stage(),
+                      child: panelOnly ? _lower() : _stage(),
                     ),
                   ),
                   if (!keyboard) _controls(),
@@ -280,23 +293,25 @@ class _CallPageState extends State<CallPage>
           else
             const Spacer(),
           TextButton(
-            onPressed: mission,
+            onPressed: missionOpen || (lesson != null && skill != null)
+                ? toggleMission
+                : null,
             style: TextButton.styleFrom(foregroundColor: Palette.lime),
-            child: Text(tr('View mission')),
+            child: Text(missionOpen ? tr('Hide mission') : tr('View mission')),
           ),
         ],
       ),
     );
   }
 
-  /// The two videos and the chat. The partner and local preview always have
-  /// separate, equally sized video panels: the local camera never covers the
-  /// partner's video. They are side by side above the chat, and one above the
-  /// other once the chat is closed.
+  /// The two videos, and the chat or the mission below them. The partner and
+  /// local preview always have separate, equally sized video panels: the local
+  /// camera never covers the partner's video. They are side by side above the
+  /// panel, and one above the other once it is closed.
   Widget _stage() {
     const gap = 8.0;
     final partnerVideo = _partnerVideo(), ownVideo = _ownVideo();
-    final chat = _chat();
+    final lower = _lower();
     return LayoutBuilder(
       builder: (context, box) {
         final Size(width: w, height: h) = box.biggest;
@@ -305,8 +320,8 @@ class _CallPageState extends State<CallPage>
         final top = (h - gap) * .4, half = (h - gap) / 2;
         // Two short, wide panels would only make the videos smaller.
         final wide = w > h;
-        final chatTop = top + gap;
-        _way = h - chatTop;
+        final lowerTop = top + gap;
+        _way = h - lowerTop;
         return AnimatedBuilder(
           animation: Listenable.merge([pull, spread]),
           builder: (context, _) => Stack(
@@ -328,13 +343,13 @@ class _CallPageState extends State<CallPage>
                 child: ownVideo,
               ),
               // Still there while a finger holds it all the way down.
-              if (chatOpen || pull.value < 1)
+              if (panel != null || pull.value < 1)
                 Positioned(
                   left: 0,
                   right: 0,
-                  top: chatTop + _way * pull.value,
+                  top: lowerTop + _way * pull.value,
                   height: _way,
-                  child: chat,
+                  child: lower,
                 ),
             ],
           ),
@@ -521,7 +536,7 @@ class _CallPageState extends State<CallPage>
     ),
   );
 
-  /// Swiping down on [child] closes the chat. The list of messages is not
+  /// Swiping down on [child] closes the panel. The list of messages is not
   /// part of this: there, swiping down shows older messages.
   Widget _pullable(Widget child) => GestureDetector(
     behavior: HitTestBehavior.opaque,
@@ -529,12 +544,13 @@ class _CallPageState extends State<CallPage>
     onVerticalDragEnd: (drag) {
       final speed = drag.primaryVelocity ?? 0;
       // A quick swipe decides by itself; otherwise it takes a third of the way.
-      showChat(speed.abs() > 500 ? speed < 0 : pull.value < 1 / 3);
+      final open = speed.abs() > 500 ? speed < 0 : pull.value < 1 / 3;
+      show(open ? shown : null);
     },
     child: child,
   );
 
-  Widget _chatHeader() => Column(
+  Widget _panelHeader(String title, String closeTip) => Column(
     children: [
       Container(
         width: 36,
@@ -549,7 +565,7 @@ class _CallPageState extends State<CallPage>
         children: [
           Expanded(
             child: Text(
-              tr('LIVE CHAT'),
+              title,
               style: const TextStyle(
                 color: Color(0xffdab5ff),
                 fontWeight: FontWeight.bold,
@@ -559,8 +575,8 @@ class _CallPageState extends State<CallPage>
             ),
           ),
           IconButton(
-            onPressed: () => showChat(false),
-            tooltip: tr('Close chat'),
+            onPressed: () => show(null),
+            tooltip: closeTip,
             style: IconButton.styleFrom(
               minimumSize: const Size(44, 32),
               padding: EdgeInsets.zero,
@@ -576,6 +592,39 @@ class _CallPageState extends State<CallPage>
     ],
   );
 
+  Widget _lower() => shown == _Panel.mission ? _mission() : _chat();
+
+  /// The mission in the place of the chat, so that both videos stay in view.
+  Widget _mission() {
+    final target = skill, current = lesson;
+    return Theme(
+      data: buildLinguaTheme(Brightness.dark),
+      child: Material(
+        key: const ValueKey('callMission'),
+        color: Palette.darkCard,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
+              child: _pullable(_panelHeader(tr('MISSION'), tr('Hide mission'))),
+            ),
+            const Divider(height: 1, color: Palette.darkEdge),
+            const LearnStatus(),
+            if (target != null && current != null)
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                  children: [MissionBody(current, target, compact: true)],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _chat() => Theme(
     data: buildLinguaTheme(Brightness.dark),
     child: Material(
@@ -587,7 +636,7 @@ class _CallPageState extends State<CallPage>
         padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
         child: Column(
           children: [
-            _pullable(_chatHeader()),
+            _pullable(_panelHeader(tr('LIVE CHAT'), tr('Close chat'))),
             const Divider(height: 1, color: Palette.darkEdge),
             const SizedBox(height: 8),
             Expanded(
@@ -817,7 +866,7 @@ class _CallPageState extends State<CallPage>
           control(
             unread > 0 ? tr('Chat ({n})', {'n': unread}) : tr('Chat'),
             null,
-            () => showChat(!chatOpen),
+            () => show(chatOpen ? null : _Panel.chat),
             icon: Icons.chat_bubble_outline_rounded,
             hint: chatOpen ? tr('Close chat') : tr('Open chat'),
             off: !chatOpen,
