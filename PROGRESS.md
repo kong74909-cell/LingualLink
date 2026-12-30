@@ -1,10 +1,10 @@
 # LinguaLink project progress
 
-Updated: 29 December 2026 | Version: 1.5.0 | Deadline: 2 January 2027
+Updated: 30 December 2026 | Version: 1.6.0 | Deadline: 2 January 2027
 
 The main features of the app, the API and the admin panel are all finished, and so are the 6 required features of the assignment. The tests on real phones are done. What is left is a few checks with test accounts, the report, and some admin features if there is time.
 
-- **App:** [Download LinguaLink-1.5.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.5.0/LinguaLink-1.5.0.apk)
+- **App:** [Download LinguaLink-1.6.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.6.0/LinguaLink-1.6.0.apk)
 - **Admin panel:** <https://kong74909-cell.github.io/LingualLink/>
 
 The features and the setup steps are described in detail in [README.md](README.md), and the API in [backend/README.md](backend/README.md).
@@ -13,7 +13,7 @@ The features and the setup steps are described in detail in [README.md](README.m
 
 | Requirement | Status | Current state |
 | --- | --- | --- |
-| Secure login (sign-up, login, token management) | ✅ Done | Sign-up and login by email, password reset, and login tokens stored encrypted on the phone |
+| Secure login (sign-up, login, token management) | ✅ Done | Sign-up and login by email or with Google, password reset, and login tokens stored encrypted on the phone |
 | MVVM/BLoC dashboard | ✅ Done | The home and progress pages use BLoC, with data from the API |
 | Location features (GPS map, nearby places) | ✅ Done | Finds the nearest libraries, cafés and other facilities by GPS and shows them on a map and in a list; when matching and in calls, both partners see where the other one is and how far away. Tested on real phones |
 | Data submission (camera, gallery, form validation) | ✅ Done | The profile photo can be taken with the camera or picked from the gallery, and forms check what is entered |
@@ -24,7 +24,7 @@ The features and the setup steps are described in detail in [README.md](README.m
 
 ### App
 
-- **Google login (code finished, not switched on yet):** "Continue with Google" on the login and sign-up pages. It still needs a Google client and the settings in Supabase (step 2 in the README).
+- **Google login:** "Continue with Google" on the login and sign-up pages. An account that signed up by email can also log in with Google when both use the same address.
 - **First-time guide:** a short interactive tour of the five tabs, which can be skipped and seen again from "Account settings".
 - **Account:** sign-up, login, password reset, password change, a 7-step profile setup, and editing the profile and photo.
 - **Account deletion:** members can permanently delete their own account and all its data in "Account settings", after entering their password and confirming once more. Reports they submitted are kept for the admins to handle, but without their name. An admin account has to give up its admin role first. A suspended member cannot delete the account, so that nobody gets around a suspension with a new one.
@@ -208,8 +208,9 @@ Done last, so that the new pages could be tidied up at the same time.
 - [x] Nearby facilities: searched on an emulator with locations in Kuala Lumpur and Sibu, and also tried filters, directions, choosing a city, no connection and the Chinese interface (24 December)
 - [x] Look for nearby facilities by GPS on a real phone, and check that distances and directions are correct
 - [x] Try the pronunciation practice in all four languages on a real phone
-- [ ] Connect an email service in Supabase, then turn on **Confirm email** and sign up once with an address outside the team
-- [ ] Set up Google login in Google Cloud and Supabase, then try it on a real phone
+- [x] Connect an email service in Supabase, then turn on **Confirm email** and sign up on a real phone: the link opens the app and logs in, logging in before that is refused, and the link can be sent again (30 December)
+- [x] Set up Google login in Google Cloud and Supabase, then try it on a real phone with a new and an existing account (30 December)
+- [ ] Open the mission during a call between two real phones: both videos stay in view, and Back closes the mission first (1.6.0)
 - [ ] Reject an appeal, and check the notification and the reply the member receives
 - [ ] Check "Calls right now" on the statistics page while somebody is in a call
 - [ ] Go through the whole path once, from a report in the app to handling it in the panel
@@ -236,6 +237,7 @@ Done last, so that the new pages could be tidied up at the same time.
 - [x] Release 1.4.0: friend request notifications, a new friends page, and a tidied list of nearby facilities
 - [x] Release 1.4.1: a new app icon, less battery use, an APK half the size, and a faster start
 - [x] Release 1.5.0: the chat can be closed during a call, and a fix for the partner's missing video
+- [x] Release 1.6.0: Google login, email confirmation, a first-time guide, and the mission in view during a call
 - [ ] Before the demonstration and the grading, change Render to a paid plan that does not sleep, or open the address a few minutes early
 - [x] Build the release APK and test it on an emulator with the online API
 - [x] Install and test the release APK on a real phone

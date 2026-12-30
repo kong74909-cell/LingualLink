@@ -10,8 +10,8 @@ assignment, together with an API and an admin website.
 
 | | |
 | --- | --- |
-| **Status** | Complete, version 1.5.0 |
-| **Android app** | [Download LinguaLink-1.5.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.5.0/LinguaLink-1.5.0.apk) · [all releases](https://github.com/kong74909-cell/LingualLink/releases) |
+| **Status** | Complete, version 1.6.0 |
+| **Android app** | [Download LinguaLink-1.6.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.6.0/LinguaLink-1.6.0.apk) · [all releases](https://github.com/kong74909-cell/LingualLink/releases) |
 | **Admin panel** | <https://kong74909-cell.github.io/LingualLink/> (for accounts with the admin role) |
 | **API** | <https://lingualink-api-hctl.onrender.com/api/v1/health> |
 
@@ -24,7 +24,7 @@ no version for iPhone.
 
 | | |
 | --- | --- |
-| **Account** | Sign-up, login, password reset by email, a seven-step profile with camera or gallery photo, and account deletion |
+| **Account** | Sign-up and login by email or with Google, password reset by email, a seven-step profile with camera or gallery photo, and account deletion |
 | **Matching** | Quick Match and Preference Match by language, exchange type, level and topic; the call starts only when both accept |
 | **Calls** | Video and voice with live chat, camera and microphone controls, and a relay for networks that block direct calls |
 | **Learn** | 18 units, 180 words and 72 sentences in each of four languages, daily quests, XP and stars, and pronunciation practice by voice |
@@ -39,8 +39,11 @@ no version for iPhone.
 | **Settings** | Light and dark theme, and the app in English, 中文 or Bahasa Melayu |
 | **Admin panel** | Overview, statistics, members, reports, warnings, suspensions, appeals, missions, a check of the course content, announcements, settings and an audit log |
 
-New in 1.5.0: the chat in a call can be closed for bigger videos, and your
-partner's video no longer stays empty now and then. Version 1.4.1 brought half
+New in 1.6.0: log in with Google, a confirmation email that opens the app, a
+short guide for a member's first time, the mission in view during a call, and
+lessons joined by a path in Learn. In version 1.5.0 the chat in a call could be
+closed for bigger videos, and your partner's video no longer stayed empty now
+and then. Version 1.4.1 brought half
 the download size, a faster start, no more processor use while an open page has
 nothing to do, and the LinguaLink logo as its icon; 1.4.0 brought notifications
 for friend requests, a new friends page, and nearby facilities that only list places suited to practising. In version 1.3.0 admins
@@ -523,8 +526,9 @@ emulator, and a free [Supabase](https://supabase.com) project.
      redirect URI, use the callback URL that Supabase shows under
      **Authentication → Sign In / Providers → Google**. Enter the client ID and
      secret on that Supabase page and enable it. While it is off, the button
-     says that Google login is not available yet. While the Google app is in
-     testing, only the test users you list there can log in.
+     says that Google login is not available yet. The app asks Google only for
+     the name, email and photo, so everybody can log in, also while the Google
+     app is still in testing.
 3. **API.** Copy `backend/.env.example` to `backend/.env` and fill in
    `SUPABASE_URL` and the secret (service role) key, then:
 
@@ -753,7 +757,7 @@ on the same data. To put one online yourself, see
 ## Tests
 
 The automated tests are kept by the team and are not part of this repository.
-All of them passed on version 1.5.0: 304 for the app, 264 for the API and 79 for
+All of them passed on version 1.6.0: 304 for the app, 264 for the API and 79 for
 the admin panel. We also tried the features by hand on Android emulators against
 the live Supabase project. [PROGRESS.md](PROGRESS.md) lists these manual tests,
 and the ones that need physical phones.
