@@ -114,7 +114,7 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     context.visitChildElements(rebuild);
   }
 
-  /// Says why a reset link from an email did not open the reset page.
+  /// Says why a link from an email, or Google, did not log the member in.
   void _onLinkFailure() {
     final failure = widget.auth.linkFailure.value;
     if (failure == null) return;
@@ -125,15 +125,21 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final pages = router.routerDelegate.currentConfiguration;
+      // These pages have their own button for a new link.
       final asking =
-          pages.isNotEmpty && pages.last.matchedLocation == Routes.forgot;
+          pages.isNotEmpty &&
+          const {
+            Routes.forgot,
+            Routes.verifyEmail,
+          }.contains(pages.last.matchedLocation);
+      final emailLink = failure.kind == AuthFailureKind.unknown;
       _messenger.currentState?.showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 10),
           persist: false,
           content: Text(failure.message),
-          action: asking || widget.auth.currentUserId != null
+          action: asking || !emailLink || widget.auth.currentUserId != null
               ? null
               : SnackBarAction(
                   label: 'New link',

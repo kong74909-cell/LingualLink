@@ -14,6 +14,7 @@ import '../../core/widgets/widgets.dart';
 import '../announcements/announcements_page.dart';
 import '../auth/session/session_cubit.dart';
 import '../chat/friend_chat.dart';
+import '../guide/app_guide.dart';
 import '../learn/course.dart';
 import '../learn/learn_cubit.dart';
 import '../learn/learn_page.dart';
@@ -72,9 +73,21 @@ class _HomeShellState extends State<HomeShell> {
     if (index == AppTab.match) context.read<MatchPause>().refresh();
   }
 
+  void _closeGuide() {
+    final member = context.read<SessionCubit>().state.profile?.id;
+    if (member != null) context.read<AppGuide?>()?.finish(member);
+    _select(AppTab.home);
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final member = mounted
+          ? context.read<SessionCubit>().state.profile?.id
+          : null;
+      if (member != null) context.read<AppGuide?>()?.begin(member);
+    });
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _learn?.reconnect();
@@ -155,6 +168,9 @@ class _HomeShellState extends State<HomeShell> {
     final profile = context.select((SessionCubit c) => c.state.profile);
     if (profile == null) return const SizedBox.shrink();
     final warning = context.select((Warnings w) => w.state.firstOrNull);
+    // A warning comes first: the guide waits until it has been read.
+    final guide = warning == null ? context.watch<AppGuide?>()?.state : null;
+    final index = guide ?? _index;
     return BlocProvider(
       // Showing a city changes nothing about learning, so the tabs stay as
       // they are.
@@ -170,14 +186,15 @@ class _HomeShellState extends State<HomeShell> {
       )..sync(),
       child: PopScope(
         // Android back returns to Home before it leaves the app.
-        canPop: _index == AppTab.home,
+        canPop: _index == AppTab.home && guide == null,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _select(AppTab.home);
+          if (didPop) return;
+          guide == null ? _select(AppTab.home) : _closeGuide();
         },
         child: Stack(
           children: [
             ExcludeFocus(
-              excluding: warning != null,
+              excluding: warning != null || guide != null,
               child: Scaffold(
                 body: SafeArea(
                   bottom: false,
@@ -186,7 +203,7 @@ class _HomeShellState extends State<HomeShell> {
                       const OfflineBanner(),
                       Expanded(
                         child: IndexedStack(
-                          index: _index,
+                          index: index,
                           children: [
                             for (final (i, tab) in [
                               HomeTab(onOpenTab: _select),
@@ -194,13 +211,13 @@ class _HomeShellState extends State<HomeShell> {
                               const LearnTab(),
                               ProgressTab(
                                 key: _progress,
-                                active: _index == AppTab.progress,
+                                active: index == AppTab.progress,
                                 onLearn: () => _select(AppTab.learn),
                               ),
                               const ProfileTab(),
                             ].indexed)
                               // Nothing moves in a tab that is not shown.
-                              TickerMode(enabled: i == _index, child: tab),
+                              TickerMode(enabled: i == index, child: tab),
                           ],
                         ),
                       ),
@@ -209,7 +226,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 bottomNavigationBar: LinguaTabBar(
                   tabs: AppTab.all,
-                  index: _index,
+                  index: index,
                   onSelect: _select,
                   unread: {
                     AppTab.profile: context.watch<ChatInbox>().state.total,
@@ -217,6 +234,20 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
             ),
+            if (guide != null)
+              Positioned.fill(
+                child: BlockSemantics(
+                  child: GuideOverlay(
+                    tab: guide,
+                    tabs: AppTab.all,
+                    onTab: (tab) {
+                      _select(tab);
+                      context.read<AppGuide>().show(tab);
+                    },
+                    onClose: _closeGuide,
+                  ),
+                ),
+              ),
             // A call or another page stays above it until the member is back.
             if (warning != null)
               Positioned.fill(

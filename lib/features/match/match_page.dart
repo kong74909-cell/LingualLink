@@ -207,37 +207,6 @@ class MatchTab extends StatelessWidget {
                 ),
               ],
               section,
-              SectionHeading(tr('How it works')),
-              Panel(
-                child: Column(
-                  children: [
-                    _Step(
-                      1,
-                      tr('Choose how to match'),
-                      tr(
-                        'Quick Match looks in all your languages, first for the kind of partner in your profile. With Preference Match you choose the language, level and topics.',
-                      ),
-                    ),
-                    _gap,
-                    _Step(
-                      2,
-                      tr('You both accept'),
-                      tr(
-                        'You see each other’s nickname, languages and interests first. The call starts only when both accept.',
-                      ),
-                    ),
-                    _gap,
-                    _Step(
-                      3,
-                      tr('Talk and practise'),
-                      tr(
-                        'Talk by video and chat. Your speaking time counts towards your weekly goal.',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
               TapPanel(
                 color: scheme.surfaceContainerLow,
                 onTap: () => showGuidelines(context),
@@ -403,53 +372,6 @@ class _MatchChoice extends StatelessWidget {
       ),
     );
     return onTap == null ? Opacity(opacity: .45, child: choice) : choice;
-  }
-}
-
-/// A numbered step of "How it works".
-class _Step extends StatelessWidget {
-  const _Step(this.number, this.title, this.body);
-  final int number;
-  final String title, body;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CircleAvatar(
-          radius: 14,
-          backgroundColor: scheme.surfaceContainerHighest,
-          child: Text(
-            '$number',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: scheme.tertiary,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(
-                body,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.4,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
   }
 }
 

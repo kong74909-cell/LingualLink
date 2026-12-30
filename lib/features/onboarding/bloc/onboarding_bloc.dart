@@ -126,16 +126,22 @@ class OnboardingState extends Equatable {
 /// Runs the onboarding steps (and Edit profile, which reuses them):
 /// keeps the draft, checks each step, then saves through the API.
 class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
-  OnboardingBloc({required this._profiles, Profile? profile})
-    : _hadPhoto = profile?.avatarUrl != null,
-      super(
-        OnboardingState(
-          draft: profile == null
-              ? const OnboardingDraft()
-              : OnboardingDraft.fromProfile(profile),
-          avatarUrl: profile?.avatarUrl,
-        ),
-      ) {
+  /// [googleName] is used when the profile has no name yet.
+  OnboardingBloc({
+    required this._profiles,
+    Profile? profile,
+    String? googleName,
+  }) : _hadPhoto = profile?.avatarUrl != null,
+       super(
+         OnboardingState(
+           draft: profile == null
+               ? const OnboardingDraft()
+               : OnboardingDraft.fromProfile(profile).copyWith(
+                   displayName: profile.displayName.isEmpty ? googleName : null,
+                 ),
+           avatarUrl: profile?.avatarUrl,
+         ),
+       ) {
     on<OnboardingStarted>(_onStarted);
     on<OnboardingDraftChanged>(
       (e, emit) => emit(state.copyWith(draft: e.draft, showProblem: false)),

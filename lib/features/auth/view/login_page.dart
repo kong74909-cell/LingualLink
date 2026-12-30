@@ -8,6 +8,7 @@ import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/widgets.dart';
 import '../bloc/auth_form_cubits.dart';
 import '../data/auth_repository.dart';
+import 'google_login.dart';
 
 class LoginPage extends StatelessWidget {
   const LoginPage({super.key});
@@ -146,7 +147,11 @@ class _LoginViewState extends State<_LoginView> {
                         loading: state.submitting,
                         onPressed: _submit,
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 18),
+                      const OrDivider(),
+                      const SizedBox(height: 18),
+                      const GoogleLogin(),
+                      const SizedBox(height: 8),
                       TextButton(
                         onPressed: () =>
                             context.pushReplacement(Routes.register),

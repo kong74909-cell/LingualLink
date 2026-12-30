@@ -13,6 +13,7 @@ import '../core/theme/theme_cubit.dart';
 import '../features/announcements/announcements.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/chat/friend_chat.dart';
+import '../features/guide/app_guide.dart';
 import '../features/learn/learn_cubit.dart';
 import '../features/learn/speech.dart';
 import '../features/match/match_controller.dart';
@@ -45,6 +46,7 @@ Future<void> runLinguaLink() async {
   final auth = SupabaseAuthRepository(
     Supabase.instance.client.auth,
     projectUrl: config.supabaseUrl,
+    googleReady: () => googleLoginReady(config.supabaseUrl, config.supabaseKey),
     recovering: prefs.getBool(resetOpen) ?? false,
   );
   // Android may close the app while a new password is being chosen.
@@ -63,6 +65,7 @@ Future<void> runLinguaLink() async {
       providers: [
         if (offline != null)
           RepositoryProvider<OfflineStore>.value(value: offline),
+        BlocProvider(create: (_) => AppGuide(prefs)),
         RepositoryProvider(create: (_) => LearnRepository(api)),
         RepositoryProvider(create: (_) => MatchRepository(api)),
         RepositoryProvider(create: (_) => SafetyRepository(api)),

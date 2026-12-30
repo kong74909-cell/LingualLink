@@ -9,6 +9,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../onboarding/view/step_header.dart';
 import '../bloc/auth_form_cubits.dart';
 import '../data/auth_repository.dart';
+import 'google_login.dart';
 
 class RegisterPage extends StatelessWidget {
   const RegisterPage({super.key});
@@ -113,6 +114,11 @@ class _RegisterViewState extends State<_RegisterView> {
                           subtitle: 'Next you will build your language profile. It takes about 2 minutes.',
                         ),
                         const SizedBox(height: 24),
+                        // First, because it makes the form unnecessary.
+                        const GoogleLogin(),
+                        const SizedBox(height: 10),
+                        const OrDivider(),
+                        const SizedBox(height: 18),
                         LabeledField(
                           label: 'Your name',
                           fieldKey: const ValueKey('register-name'),

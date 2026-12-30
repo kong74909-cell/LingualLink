@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/language/language.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/data/auth_repository.dart';
 import '../../auth/session/session_cubit.dart';
 import '../../profile/data/profile_repository.dart';
 import '../bloc/onboarding_bloc.dart';
@@ -23,6 +24,7 @@ class OnboardingPage extends StatelessWidget {
     create: (context) => OnboardingBloc(
       profiles: context.read<ProfileRepository>(),
       profile: context.read<SessionCubit>().state.profile,
+      googleName: context.read<AuthRepository>().googleName,
     )..add(const OnboardingStarted()),
     child: _OnboardingView(editing: editing),
   );

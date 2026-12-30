@@ -453,28 +453,67 @@ class LearnStatus extends StatelessWidget {
   }
 }
 
-void openMission(
-  BuildContext context,
-  Lesson lesson,
-  LanguageSkill skill, {
-  bool inCall = false,
-}) {
+void openMission(BuildContext context, Lesson lesson, LanguageSkill skill) {
   final book = context.read<LearnCubit>();
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => BlocProvider.value(
-        value: book,
-        child: _Mission(lesson, skill, inCall),
-      ),
+      builder: (_) =>
+          BlocProvider.value(value: book, child: _Mission(lesson, skill)),
     ),
   );
 }
 
 class _Mission extends StatelessWidget {
-  const _Mission(this.lesson, this.skill, this.inCall);
+  const _Mission(this.lesson, this.skill);
   final Lesson lesson;
   final LanguageSkill skill;
-  final bool inCall;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        lesson.deck ? tr('Vocabulary deck') : tr('Conversation mission'),
+      ),
+    ),
+    body: SafeArea(
+      child: Column(
+        children: [
+          const LearnStatus(),
+          Expanded(
+            child: ListView(
+              children: [
+                PageBody(
+                  padding: const EdgeInsets.fromLTRB(22, 6, 22, 20),
+                  child: MissionBody(lesson, skill),
+                ),
+              ],
+            ),
+          ),
+          if (!lesson.deck)
+            PageBody(
+              child: SizedBox(
+                width: double.infinity,
+                child: PrimaryButton(
+                  label: tr('Practise with a partner'),
+                  onPressed: () =>
+                      practise(context, skill, lesson.id, lesson.title),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// What a mission asks for: on its own page, and below the videos in a call.
+class MissionBody extends StatelessWidget {
+  const MissionBody(this.lesson, this.skill, {super.key, this.compact = false});
+  final Lesson lesson;
+  final LanguageSkill skill;
+
+  /// A smaller title, for the little room there is in a call.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final book = context.watch<LearnCubit>();
@@ -496,171 +535,120 @@ class _Mission extends StatelessWidget {
         ),
       ),
     );
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(deck ? tr('Vocabulary deck') : tr('Conversation mission')),
-      ),
-      body: SafeArea(
-        child: Column(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            const LearnStatus(),
-            Expanded(
-              child: ListView(
+            Pill(tr(lesson.level), color: Palette.darkViolet),
+            const SizedBox(width: 8),
+            Pill(tr(skill.name)),
+          ],
+        ),
+        _gap,
+        Text(
+          lesson.title,
+          style: compact
+              ? theme.textTheme.titleMedium
+              : theme.textTheme.headlineMedium,
+        ),
+        Text(
+          tr('≈ {n} minutes', {'n': lesson.minutes}),
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
+        if (!deck) ...[
+          heading(
+            book.count(key) == lesson.goals.length
+                ? tr('OBJECTIVES · COMPLETED')
+                : tr('OBJECTIVES'),
+          ),
+          for (int i = 0; i < lesson.goals.length; i++)
+            CheckboxListTile(
+              value: book.done.contains('$key:$i'),
+              onChanged: !enabled
+                  ? null
+                  : (v) => book.sync({
+                      'type': 'objective',
+                      'mission': key,
+                      'index': i,
+                      'done': v,
+                    }),
+              checkboxShape: const CircleBorder(),
+              activeColor: Palette.lime,
+              checkColor: Palette.ink,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              title: Text(lesson.goals[i]),
+            ),
+          heading(tr('SUGGESTED QUESTIONS')),
+          for (final q in lesson.prompts)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Panel(
+                radius: 15,
+                padding: const EdgeInsets.all(12),
+                child: SelectableText(q),
+              ),
+            ),
+        ],
+        if (words.isNotEmpty || deck) heading(tr('USEFUL VOCABULARY')),
+        if (words.isEmpty && deck)
+          Text(
+            tr('This deck has no {language} words yet.', {
+              'language': tr(skill.name),
+            }),
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+        for (final word in words)
+          Builder(
+            builder: (c) {
+              final saved = book.saved(skill.code, word.term);
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(
+                  '${word.term}  ${word.reading}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(word.meaning),
+                trailing: Tooltip(
+                  message: saved ? tr('Remove bookmark') : tr('Save word'),
+                  child: saved
+                      ? Icon(Icons.bookmark, color: scheme.tertiary)
+                      : SvgPicture.asset(
+                          'assets/design/7912385232d811f9.svg',
+                          width: 18,
+                          height: 18,
+                          colorFilter: ColorFilter.mode(
+                            scheme.tertiary,
+                            BlendMode.srcIn,
+                          ),
+                        ),
+                ),
+                onTap: !enabled
+                    ? null
+                    : () => saved
+                          ? book.remove(skill.code, word.term)
+                          : book.save(skill.code, word, lesson.title),
+              );
+            },
+          ),
+        if (!deck) ...[
+          heading(tr('PRIVATE NOTES')),
+          Panel(
+            child: InkWell(
+              onTap: enabled ? () => _editNote(context, book, key, note) : null,
+              child: Row(
                 children: [
-                  PageBody(
-                    padding: const EdgeInsets.fromLTRB(22, 6, 22, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Pill(tr(lesson.level), color: Palette.darkViolet),
-                            const SizedBox(width: 8),
-                            Pill(tr(skill.name)),
-                          ],
-                        ),
-                        _gap,
-                        Text(
-                          lesson.title,
-                          style: theme.textTheme.headlineMedium,
-                        ),
-                        Text(
-                          tr('≈ {n} minutes', {'n': lesson.minutes}),
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                        if (!deck) ...[
-                          heading(
-                            book.count(key) == lesson.goals.length
-                                ? tr('OBJECTIVES · COMPLETED')
-                                : tr('OBJECTIVES'),
-                          ),
-                          for (int i = 0; i < lesson.goals.length; i++)
-                            CheckboxListTile(
-                              value: book.done.contains('$key:$i'),
-                              onChanged: !enabled
-                                  ? null
-                                  : (v) => book.sync({
-                                      'type': 'objective',
-                                      'mission': key,
-                                      'index': i,
-                                      'done': v,
-                                    }),
-                              checkboxShape: const CircleBorder(),
-                              activeColor: Palette.lime,
-                              checkColor: Palette.ink,
-                              dense: true,
-                              controlAffinity: ListTileControlAffinity.leading,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(lesson.goals[i]),
-                            ),
-                          heading(tr('SUGGESTED QUESTIONS')),
-                          for (final q in lesson.prompts)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Panel(
-                                radius: 15,
-                                padding: const EdgeInsets.all(12),
-                                child: SelectableText(q),
-                              ),
-                            ),
-                        ],
-                        if (words.isNotEmpty || deck)
-                          heading(tr('USEFUL VOCABULARY')),
-                        if (words.isEmpty && deck)
-                          Text(
-                            tr('This deck has no {language} words yet.', {
-                              'language': tr(skill.name),
-                            }),
-                            style: TextStyle(color: scheme.onSurfaceVariant),
-                          ),
-                        for (final word in words)
-                          Builder(
-                            builder: (c) {
-                              final saved = book.saved(skill.code, word.term);
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                dense: true,
-                                title: Text(
-                                  '${word.term}  ${word.reading}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                subtitle: Text(word.meaning),
-                                trailing: Tooltip(
-                                  message: saved
-                                      ? tr('Remove bookmark')
-                                      : tr('Save word'),
-                                  child: saved
-                                      ? Icon(
-                                          Icons.bookmark,
-                                          color: scheme.tertiary,
-                                        )
-                                      : SvgPicture.asset(
-                                          'assets/design/7912385232d811f9.svg',
-                                          width: 18,
-                                          height: 18,
-                                          colorFilter: ColorFilter.mode(
-                                            scheme.tertiary,
-                                            BlendMode.srcIn,
-                                          ),
-                                        ),
-                                ),
-                                onTap: !enabled
-                                    ? null
-                                    : () => saved
-                                          ? book.remove(skill.code, word.term)
-                                          : book.save(
-                                              skill.code,
-                                              word,
-                                              lesson.title,
-                                            ),
-                              );
-                            },
-                          ),
-                        if (!deck) ...[
-                          heading(tr('PRIVATE NOTES')),
-                          Panel(
-                            child: InkWell(
-                              onTap: enabled
-                                  ? () => _editNote(context, book, key, note)
-                                  : null,
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      note.isEmpty ? tr('Add a note') : note,
-                                    ),
-                                  ),
-                                  const Icon(Icons.edit_outlined, size: 20),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                  Expanded(child: Text(note.isEmpty ? tr('Add a note') : note)),
+                  const Icon(Icons.edit_outlined, size: 20),
                 ],
               ),
             ),
-            if (!deck)
-              PageBody(
-                child: SizedBox(
-                  width: double.infinity,
-                  child: PrimaryButton(
-                    label: inCall
-                        ? tr('Return to call')
-                        : tr('Practise with a partner'),
-                    onPressed: () => inCall
-                        ? Navigator.pop(context)
-                        : practise(context, skill, lesson.id, lesson.title),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+          ),
+        ],
+      ],
     );
   }
 }

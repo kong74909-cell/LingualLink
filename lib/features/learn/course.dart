@@ -6,7 +6,7 @@ import 'catalog.dart' show Word;
 /// Lessons in a unit: two with new words, one with sentences, a checkpoint.
 const lessonsPerUnit = 4;
 const checkpoint = lessonsPerUnit;
-const lessonNames = ['Words 1', 'Words 2', 'Sentences', 'Checkpoint'];
+const lessonNames = ['First words', 'More words', 'Sentences', 'Checkpoint'];
 const courseLevels = ['beginner', 'intermediate', 'advanced'];
 
 /// XP for a lesson, as the API counts it (backend/src/course.js).

@@ -11,6 +11,7 @@ import '../../core/theme/theme_cubit.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../auth/session/session_cubit.dart';
+import '../guide/app_guide.dart';
 import '../notifications/push_notifications.dart';
 
 /// As in pubspec.yaml; settings_test.dart checks that they are the same.
@@ -155,6 +156,26 @@ class SettingsPage extends StatelessWidget {
                           onTap: () => context.push(Routes.password),
                         ),
                         Divider(height: 1, color: scheme.outline),
+                        if (context.read<AppGuide?>() case final guide?) ...[
+                          ListTile(
+                            leading: Icon(
+                              Icons.explore_outlined,
+                              color: scheme.tertiary,
+                              size: 20,
+                            ),
+                            title: Text(tr('Show the app guide')),
+                            trailing: Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            onTap: () {
+                              guide.replay();
+                              context.go(Routes.home);
+                            },
+                          ),
+                          Divider(height: 1, color: scheme.outline),
+                        ],
                         ListTile(
                           leading: Glyph(
                             'Shield2266',

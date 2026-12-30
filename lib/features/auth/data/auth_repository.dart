@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import 'dart:async';
 
+import 'package:dio/dio.dart' show BaseOptions, Dio, DioException, Options;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/language/language.dart';
@@ -16,6 +18,7 @@ enum AuthFailureKind {
   rateLimited,
   invalidEmail,
   unavailable,
+  google,
   network,
   unknown,
 }
@@ -55,6 +58,17 @@ abstract interface class AuthRepository implements AccessTokenSource {
   });
 
   Future<void> signIn({required String email, required String password});
+
+  /// Opens Google in the browser. [userChanges] tells when the member is back
+  /// and logged in; a new account is made on the first login.
+  Future<void> signInWithGoogle();
+
+  /// The name on the Google account, to begin the profile with.
+  String? get googleName;
+
+  /// The email of a member who has only ever logged in with Google, and so may
+  /// have no password. Null for everybody else.
+  String? get googleOnlyEmail;
   Future<void> resendConfirmation(String email);
   Future<void> signOut();
   ValueNotifier<bool> get recovering;
@@ -76,10 +90,18 @@ class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(
     this._auth, {
     required this.projectUrl,
+    this.googleReady,
     bool recovering = false,
   }) : recovering = ValueNotifier(recovering && _auth.currentSession != null);
   final String projectUrl;
   final GoTrueClient _auth;
+
+  /// Whether Google login is switched on in Supabase. Without this check the
+  /// browser would show the member a technical error instead of Google.
+  final Future<bool> Function()? googleReady;
+
+  /// Where Google and the confirmation email send the phone back to.
+  static const _callback = 'lingualink://auth/callback';
 
   @override
   final ValueNotifier<bool> recovering;
@@ -190,6 +212,7 @@ class SupabaseAuthRepository implements AuthRepository {
     final response = await _auth.signUp(
       email: email.trim(),
       password: password,
+      emailRedirectTo: _callback,
       data: {
         'display_name': displayName.trim(),
         'nickname': nickname.trim(),
@@ -208,8 +231,58 @@ class SupabaseAuthRepository implements AuthRepository {
       );
 
   @override
-  Future<void> resendConfirmation(String email) =>
-      _guard(() => _auth.resend(type: OtpType.signup, email: email.trim()));
+  Future<void> resendConfirmation(String email) => _guard(
+    () => _auth.resend(
+      type: OtpType.signup,
+      email: email.trim(),
+      emailRedirectTo: _callback,
+    ),
+  );
+
+  @override
+  Future<void> signInWithGoogle() => _guard(() async {
+    try {
+      if (await googleReady?.call() == false) {
+        throw const AuthFailure(
+          AuthFailureKind.google,
+          'Google login is not available yet. Use your email and password.',
+        );
+      }
+      final opened = await _auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: _callback,
+        // Otherwise Google picks the last account without asking.
+        queryParams: {'prompt': 'select_account'},
+      );
+      if (!opened) throw _noBrowser;
+    } on DioException {
+      throw _network;
+    } on PlatformException {
+      throw _noBrowser;
+    }
+  });
+
+  static const _noBrowser = AuthFailure(
+    AuthFailureKind.google,
+    'Your browser could not be opened.',
+  );
+
+  @override
+  String? get googleName {
+    final about = _auth.currentUser?.userMetadata;
+    final name = (about?['full_name'] ?? about?['name'])?.toString().trim();
+    if (name == null || name.isEmpty) return null;
+    return name.length > 40 ? name.substring(0, 40).trim() : name;
+  }
+
+  @override
+  String? get googleOnlyEmail {
+    final user = _auth.currentUser;
+    final ways = user?.appMetadata['providers'];
+    return ways is List && ways.contains('google') && !ways.contains('email')
+        ? user?.email
+        : null;
+  }
 
   @override
   Future<void> signOut() async {
@@ -240,8 +313,24 @@ class SupabaseAuthRepository implements AuthRepository {
   );
 }
 
-/// What to tell someone whose reset link did not work, or null when [e] is not
-/// about a link.
+/// Asks Supabase whether Google login is switched on for this project.
+Future<bool> googleLoginReady(String projectUrl, String publishableKey) async {
+  const wait = Duration(seconds: 10);
+  final dio = Dio(BaseOptions(connectTimeout: wait, receiveTimeout: wait));
+  try {
+    final answer = await dio.get<Map<String, dynamic>>(
+      '$projectUrl/auth/v1/settings',
+      options: Options(headers: {'apikey': publishableKey}),
+    );
+    final external = answer.data?['external'];
+    return external is Map && external['google'] == true;
+  } finally {
+    dio.close();
+  }
+}
+
+/// What to tell someone who came back from an email link or from Google
+/// without being logged in, or null when [e] is not about that.
 AuthFailure? describeLinkError(AuthException e) {
   // Errors carried by the link itself have their code in statusCode.
   final codes = {e.code, e.statusCode};
@@ -249,23 +338,37 @@ AuthFailure? describeLinkError(AuthException e) {
       codes.contains('bad_code_verifier')) {
     return const AuthFailure(
       AuthFailureKind.unknown,
-      'Open the reset link on the phone where you asked for it, or ask for a new one here.',
+      'Open the link on the phone where you asked for it, or ask for a new one here.',
     );
   }
-  const expired = {
-    'otp_expired',
-    'access_denied',
-    'flow_state_expired',
-    'flow_state_not_found',
-  };
+  const expired = {'otp_expired', 'flow_state_expired', 'flow_state_not_found'};
   if (codes.any(expired.contains)) {
     return const AuthFailure(
       AuthFailureKind.unknown,
-      'This reset link has expired or was already used. Open the newest email, or ask for a new one.',
+      'This link has expired or was already used. Open the newest email, or ask for a new one.',
+    );
+  }
+  if (codes.contains('signup_disabled')) return _signUpsPaused;
+  // An email link always says otp_expired, so this comes from Google.
+  if (codes.contains('access_denied')) {
+    return const AuthFailure(
+      AuthFailureKind.google,
+      'You did not finish logging in with Google.',
+    );
+  }
+  if (codes.contains('server_error')) {
+    return const AuthFailure(
+      AuthFailureKind.google,
+      'Google login did not work. Try again, or use your email and password.',
     );
   }
   return null;
 }
+
+const _signUpsPaused = AuthFailure(
+  AuthFailureKind.unavailable,
+  'New sign-ups are paused right now. Try again later.',
+);
 
 AuthFailure describeAuthException(AuthException e) {
   final code = e.code ?? '';
@@ -317,10 +420,7 @@ AuthFailure describeAuthException(AuthException e) {
   if (code == 'signup_disabled' ||
       code == 'email_provider_disabled' ||
       message.contains('signups are disabled')) {
-    return const AuthFailure(
-      AuthFailureKind.unavailable,
-      'New sign-ups are paused right now. Try again later.',
-    );
+    return _signUpsPaused;
   }
   if (code == 'email_address_invalid' ||
       code == 'email_address_not_authorized') {

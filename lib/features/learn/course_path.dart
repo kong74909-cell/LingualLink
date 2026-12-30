@@ -558,7 +558,7 @@ class _UnitPathState extends State<_UnitPath> {
   bool? _unfolded;
 
   // How far each lesson sits from the middle, for a winding path.
-  static const _bend = [0.0, 62.0, 0.0, -62.0];
+  static const _bend = [0.0, 76.0, 0.0, -76.0];
 
   @override
   Widget build(BuildContext context) {
@@ -638,18 +638,31 @@ class _UnitPathState extends State<_UnitPath> {
         SizedBox(height: unfolded ? 12 : 10),
         if (unfolded) ...[
           for (final n in numbers)
-            Padding(
-              padding: EdgeInsets.only(
-                left: _bend[n - 1] > 0 ? _bend[n - 1] * 2 : 0,
-                right: _bend[n - 1] < 0 ? -_bend[n - 1] * 2 : 0,
-                bottom: 12,
-              ),
-              child: _LessonButton(
-                unit: unit,
-                number: n,
-                stars: stars(n),
-                open: open(n),
-                next: n == next,
+            CustomPaint(
+              key: ValueKey('trail-${unit.id}-$n'),
+              painter: n == lessonsPerUnit
+                  ? null
+                  : _TrailPainter(
+                      from: _bend[n - 1],
+                      to: _bend[n],
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white
+                          : scheme.onSurfaceVariant,
+                    ),
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.only(
+                  left: _bend[n - 1] > 0 ? _bend[n - 1] * 2 : 0,
+                  right: _bend[n - 1] < 0 ? -_bend[n - 1] * 2 : 0,
+                  bottom: 16,
+                ),
+                child: _LessonButton(
+                  unit: unit,
+                  number: n,
+                  stars: stars(n),
+                  open: open(n),
+                  next: n == next,
+                ),
               ),
             ),
           const SizedBox(height: 10),
@@ -657,6 +670,46 @@ class _UnitPathState extends State<_UnitPath> {
       ],
     );
   }
+}
+
+/// The dotted line from a lesson to the one below it. It leaves the button at
+/// the side, so that it goes around the name of the lesson.
+class _TrailPainter extends CustomPainter {
+  const _TrailPainter({
+    required this.from,
+    required this.to,
+    required this.color,
+  });
+
+  /// How far the two lessons sit from the middle.
+  final double from, to;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final middle = size.width / 2;
+    const ring = _LessonButton.ring;
+    final start = Offset(
+      middle + from + (to > from ? 1 : -1) * (ring / 2 + 3),
+      ring / 2,
+    );
+    final path = Path()
+      ..moveTo(start.dx, start.dy)
+      ..quadraticBezierTo(middle + to, start.dy, middle + to, size.height);
+    final paint = Paint()..color = color;
+    for (final line in path.computeMetrics()) {
+      // Whole steps, so that the last dot is always at the next lesson.
+      final steps = (line.length / 10).round();
+      for (var i = 0; i <= steps; i++) {
+        final dot = line.getTangentForOffset(line.length * i / steps);
+        if (dot != null) canvas.drawCircle(dot.position, 2.4, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TrailPainter old) =>
+      old.from != from || old.to != to || old.color != color;
 }
 
 class _LessonButton extends StatelessWidget {
@@ -673,6 +726,9 @@ class _LessonButton extends StatelessWidget {
   /// Null until the lesson has been finished once.
   final int? stars;
   final bool open, next;
+
+  /// The width of the round button with the ring around it.
+  static const ring = 78.0;
 
   static const _icons = [
     Icons.menu_book_rounded,
@@ -751,6 +807,7 @@ class _LessonButton extends StatelessWidget {
         else
           Text(
             next ? '${tr('Start')} · $name' : name,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: next ? FontWeight.w700 : FontWeight.w500,
