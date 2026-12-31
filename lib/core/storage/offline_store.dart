@@ -19,7 +19,7 @@ abstract interface class OfflineStore {
   static const library = 'library';
   static const missions = 'missions';
   static const course = 'course';
-  static const announcements = 'announcements';
+  static const notices = 'notices';
 
   /// [member] signed in. Nothing is kept for them before this.
   void open(String member);

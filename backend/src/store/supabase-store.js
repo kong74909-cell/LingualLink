@@ -535,6 +535,19 @@ export function createSupabaseStore(supabase, { avatarBucket }) {
       return rpc('member_announcements');
     },
 
+    /** What the admins did that concerns this member, for the bell. */
+    listNotifications(userId) {
+      return rpc('member_notifications', { p_user: userId });
+    },
+
+    async seeNotifications(userId, at) {
+      await rpc('member_notifications_seen', { p_user: userId, p_at: at });
+    },
+
+    async dismissNotifications(userId, items) {
+      await rpc('member_notifications_dismiss', { p_user: userId, p_items: items });
+    },
+
     adminListAnnouncements({ limit, offset }) {
       return rpc('admin_list_announcements', { p_limit: limit, p_offset: offset });
     },

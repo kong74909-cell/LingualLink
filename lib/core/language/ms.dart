@@ -115,7 +115,6 @@ const ms = {
   // Home
   'Ready to talk today?': 'Sedia untuk berbual hari ini?',
   'Your profile': 'Profil anda',
-  'Announcements': 'Pengumuman',
   'Weekly goal': 'Sasaran mingguan',
   'Learning': 'Sedang belajar',
   'Interests': 'Minat',
@@ -855,7 +854,15 @@ const ms = {
   'You have already sent a request. It is waiting for an answer.':
       'Anda sudah menghantar permintaan. Ia sedang menunggu jawapan.',
 
-  // Notifications shown while the app is open
+  // Notifications: the page, and those shown while the app is open
+  'Clear read': 'Kosongkan yang dibaca',
+  'Dismiss': 'Ketepikan',
+  'Nothing here right now. Messages from friends, new missions and news from the LinguaLink team appear here.':
+      'Tiada apa-apa di sini buat masa ini. Mesej daripada kawan, misi baharu dan berita daripada pasukan LinguaLink dipaparkan di sini.',
+  "Can't reach LinguaLink. Newer notifications may be missing.":
+      'LinguaLink tidak dapat dihubungi. Pemberitahuan terbaharu mungkin tiada di sini.',
+  'Your notifications could not be loaded. Check your internet connection.':
+      'Pemberitahuan anda tidak dapat dimuatkan. Semak sambungan internet anda.',
   'New friend request': 'Permintaan kawan baharu',
   'Someone you practised with wants to be friends.':
       'Seseorang yang pernah berlatih dengan anda mahu berkawan.',

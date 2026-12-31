@@ -8,7 +8,7 @@ its access token to this API as `Authorization: Bearer <token>`.
 
 1. In Supabase, open **SQL Editor** and run `../supabase/migrations/0001_accounts.sql`,
    then `../supabase/seed.sql`, then the other files in `../supabase/migrations`
-   in number order (0002 to 0019).
+   in number order (0002 to 0020).
 2. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`.
 3. Install and run (Node 20 or later):
@@ -49,6 +49,10 @@ in with the service-account key (`src/push.js`). What is sent, and when
 | A friend sends a message | The other friend; the app shows nothing while a chat is open | "New message", without the text or the name |
 | A mission or deck is published for the first time | Topic `missions` (every signed-in phone) | "New mission" / "New vocabulary deck" and its title |
 | An admin sends an announcement | Topic `announcements` (every signed-in phone) | Its title and the first 200 characters, for up to 3 days if the phone is off |
+
+None of these messages is kept. The bell in the app does not depend on them: it
+reads the same events from the tables they are in, so it also works without
+Firebase.
 
 Sending never delays or fails the request that caused it: an error is logged,
 and phone tokens Firebase no longer knows are deleted.
@@ -189,7 +193,7 @@ They need no Supabase project. Matching, calls and Progress run against real
 PostgreSQL inside the test process ([PGlite](https://pglite.dev), a
 development-only package) with every file in `supabase/migrations`, once with
 one API server and once with two that share the database. Appeals,
-statistics, member locations, announcements, warnings and account deletion run
+statistics, member locations, announcements, notifications, warnings and account deletion run
 against the same SQL with one server. The other tests use an in-memory store.
 All use fake tokens.
 
@@ -231,7 +235,10 @@ so that deleting an account leaves the member's id nowhere.
 | GET | /friends/unread | user | For the badges: unread messages from friends (`unread`), requests to answer (`requests`) and the member's own requests that were accepted since they last looked (`accepted`) |
 | GET | /friends/:id/messages | user | Chat with a friend: the newest 50 messages; `?before=` an id for older ones; `?after=` an id marks messages up to it as read and waits up to 20 seconds for new ones, or not at all with `&wait=0` |
 | POST | /friends/:id/messages | user | Send `text` (1–1000 characters) with a `clientId` (UUID); the same one is saved once. 60 a minute at most |
-| GET | /announcements | user | What the admins announced, the newest first, without the withdrawn ones |
+| GET | /notifications | user | Everything under the bell in the app, the newest first (`src/inbox.js`): `notifications`, each with an `id`, a `type` and a time `at`, and `seenAt`, up to when the member has read them |
+| PUT | /notifications/seen | user | The member has read everything up to `at` |
+| POST | /notifications/dismissals | user | Stop showing `items`, 100 at most: the `id` and `at` of each. A newer one with the same `id` shows again |
+| GET | /announcements | user | What the admins announced, the newest first, without the withdrawn ones. Only for apps up to 1.6.0, whose bell shows nothing else |
 | POST | /safety/reports | user | Report the other person in a call (optionally block them) |
 | GET | /safety/blocks | user | People you blocked |
 | PUT | /safety/blocks | user | Block the other person in a call |

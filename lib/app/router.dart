@@ -1,4 +1,3 @@
-import '../features/announcements/announcements_page.dart';
 import '../features/auth/view/password_page.dart';
 import '../features/chat/friend_chat_page.dart';
 import '../features/learn/learn_cubit.dart';
@@ -17,6 +16,7 @@ import '../features/auth/view/welcome_page.dart';
 import '../features/places/places_page.dart';
 import '../features/profile/view/profile_editor.dart';
 import '../features/home/home_shell.dart';
+import '../features/notifications/notices_page.dart';
 import '../features/onboarding/view/onboarding_page.dart';
 import '../features/safety/privacy_page.dart';
 import '../features/safety/suspended_page.dart';
@@ -49,7 +49,7 @@ abstract final class Routes {
   static String chat(String id) => '$friends/$id';
   static const privacy = '/home/privacy';
   static const places = '/home/places';
-  static const announcements = '/home/announcements';
+  static const notices = '/home/notifications';
 
   static const signedOutPages = {welcome, login, register, verifyEmail, forgot};
 }
@@ -139,10 +139,7 @@ GoRouter buildRouter(SessionCubit session) => GoRouter(
         ),
         GoRoute(path: 'privacy', builder: (_, _) => const PrivacySafetyPage()),
         GoRoute(path: 'places', builder: (_, _) => const PlacesPage()),
-        GoRoute(
-          path: 'announcements',
-          builder: (_, _) => const AnnouncementsPage(),
-        ),
+        GoRoute(path: 'notifications', builder: (_, _) => const NoticesPage()),
         GoRoute(
           path: 'edit-profile',
           builder: (_, _) => const ProfileEditor(ProfileSection.details),

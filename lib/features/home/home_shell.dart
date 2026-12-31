@@ -11,7 +11,6 @@ import '../../core/storage/offline_store.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
-import '../announcements/announcements_page.dart';
 import '../auth/session/session_cubit.dart';
 import '../chat/friend_chat.dart';
 import '../guide/app_guide.dart';
@@ -21,6 +20,8 @@ import '../learn/learn_page.dart';
 import '../learn/offline_banner.dart';
 import '../match/match_controller.dart';
 import '../match/match_page.dart';
+import '../notifications/notices.dart';
+import '../notifications/notices_page.dart';
 import '../notifications/push_notifications.dart';
 import '../profile/data/models.dart';
 import '../profile/view/profile_tab.dart';
@@ -66,7 +67,7 @@ class _HomeShellState extends State<HomeShell> {
 
   LearnCubit? _learn;
   late final AppLifecycleListener _lifecycle;
-  final _subscriptions = <StreamSubscription<PushMessage>>[];
+  final _subscriptions = <StreamSubscription<Object?>>[];
 
   void _select(int index) {
     setState(() => _index = index);
@@ -94,6 +95,7 @@ class _HomeShellState extends State<HomeShell> {
         if (_index == AppTab.match) context.read<MatchPause>().refresh();
       },
     );
+    _subscriptions.add(context.read<Notices>().opened.listen(_onNotice));
     final push = context.read<PushNotifications?>();
     if (push == null) return;
     _subscriptions
@@ -130,10 +132,28 @@ class _HomeShellState extends State<HomeShell> {
         );
       case PushType.friendRequest || PushType.friendAccepted:
         context.go(Routes.friends, extra: _learn);
-      case PushType.announcement:
-        context.go(Routes.announcements);
+      case PushType.announcement || PushType.report:
+        context.go(Routes.notices);
       case PushType.warning:
         context.go(Routes.home);
+    }
+  }
+
+  /// Tapped under the bell. Back leads there again, except from a tab.
+  void _onNotice(Notice notice) {
+    switch (notice.type) {
+      case NoticeType.mission:
+        _learn?.sync();
+        _select(AppTab.learn);
+        context.go(Routes.home);
+      case NoticeType.friendMessage when notice.chat != null:
+        context.push(Routes.chat(notice.chat!), extra: _learn);
+      case NoticeType.friendMessage ||
+          NoticeType.friendRequest ||
+          NoticeType.friendAccepted:
+        context.push(Routes.friends, extra: _learn);
+      default:
+        return;
     }
   }
 
@@ -309,7 +329,7 @@ class HomeTab extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const AnnouncementBell(),
+                  const NoticeBell(),
                   const SizedBox(width: 4),
                   Tooltip(
                     message: tr('Your profile'),

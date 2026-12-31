@@ -5,6 +5,8 @@ import { progressStore } from './store/progress.js';
 import { learnRoutes } from './routes/learn.js';
 import { createMatching } from './matching.js';
 import { matchRoutes } from './routes/match.js';
+import { createInbox } from './inbox.js';
+import { notificationRoutes } from './routes/notifications.js';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -65,6 +67,8 @@ export function createApp({
   api.use('/friends', signedIn, friendRoutes(friends, chats));
   api.use('/safety', signedIn, safetyRoutes(store, friends));
   api.use('/users', signedIn, userRoutes(store, accountDeletion({ store, progress, friends, matching })));
+  api.use('/notifications', signedIn, notificationRoutes(createInbox({ store, friends, chats })));
+  // For the app before 1.7, whose bell shows nothing else.
   api.use('/announcements', signedIn, announcementRoutes(store));
   api.use('/admin', signedIn, adminRoutes(store, notify));
 

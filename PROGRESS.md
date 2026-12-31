@@ -42,7 +42,7 @@ The features and the setup steps are described in detail in [README.md](README.m
 - **Friends:** nicknames, friend requests, friend chat and unread counts. Receiving a request and having one accepted both bring a notification and a red dot. The call summary and the friends page show the state of a request (waiting for the other person, waiting for you, already friends), and when both people send a request they become friends right away.
 - **Suspensions and appeals:** a suspended member can see the reason and the end date, and submit an appeal.
 - **Warnings:** members see the reason, the date and the admin's explanation, and the warning closes only after they tap "I understand". It never covers the screen during a call, matching or a chat, and appears afterwards instead.
-- **Announcements:** the bell on the home page shows how many announcements are new, and opens the full list, which can also be read offline. Announcements are in English only.
+- **Notifications:** the bell on the home page shows how many notifications are new, and opens one list of announcements, new missions, friend requests, unread chats, reviewed reports, warnings and appeal results. The list can also be read offline. Read ones can be dismissed one by one or all at once. What admins write is in English only.
 - **Offline use:** without a connection the app shows what is saved on the phone and when it was last updated. Members can keep doing lessons, practising pronunciation and saving words; everything uploads by itself once there is a connection and is never counted twice. The check-in and matching need a connection.
 - **Settings:** light and dark theme, an interface in English, Chinese and Malay, and notification switches.
 
@@ -68,7 +68,7 @@ The admin panel is a website only; the mobile app has no admin features.
 ### Server and security
 
 - The API runs on Render (free plan, which sleeps after 15 minutes without use) and the admin panel on GitHub Pages, so nobody has to keep their own computer running.
-- An Express API with a Supabase database, and 19 database migration files (`0001` to `0019`).
+- An Express API with a Supabase database, and 20 database migration files (`0001` to `0020`).
 - Every table has its access protection turned on, and the app can only read and write through the API.
 - Chat messages are stored encrypted, and admins cannot see chats or calls.
 
@@ -211,6 +211,8 @@ Done last, so that the new pages could be tidied up at the same time.
 - [x] Connect an email service in Supabase, then turn on **Confirm email** and sign up on a real phone: the link opens the app and logs in, logging in before that is refused, and the link can be sent again (30 December)
 - [x] Set up Google login in Google Cloud and Supabase, then try it on a real phone with a new and an existing account (30 December)
 - [ ] Open the mission during a call between two real phones: both videos stay in view, and Back closes the mission first (1.6.0)
+- [ ] Run `supabase/migrations/0020_notifications.sql` in Supabase, then update the API on Render
+- [ ] Notifications under the bell with the real database: a message, a friend request and an announcement show up, read ones can be dismissed, and they stay away after logging in again
 - [ ] Reject an appeal, and check the notification and the reply the member receives
 - [ ] Check "Calls right now" on the statistics page while somebody is in a call
 - [ ] Go through the whole path once, from a report in the app to handling it in the panel

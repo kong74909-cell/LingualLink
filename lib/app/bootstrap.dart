@@ -10,13 +10,13 @@ import '../core/storage/offline_store.dart';
 import '../core/storage/secure_session_storage.dart';
 import '../core/theme/lingua_theme.dart';
 import '../core/theme/theme_cubit.dart';
-import '../features/announcements/announcements.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/chat/friend_chat.dart';
 import '../features/guide/app_guide.dart';
 import '../features/learn/learn_cubit.dart';
 import '../features/learn/speech.dart';
 import '../features/match/match_controller.dart';
+import '../features/notifications/notices.dart';
 import '../features/notifications/push_notifications.dart';
 import '../features/places/places.dart';
 import '../features/location/locator.dart';
@@ -70,7 +70,7 @@ Future<void> runLinguaLink() async {
         RepositoryProvider(create: (_) => MatchRepository(api)),
         RepositoryProvider(create: (_) => SafetyRepository(api)),
         RepositoryProvider(create: (_) => FriendChatRepository(api)),
-        RepositoryProvider(create: (_) => AnnouncementRepository(api)),
+        RepositoryProvider(create: (_) => NoticeRepository(api)),
         RepositoryProvider(create: (_) => PlacesRepository()),
         RepositoryProvider<Locator>(create: (_) => const PhoneLocator()),
         RepositoryProvider<Speech>(create: (_) => PhoneSpeech()),

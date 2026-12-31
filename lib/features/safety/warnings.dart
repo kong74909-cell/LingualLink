@@ -6,6 +6,7 @@ import '../../core/network/api_client.dart';
 import '../../core/validation/validators.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/widgets.dart';
+import '../notifications/notices.dart';
 import 'safety_repository.dart';
 
 /// The warnings the signed-in member has not confirmed yet, the oldest first.
@@ -159,8 +160,14 @@ class WarningPage extends StatelessWidget {
                   const SizedBox(height: 24),
                   PrimaryButton(
                     label: tr('I understand'),
-                    onPressed: () =>
-                        context.read<Warnings>().confirm(warning.id),
+                    onPressed: () {
+                      final notices = context.read<Notices>();
+                      // It is under the bell too, and no longer new there.
+                      context
+                          .read<Warnings>()
+                          .confirm(warning.id)
+                          .then((_) => notices.refresh());
+                    },
                   ),
                 ],
               ),

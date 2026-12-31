@@ -98,7 +98,8 @@ export function friendships(store, progress, ended = async () => {}, notify = si
     return rows;
   }
 
-  async function list(me) {
+  // `asked` says who sent the request, which only the bell needs.
+  async function people(me) {
     const result = [];
     await inBatches(await records(me), async ([peer,r]) => {
       // Both at once. An account that was deleted has no profile to read.
@@ -111,9 +112,14 @@ export function friendships(store, progress, ended = async () => {}, notify = si
         // Since when they are friends, or the request waits.
         ...(r.at ? {at:new Date(r.at).toISOString()} : {}),
         ...(r.accepted ? {name:p.displayName, avatarUrl:p.avatarUrl} : {}),
-        ...(isNews(r,me) ? {new:true} : {})});
+        ...(isNews(r,me) ? {new:true} : {}), asked:r.sender === me});
     });
-    return result.sort((a,b)=>a.nickname.localeCompare(b.nickname));
+    return result;
+  }
+
+  async function list(me) {
+    const contacts = (await people(me)).map(({asked, ...contact}) => contact);
+    return contacts.sort((a,b)=>a.nickname.localeCompare(b.nickname));
   }
 
   const isNews = (r,me) => Boolean(r.accepted && r.news && r.sender === me);
@@ -181,7 +187,7 @@ export function friendships(store, progress, ended = async () => {}, notify = si
       }
     });
   }
-  return {send,after,list,news,peer,change,disconnect,leave};
+  return {send,after,list,people,news,peer,change,disconnect,leave};
 }
 
 const messagesQuery = z.strictObject({

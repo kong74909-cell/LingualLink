@@ -8,11 +8,11 @@ import '../core/language/language.dart';
 import '../core/storage/offline_store.dart';
 import '../core/theme/lingua_theme.dart';
 import '../core/theme/theme_cubit.dart';
-import '../features/announcements/announcements.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/session/session_cubit.dart';
 import '../features/chat/friend_chat.dart';
 import '../features/match/match_controller.dart';
+import '../features/notifications/notices.dart';
 import '../features/notifications/push_notifications.dart';
 import '../features/profile/data/profile_repository.dart';
 import '../features/safety/safety_repository.dart';
@@ -50,8 +50,8 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
   )..start();
   late final GoRouter router = buildRouter(session);
   late final inbox = ChatInbox(context.read<FriendChatRepository?>());
-  late final announcements = Announcements(
-    context.read<AnnouncementRepository?>(),
+  late final notices = Notices(
+    context.read<NoticeRepository?>(),
     store: context.read<OfflineStore?>(),
   );
   late final warnings = Warnings(context.read<SafetyRepository?>());
@@ -70,16 +70,16 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     _lifecycle = AppLifecycleListener(
       onResume: () {
         inbox.refresh();
-        announcements.refresh();
+        notices.refresh();
         warnings.refresh();
       },
     );
     _subscriptions
       ..add(session.stream.listen((_) => _languageOfMember()))
       ..add(session.stream.listen((s) => inbox.memberChanged(s.profile?.id)))
-      ..add(
-        session.stream.listen((s) => announcements.memberChanged(s.profile)),
-      )
+      ..add(session.stream.listen((s) => notices.memberChanged(s.profile)))
+      // A message was read, or a request arrived or was answered.
+      ..add(inbox.stream.listen((_) => notices.refresh()))
       ..add(
         session.stream.listen(
           // A suspended member has a page of their own.
@@ -183,24 +183,29 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
           PushType.friendAccepted:
         inbox.refresh();
         return;
-      case PushType.announcement:
-        announcements.refresh();
+      case PushType.announcement || PushType.mission:
+        notices.refresh();
         return;
       case PushType.warning:
         // The tabs show it, once no call or other page is over them.
         warnings.refresh();
+        notices.refresh();
         return;
-      case PushType.matchFound || PushType.mission:
+      case PushType.matchFound:
         return;
+      case PushType.report:
+        notices.refresh();
       case PushType.account:
         // A suspension or its end: the router shows the right page after it.
         session.refresh();
+        notices.refresh();
     }
     _messenger.currentState?.showSnackBar(pushSnackBar(message));
   }
 
   void _onOpened(PushMessage message) {
     if (message.type == PushType.account) session.refresh();
+    notices.refresh();
   }
 
   @override
@@ -213,7 +218,7 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
     router.dispose();
     _lifecycle.dispose();
     inbox.close();
-    announcements.close();
+    notices.close();
     warnings.close();
     matchPause.close();
     session.close();
@@ -230,7 +235,7 @@ class _LinguaLinkAppState extends State<LinguaLinkApp> {
       providers: [
         BlocProvider.value(value: session),
         BlocProvider.value(value: inbox),
-        BlocProvider.value(value: announcements),
+        BlocProvider.value(value: notices),
         BlocProvider.value(value: warnings),
         BlocProvider.value(value: matchPause),
         BlocProvider.value(value: widget.theme),

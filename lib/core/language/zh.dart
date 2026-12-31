@@ -116,7 +116,6 @@ const zh = {
   // Home
   'Ready to talk today?': '今天想聊聊吗？',
   'Your profile': '你的个人资料',
-  'Announcements': '公告',
   'Weekly goal': '每周目标',
   'Learning': '正在学习',
   'Interests': '兴趣',
@@ -813,7 +812,15 @@ const zh = {
   'Remove some cards before saving more.': '请先移除一些卡片再保存。',
   'Too many requests. Wait a few minutes and try again.': '操作太频繁了，请过几分钟再试。',
 
-  // Notifications shown while the app is open
+  // Notifications: the page, and those shown while the app is open
+  'Clear read': '清除已读',
+  'Dismiss': '移除',
+  'Nothing here right now. Messages from friends, new missions and news from the LinguaLink team appear here.':
+      '现在没有通知。好友消息、新任务和 LinguaLink 团队的消息都会显示在这里。',
+  "Can't reach LinguaLink. Newer notifications may be missing.":
+      '无法连接 LinguaLink，可能还有更新的通知没显示。',
+  'Your notifications could not be loaded. Check your internet connection.':
+      '无法加载通知，请检查网络连接。',
   'New friend request': '新的好友请求',
   'Someone you practised with wants to be friends.': '和你练习过的人想加你为好友。',
   'Friend request accepted': '好友请求已被接受',

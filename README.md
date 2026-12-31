@@ -34,7 +34,7 @@ no version for iPhone.
 | **Location** | Your country by GPS, your city if you choose to show it, and a map with the distance to your partner |
 | **Nearby facilities** | The nearest libraries, language schools, cafés and community centres in Malaysia, on a map and in a list, with directions |
 | **Offline** | Lessons, words and progress work without a connection and upload later |
-| **Notifications** | Partner found, new messages, announcements, and news about your account or reports |
+| **Notifications** | Partner found, new messages, announcements, and news about your account or reports, all kept under the bell on Home until you dismiss them |
 | **Safety** | Reports, blocks, warnings, suspensions with an appeal, and nicknames until you become friends |
 | **Settings** | Light and dark theme, and the app in English, 中文 or Bahasa Melayu |
 | **Admin panel** | Overview, statistics, members, reports, warnings, suspensions, appeals, missions, a check of the course content, announcements, settings and an audit log |
@@ -344,7 +344,7 @@ later.
     request accepted** to the one who asked; a tap opens the friends list. The
     same person's requests are announced once an hour at most.
   - **Announcements** go to everyone, with their title and first lines; a tap
-    opens the Announcements page.
+    opens the page under the bell, and so does one on **Report reviewed**.
 
   While the app is open they appear as a short message inside it instead,
   with a button to the Learn tab for new missions and decks, to the chat for
@@ -356,10 +356,21 @@ later.
   them off, and logging out stops them on that phone. Notifications never
   include partner names or chat text, because they can show on a locked
   screen.
-- **Announcements** from the LinguaLink team, under the bell on Home, with a
-  number while there are new ones. The page keeps them all, newest first, also
-  without a connection. Announcements and their page are in English in every app
-  language.
+- **The bell on Home** opens a page with everything there is to tell a member,
+  newest first and also without a connection: announcements, new missions,
+  friend requests and their answers, chats with unread messages, reviewed
+  reports, warnings, rejected appeals and lifted suspensions.
+  - Its number counts what is new. Opening the page counts as reading it, on
+    every phone of the member, and what was new stays marked while it is open.
+  - A tap opens the chat, the friends list or the Learn tab.
+  - The cross on a card dismisses it, and **Clear read** dismisses all that are
+    not marked as new. This only takes them off the page: a friend request still
+    waits for its answer, and a chat keeps its unread messages. A newer message
+    in the same chat shows again.
+  - A chat that was read, a request that was answered and an announcement that
+    was withdrawn go by themselves. What is about one member goes after 30 days.
+  - The page is in the app's language. What an admin wrote, such as an
+    announcement, is in English.
 
 ### Admin website
 
@@ -465,7 +476,6 @@ lib/
                        validation and shared widgets (logo, buttons, chips...)
     language/          App language and its Chinese and Malay texts
   features/
-    announcements/     The bell on Home and the page with the admins' announcements
     auth/              Welcome, log in, sign up, session handling
     chat/              Chat between friends and its unread count
     onboarding/        The profile steps, also used to edit the profile
@@ -473,6 +483,7 @@ lib/
     guide/             The guide for a member's first time in the app
     home/              Home screen and bottom tabs
     location/          The phone's location, the shared map, and where members are
+    notifications/     The bell on Home and its page, and push notifications
     places/            Nearby facilities: the search, the map and the list
     settings/          Account settings
   main_design.dart     The clickable Figma prototype (design reference)
@@ -508,7 +519,8 @@ emulator, and a free [Supabase](https://supabase.com) project.
    `supabase/migrations/0016_learn_spoken_languages.sql`,
    `supabase/migrations/0017_matching_pause.sql`,
    `supabase/migrations/0018_course_review.sql`,
-   `supabase/migrations/0019_admin_lists.sql`.
+   `supabase/migrations/0019_admin_lists.sql`,
+   `supabase/migrations/0020_notifications.sql`.
 2. **Email sign-up.** Under **Authentication → Sign In / Providers → Email**,
    turn on **Enable Email provider**. For local testing you can turn off
    **Confirm email**; the app also handles confirmation when it is on.
@@ -645,7 +657,8 @@ the project:
 | A member's page in the admin panel asks for a database update, and **Warn member** is missing | The warnings migration has not been run. Everything else works without it | Run `supabase/migrations/0014_warnings.sql` in the Supabase SQL Editor, then open the member again |
 | **Delete account** says "LinguaLink had a problem. Try again in a moment." | The account deletion migration has not been run, so nothing was deleted | Run `supabase/migrations/0015_account_deletion.sql` in the Supabase SQL Editor, then press it again |
 | Saving a language in both *Languages you speak* and *Languages you want to learn* says "LinguaLink had a problem. Try again in a moment." | The migration that allows it has not been run. The profile stays as it was | Run `supabase/migrations/0016_learn_spoken_languages.sql` in the Supabase SQL Editor, then save again |
-| The admin Announcements page asks for a database update, or the app says the announcements could not be loaded | The announcements migration has not been run | Run `supabase/migrations/0013_announcements.sql` in the Supabase SQL Editor, then press **Try again** |
+| The admin Announcements page asks for a database update | The announcements migration has not been run | Run `supabase/migrations/0013_announcements.sql` in the Supabase SQL Editor, then press **Try again** |
+| The page under the bell says "Your notifications could not be loaded" although there is a connection | The notifications migration has not been run | Run `supabase/migrations/0020_notifications.sql` in the Supabase SQL Editor, then press **Try again** |
 | The admin Settings page asks for a database update | The matching pause migration has not been run. Matching works without it, but cannot be paused | Run `supabase/migrations/0017_matching_pause.sql` in the Supabase SQL Editor, then press **Try again** |
 | The admin Course Content page asks for a database update | The course review migration has not been run. Learners notice nothing | Run `supabase/migrations/0018_course_review.sql` in the Supabase SQL Editor, then press **Try again** |
 | Sorting a table in the admin panel asks for a database update | The admin lists migration has not been run. The tables work without it, in their usual order | Run `supabase/migrations/0019_admin_lists.sql` in the Supabase SQL Editor, then press the column again |
