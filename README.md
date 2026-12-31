@@ -10,8 +10,8 @@ assignment, together with an API and an admin website.
 
 | | |
 | --- | --- |
-| **Status** | Complete, version 1.6.0 |
-| **Android app** | [Download LinguaLink-1.6.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.6.0/LinguaLink-1.6.0.apk) · [all releases](https://github.com/kong74909-cell/LingualLink/releases) |
+| **Status** | Complete, version 1.7.0 |
+| **Android app** | [Download LinguaLink-1.7.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.7.0/LinguaLink-1.7.0.apk) · [all releases](https://github.com/kong74909-cell/LingualLink/releases) |
 | **Admin panel** | <https://kong74909-cell.github.io/LingualLink/> (for accounts with the admin role) |
 | **API** | <https://lingualink-api-hctl.onrender.com/api/v1/health> |
 
@@ -39,9 +39,12 @@ no version for iPhone.
 | **Settings** | Light and dark theme, and the app in English, 中文 or Bahasa Melayu |
 | **Admin panel** | Overview, statistics, members, reports, warnings, suspensions, appeals, missions, a check of the course content, announcements, settings and an audit log |
 
-New in 1.6.0: log in with Google, a confirmation email that opens the app, a
-short guide for a member's first time, the mission in view during a call, and
-lessons joined by a path in Learn. In version 1.5.0 the chat in a call could be
+New in 1.7.0: the bell on Home keeps everything there is to tell you in one
+list, from messages and friend requests to new missions, reports and
+announcements, and what you have read can be dismissed. Version 1.6.0 brought
+Google login, a confirmation email that opens the app, a short guide for a
+member's first time, the mission in view during a call, and lessons joined by a
+path in Learn. In version 1.5.0 the chat in a call could be
 closed for bigger videos, and your partner's video no longer stayed empty now
 and then. Version 1.4.1 brought half
 the download size, a faster start, no more processor use while an open page has
@@ -770,7 +773,7 @@ on the same data. To put one online yourself, see
 ## Tests
 
 The automated tests are kept by the team and are not part of this repository.
-All of them passed on version 1.6.0: 304 for the app, 264 for the API and 79 for
+All of them passed on version 1.7.0: 314 for the app, 274 for the API and 79 for
 the admin panel. We also tried the features by hand on Android emulators against
 the live Supabase project. [PROGRESS.md](PROGRESS.md) lists these manual tests,
 and the ones that need physical phones.

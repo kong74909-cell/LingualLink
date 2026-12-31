@@ -1,10 +1,10 @@
 # LinguaLink project progress
 
-Updated: 30 December 2026 | Version: 1.6.0 | Deadline: 2 January 2027
+Updated: 31 December 2026 | Version: 1.7.0 | Deadline: 2 January 2027
 
 The main features of the app, the API and the admin panel are all finished, and so are the 6 required features of the assignment. The tests on real phones are done. What is left is a few checks with test accounts, the report, and some admin features if there is time.
 
-- **App:** [Download LinguaLink-1.6.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.6.0/LinguaLink-1.6.0.apk)
+- **App:** [Download LinguaLink-1.7.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.7.0/LinguaLink-1.7.0.apk)
 - **Admin panel:** <https://kong74909-cell.github.io/LingualLink/>
 
 The features and the setup steps are described in detail in [README.md](README.md), and the API in [backend/README.md](backend/README.md).
@@ -76,8 +76,8 @@ The admin panel is a website only; the mobile app has no admin features.
 
 | Part | Latest automated test run |
 | --- | --- |
-| App | 304 passed |
-| API | 264 passed |
+| App | 314 passed |
+| API | 274 passed |
 | Admin panel | 79 passed |
 
 Since 28 December the automated test files are kept only on the team's computers and not on GitHub.
@@ -211,8 +211,8 @@ Done last, so that the new pages could be tidied up at the same time.
 - [x] Connect an email service in Supabase, then turn on **Confirm email** and sign up on a real phone: the link opens the app and logs in, logging in before that is refused, and the link can be sent again (30 December)
 - [x] Set up Google login in Google Cloud and Supabase, then try it on a real phone with a new and an existing account (30 December)
 - [ ] Open the mission during a call between two real phones: both videos stay in view, and Back closes the mission first (1.6.0)
-- [ ] Run `supabase/migrations/0020_notifications.sql` in Supabase, then update the API on Render
-- [ ] Notifications under the bell with the real database: a message, a friend request and an announcement show up, read ones can be dismissed, and they stay away after logging in again
+- [x] Run `supabase/migrations/0020_notifications.sql` in Supabase, then update the API on Render (31 December)
+- [x] Notifications under the bell on a real phone with the online API: the number goes after reading, read ones can be dismissed one by one or all at once, and they stay away after the app is opened again (31 December)
 - [ ] Reject an appeal, and check the notification and the reply the member receives
 - [ ] Check "Calls right now" on the statistics page while somebody is in a call
 - [ ] Go through the whole path once, from a report in the app to handling it in the panel
@@ -240,6 +240,7 @@ Done last, so that the new pages could be tidied up at the same time.
 - [x] Release 1.4.1: a new app icon, less battery use, an APK half the size, and a faster start
 - [x] Release 1.5.0: the chat can be closed during a call, and a fix for the partner's missing video
 - [x] Release 1.6.0: Google login, email confirmation, a first-time guide, and the mission in view during a call
+- [x] Release 1.7.0: everything for a member under the bell, and read notifications can be dismissed
 - [ ] Before the demonstration and the grading, change Render to a paid plan that does not sleep, or open the address a few minutes early
 - [x] Build the release APK and test it on an emulator with the online API
 - [x] Install and test the release APK on a real phone
