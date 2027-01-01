@@ -5,9 +5,8 @@ Updated: 31 December 2026 | Version: 1.7.0 | Deadline: 2 January 2027
 The main features of the app, the API and the admin panel are all finished, and so are the 6 required features of the assignment. The tests on real phones are done. What is left is a few checks with test accounts, the report, and some admin features if there is time.
 
 - **App:** [Download LinguaLink-1.7.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.7.0/LinguaLink-1.7.0.apk)
-- **Admin panel:** <https://kong74909-cell.github.io/LingualLink/>
 
-The features and the setup steps are described in detail in [README.md](README.md), and the API in [backend/README.md](backend/README.md).
+The features and the setup steps are in [README.md](README.md), and the API in [backend/README.md](backend/README.md).
 
 ## The 6 required features of the assignment
 
@@ -231,9 +230,9 @@ Done last, so that the new pages could be tidied up at the same time.
 - [x] Merge the latest branch into `main` (merge new changes once more before submitting)
 - [x] Decide how to demonstrate: the API runs on Render, so other people's phones can connect too
 - [x] Prepare the deployment settings (`render.yaml`), and count requests per member, so that phones on the same Wi-Fi do not affect each other
-- [x] Deploy the API on Render: <https://lingualink-api-hctl.onrender.com> (steps in [backend/README.md](backend/README.md#put-the-api-online))
+- [x] Deploy the API on Render (steps in [backend/README.md](backend/README.md#put-the-api-online))
 - [x] Prepare the deployment settings of the admin panel (GitHub Pages); only the admin website can call the API from a browser
-- [x] Put the admin panel online on GitHub Pages: <https://kong74909-cell.github.io/LingualLink/> (steps in [backend/README.md](backend/README.md#put-the-admin-panel-online))
+- [x] Put the admin panel online on GitHub Pages (steps in [backend/README.md](backend/README.md#put-the-admin-panel-online))
 - [x] Release 1.1.1: account deletion, the country by GPS, learning a language you already speak, and a new matching order
 - [x] Release 1.2.0: nearby facilities
 - [x] Release 1.3.0: pausing matching and course content management
