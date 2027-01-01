@@ -26,7 +26,7 @@ The features and the setup steps are described in detail in [README.md](README.m
 
 - **Google login:** "Continue with Google" on the login and sign-up pages. An account that signed up by email can also log in with Google when both use the same address.
 - **First-time guide:** a short interactive tour of the five tabs, which can be skipped and seen again from "Account settings".
-- **Account:** sign-up, login, password reset, password change, a 7-step profile setup, and editing the profile and photo.
+- **Account:** sign-up, login, password reset, password change, a 7-step profile setup whose interests and photo can be skipped, and editing the profile and photo.
 - **Account deletion:** members can permanently delete their own account and all its data in "Account settings", after entering their password and confirming once more. Reports they submitted are kept for the admins to handle, but without their name. An admin account has to give up its admin role first. A suspended member cannot delete the account, so that nobody gets around a suspension with a new one.
 - **Matching:** Quick Match, Preference Match, and a start only after both sides accept. Quick Match first looks for the kind of partner the member chose under "Who do you want to practise with?", and looks for others when nobody suitable is there; with "Open to all" it picks whoever has waited longest. When an admin pauses matching, the matching page shows a message, and matching works again as soon as it is resumed.
 - **Learning a language you already speak:** members can choose a language they speak as one to learn, to strengthen the basics or keep improving, and pick the level themselves.
@@ -213,6 +213,7 @@ Done last, so that the new pages could be tidied up at the same time.
 - [ ] Open the mission during a call between two real phones: both videos stay in view, and Back closes the mission first (1.6.0)
 - [x] Run `supabase/migrations/0020_notifications.sql` in Supabase, then update the API on Render (31 December)
 - [x] Notifications under the bell on a real phone with the online API: the number goes after reading, read ones can be dismissed one by one or all at once, and they stay away after the app is opened again (31 December)
+- [ ] Update the API on Render **before** releasing the app with "Skip for now" on the interests step; the API of 1.7.0 refuses a profile without interests
 - [ ] Reject an appeal, and check the notification and the reply the member receives
 - [ ] Check "Calls right now" on the statistics page while somebody is in a call
 - [ ] Go through the whole path once, from a report in the app to handling it in the panel

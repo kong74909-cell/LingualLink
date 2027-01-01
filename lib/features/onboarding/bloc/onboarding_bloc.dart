@@ -33,6 +33,11 @@ class OnboardingNextPressed extends OnboardingEvent {
   const OnboardingNextPressed();
 }
 
+/// Goes on without interests. The profile and Preference Match ask again.
+class OnboardingInterestsSkipped extends OnboardingEvent {
+  const OnboardingInterestsSkipped();
+}
+
 class OnboardingBackPressed extends OnboardingEvent {
   const OnboardingBackPressed();
 }
@@ -155,6 +160,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       ),
     );
     on<OnboardingNextPressed>(_onNext);
+    on<OnboardingInterestsSkipped>(_onInterestsSkipped);
     on<OnboardingBackPressed>(_onBack);
   }
 
@@ -188,6 +194,21 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       state.copyWith(
         step: OnboardingStep.values[index - 1],
         showProblem: false,
+      ),
+    );
+  }
+
+  void _onInterestsSkipped(
+    OnboardingInterestsSkipped event,
+    Emitter<OnboardingState> emit,
+  ) {
+    if (state.step != OnboardingStep.interests) return;
+    emit(
+      state.copyWith(
+        draft: state.draft.copyWith(interestIds: const {}),
+        step: OnboardingStep.photo,
+        showProblem: false,
+        message: () => null,
       ),
     );
   }

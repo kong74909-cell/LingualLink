@@ -80,8 +80,9 @@ export const onboardingSchema = z
     exchangeType: z.enum(EXCHANGE_TYPES),
     interestIds: z
       .array(id)
-      .min(3, 'Choose at least 3 interests.')
-      .max(10, 'Choose up to 10 interests.'),
+      .max(10, 'Choose up to 10 interests.')
+      // None when the member skipped the step at sign-up.
+      .refine((v) => v.length === 0 || v.length >= 3, 'Choose at least 3 interests.'),
   })
   .superRefine((v, ctx) => {
     const spoken = v.speaks.map((s) => s.languageId);

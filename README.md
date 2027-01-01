@@ -79,7 +79,8 @@ later.
 - **7-step onboarding**: account, about you (name, nickname, date of birth,
   country, short bio), languages you speak, languages you want to learn with your level,
   goals and weekly practice time, interests, and an optional profile photo
-  (camera or gallery). Only languages with practice in Learn can be chosen to
+  (camera or gallery). Interests are 3 to 10, or none with *Skip for now*;
+  *Preference Match* and the profile then offer to add them. Only languages with practice in Learn can be chosen to
   learn: English, Mandarin, Malay and Japanese. The API checks this too. A
   member who chose another language earlier keeps it until they remove it. A
   language you speak can be learned too, to refresh the basics or go further:
