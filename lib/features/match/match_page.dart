@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../core/language/language.dart';
 import '../../core/theme/lingua_theme.dart';
 import '../../core/widgets/brand.dart';
@@ -394,6 +396,10 @@ class _PreferencesState extends State<_Preferences> {
   @override
   Widget build(BuildContext context) {
     final fellow = exchange == ExchangeType.fellow;
+    // From the session, so that interests added from here show at once.
+    final interests = context.select(
+      (SessionCubit c) => (c.state.profile ?? profile).interests,
+    );
     // Chips bring space above and below themselves.
     Widget group(String label, List<Widget> items, {bool chips = true}) =>
         Column(
@@ -472,7 +478,14 @@ class _PreferencesState extends State<_Preferences> {
                             ),
                         ]),
                         group(tr('Topics · optional'), [
-                          for (final i in profile.interests)
+                          if (interests.isEmpty)
+                            TextButton.icon(
+                              key: const ValueKey('add-interests'),
+                              onPressed: () => context.push(Routes.interests),
+                              icon: const Icon(Icons.add_rounded),
+                              label: Text(tr('Add interests to choose topics')),
+                            ),
+                          for (final i in interests)
                             SelectChip(
                               label: tr(i.label),
                               selected: topics.contains(i.id),
@@ -507,7 +520,7 @@ class _PreferencesState extends State<_Preferences> {
                             tr(target!.name),
                             exchange.label,
                             if (level != 'any') levelName(level),
-                            for (final i in profile.interests)
+                            for (final i in interests)
                               if (topics.contains(i.id)) tr(i.label),
                           ].join(' · '),
                         ),

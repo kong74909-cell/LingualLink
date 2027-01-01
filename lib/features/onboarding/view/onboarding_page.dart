@@ -189,6 +189,14 @@ class _Footer extends StatelessWidget {
                   const OnboardingNextPressed(),
                 ),
               ),
+              if (state.step == OnboardingStep.interests && !editing)
+                TextButton(
+                  key: const ValueKey('skip-interests'),
+                  onPressed: () => context.read<OnboardingBloc>().add(
+                    const OnboardingInterestsSkipped(),
+                  ),
+                  child: Text(tr('Skip for now')),
+                ),
             ],
           ),
         ),
