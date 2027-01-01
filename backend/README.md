@@ -142,8 +142,17 @@ is: accounts, lessons and chats are in Supabase, so nothing is moved.
    `RateLimit-Policy` header (browser → developer tools → Network). When they
    are the same, `TRUST_PROXY` in `render.yaml` is too low. It is 3 on Render,
    as measured on 24 December 2026; Render does not document it.
-6. Build the app with the new address (see *An APK for other phones* in the
-   main README).
+6. Build the app with the new address. Copy `config/dev.json` to
+   `config/release.json` (ignored by Git too), set `API_BASE_URL` to the new
+   `https://` address ending in `/api/v1`, and run this in the project folder:
+
+   ```
+   flutter build apk --release --dart-define-from-file=config/release.json
+   ```
+
+   The file is `build/app/outputs/flutter-apk/app-release.apk`. It is signed
+   with the debug key of the computer that built it, so phones can only update
+   it with an APK from the same computer.
 
 - **Updating:** a push changes nothing by itself. Run new migrations first,
   then press **Manual Deploy → Deploy latest commit**.
