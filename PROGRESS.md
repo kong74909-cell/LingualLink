@@ -51,18 +51,17 @@ The admin panel is a website only; the mobile app has no admin features.
 
 - **Overview:** numbers of members, reports and suspensions, and the latest admin actions.
 - **Statistics:** charts of new members, calls, lessons, popular languages and lesson completion.
-- **Manage Users:** search for members, see their profile and history, send warnings, and see how many warnings each member has and whether they were read.
+- **Manage Users** lets admins search for members, view profiles and check warning and suspension history. Select the warning triangle beside an active learner to issue a warning or suspend the account for 24 hours, 7 days, 30 days or permanently. Select Lift to end a suspension early.
 - **Feedback & Reports:** view and handle reports, and warn or suspend the reported member directly.
-- **Suspensions:** suspend for 24 hours, 7 days, 30 days or permanently, or lift a suspension early.
 - **Appeals:** approve or reject appeals, with an optional reply.
 - **Missions:** add, edit and publish missions and word cards.
-- **Course Content:** check all words, sentences, missions and word cards by language, with suspicious words marked. Words, readings and sentences can also be corrected directly, and old versions are kept.
+- **Course Content** lets admins search across languages, filter by level and edit words, sentences, missions and vocabulary decks directly. Earlier versions remain available.
 - **Announcements:** send an announcement to all members, with a preview before sending, and withdraw it afterwards.
-- **Settings:** pause matching for maintenance with an optional message for members. It takes effect only after confirming, and calls in progress are not affected.
+- **Settings** shows the administrator's profile and saves the sidebar name, font, text size and notification badge preferences in the browser. Admins can also pause matching for maintenance with an optional message. Calls in progress continue.
 - **Tables:** click a column name to sort. In a narrow window the tables scroll sideways and the buttons on the right always stay visible.
 - **Switching pages:** a page opened before appears at once and then updates in the background. Filters, sorting and page numbers are kept, and "Back" returns to the same position.
 - **Dialogs:** closing one with unsaved text asks first. When the first load after the API has been asleep is slow, the panel explains why.
-- **Audit log:** every admin action is recorded and cannot be changed or deleted.
+- **Audit log** records moderation and platform changes. Recent entries appear in Overview and cannot be edited or deleted through the panel.
 
 ### Server and security
 

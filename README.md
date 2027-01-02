@@ -81,6 +81,26 @@ Notifications, the call relay and putting the API online are explained in
 
 ### Admin panel
 
+The [LinguaLink admin panel](https://kong74909-cell.github.io/LingualLink/)
+is a separate website for accounts with the admin role. Overview and Statistics
+show membership, calls, lesson activity and reports. Administrators can search
+for members in Manage Users, view account details and select the warning
+triangle to issue a warning or suspend an account. They can also lift
+suspensions, handle reports by priority and review appeals.
+
+Administrators can create and publish conversation missions and vocabulary
+decks, edit course material directly and send announcements to all members.
+Settings shows the administrator's profile and lets them customise their
+sidebar name, font, text size and notification badges for reports and appeals.
+These preferences are saved in the current browser. A separate control pauses
+matching for maintenance while allowing calls in progress to continue.
+
+The audit log records moderation and platform changes. Administrators can
+view recent entries in Overview but cannot edit or delete them through the
+panel. The panel provides no access to private chats or calls.
+
+#### Local setup
+
 Give an existing account the admin role in the Supabase SQL Editor:
 
 ```sql

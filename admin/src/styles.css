@@ -1116,6 +1116,43 @@ th[aria-sort] .sort {
   cursor: pointer;
 }
 
+.moderation-trigger {
+  display: inline-grid;
+  vertical-align: middle;
+  margin-left: 12px;
+  color: #fbbf24;
+  background: rgb(251 191 36 / 9%);
+}
+
+.moderation-trigger:hover,
+.moderation-trigger:focus-visible {
+  background: rgb(251 191 36 / 18%);
+}
+
+.moderation-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--chrome);
+  text-align: left;
+  cursor: pointer;
+}
+
+.moderation-choice > svg:first-child { color: #fbbf24; }
+.moderation-choice.suspend > svg:first-child { color: var(--danger); }
+.moderation-choice > svg:last-child { color: var(--muted); }
+.moderation-choice small { display: block; margin-top: 3px; color: var(--muted); }
+.moderation-choice:enabled:hover { border-color: var(--muted); }
+.moderation-choice:disabled { opacity: .65; cursor: not-allowed; }
+
+@media (max-width: 960px) {
+  .acts .moderation-trigger { margin: 6px 0 0; }
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;

@@ -120,7 +120,7 @@ export function WarnDialog({ api, user, reportId, defaultReason = 'harassment', 
   }
 
   return (
-    <Dialog title="Warn member" onClose={onClose}>
+    <Dialog title="Issue warning" onClose={onClose}>
       <form className="section" onSubmit={submit}>
         <Person name={user.displayName} sub={user.email} url={user.avatarUrl} />
         <label className="field">
