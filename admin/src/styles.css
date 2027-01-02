@@ -256,7 +256,6 @@ a {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 24px;
-  max-width: 1200px;
   padding: 32px;
 }
 
@@ -1478,7 +1477,6 @@ body:has(.shell[data-font="system"]) { font-family: system-ui, sans-serif; }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
-  max-width: 1000px;
 }
 
 .profile-card {
