@@ -1,10 +1,10 @@
 # LinguaLink project progress
 
-Updated: 2 January 2027 | Version: 1.7.0 | Deadline: 2 January 2027
+Updated: 2 January 2027 | Version: 1.7.1 | Deadline: 2 January 2027
 
 The main features of the app, the API and the admin panel are all finished, and so are the 6 required features of the assignment. The tests on real phones are done. What is left is a few checks with test accounts, the report, and some admin features if there is time.
 
-- **App:** [Download LinguaLink-1.7.0.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.7.0/LinguaLink-1.7.0.apk)
+- **App:** [Download LinguaLink-1.7.1.apk](https://github.com/kong74909-cell/LingualLink/releases/download/v1.7.1/LinguaLink-1.7.1.apk)
 
 The features and the setup steps are in [README.md](README.md), and the API in [backend/README.md](backend/README.md).
 
@@ -212,8 +212,8 @@ Done last, so that the new pages could be tidied up at the same time.
 - [ ] Open the mission during a call between two real phones: both videos stay in view, and Back closes the mission first (1.6.0)
 - [x] Run `supabase/migrations/0020_notifications.sql` in Supabase, then update the API on Render (31 December)
 - [x] Notifications under the bell on a real phone with the online API: the number goes after reading, read ones can be dismissed one by one or all at once, and they stay away after the app is opened again (31 December)
-- [x] Update the API on Render **before** releasing the app with "Skip for now" on the interests step; the API of 31 December refuses a profile without interests (2 January)
-- [ ] Skip the interests when signing up on a real phone with the online API, then add them from Preference Match (1.7.0)
+- [x] Update the API on Render **before** releasing the app with "Skip for now" on the interests step; the API of 1.7.0 refuses a profile without interests (2 January)
+- [ ] Skip the interests when signing up on a real phone with the online API, then add them from Preference Match (1.7.1)
 - [ ] Reject an appeal, and check the notification and the reply the member receives
 - [ ] Check "Calls right now" on the statistics page while somebody is in a call
 - [ ] Go through the whole path once, from a report in the app to handling it in the panel
@@ -241,7 +241,8 @@ Done last, so that the new pages could be tidied up at the same time.
 - [x] Release 1.4.1: a new app icon, less battery use, an APK half the size, and a faster start
 - [x] Release 1.5.0: the chat can be closed during a call, and a fix for the partner's missing video
 - [x] Release 1.6.0: Google login, email confirmation, a first-time guide, and the mission in view during a call
-- [x] Release 1.7.0: everything for a member under the bell, and read notifications can be dismissed; since 2 January also with interests that can be skipped at sign-up and added later
+- [x] Release 1.7.0: everything for a member under the bell, and read notifications can be dismissed
+- [x] Release 1.7.1: the interests can be skipped at sign-up and added later, and a shorter README
 - [ ] Before the demonstration and the grading, change Render to a paid plan that does not sleep, or open the address a few minutes early
 - [x] Build the release APK and test it on an emulator with the online API
 - [x] Install and test the release APK on a real phone
