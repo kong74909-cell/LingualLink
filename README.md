@@ -86,7 +86,9 @@ is a separate website for accounts with the admin role. Overview and Statistics
 show membership, calls, lesson activity and reports. Administrators can search
 for members in Manage Users, view account details and select the warning
 triangle to issue a warning or suspend an account. They can also lift
-suspensions, handle reports by priority and review appeals.
+suspensions. In Feedback & Reports, the Reports tab lists member reports
+by priority and the Appeals tab lets administrators review suspension appeals
+and reply to members. Approving an appeal lifts the suspension immediately.
 
 Administrators can create and publish conversation missions and vocabulary
 decks, edit course material directly and send announcements to all members.

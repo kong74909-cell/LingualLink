@@ -52,8 +52,7 @@ The admin panel is a website only; the mobile app has no admin features.
 - **Overview:** numbers of members, reports and suspensions, and the latest admin actions.
 - **Statistics:** charts of new members, calls, lessons, popular languages and lesson completion.
 - **Manage Users** lets admins search for members, view profiles and check warning and suspension history. Select the warning triangle beside an active learner to issue a warning or suspend the account for 24 hours, 7 days, 30 days or permanently. Select Lift to end a suspension early.
-- **Feedback & Reports:** view and handle reports, and warn or suspend the reported member directly.
-- **Appeals:** approve or reject appeals, with an optional reply.
+- **Feedback & Reports** groups reports and suspension appeals in one place. Admins can filter reports by priority, warn or suspend a reported member and review appeals in the Appeals tab. They can include a reply when approving or rejecting an appeal.
 - **Missions:** add, edit and publish missions and word cards.
 - **Course Content** lets admins search across languages, filter by level and edit words, sentences, missions and vocabulary decks directly. Earlier versions remain available.
 - **Announcements:** send an announcement to all members, with a preview before sending, and withdraw it afterwards.
