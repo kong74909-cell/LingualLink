@@ -1,7 +1,7 @@
-import { CirclePause, Info } from 'lucide-react';
+import { Bell, ChevronDown, CirclePause, Info, RotateCcw, Type } from 'lucide-react';
 import { useState } from 'react';
 
-import { Dialog, ErrorNotice, Loading, Pill, useToast } from '../components/ui.jsx';
+import { Avatar, Dialog, ErrorNotice, Loading, Pill, Tabs, useToast } from '../components/ui.jsx';
 import { useAnswer } from '../lib/answers.js';
 import { number, when } from '../lib/format.js';
 
@@ -9,17 +9,86 @@ const MESSAGE = 300;
 
 const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${number(n)} ${many}`);
 
-/** The "Settings" workspace page: what changes the app for every member. */
-export function Settings({ api }) {
+export function Settings({ api, admin, preferences }) {
+  const { values, update, temporary, reset } = preferences;
+  const name = admin.displayName || admin.email;
+  return (
+    <div className="settings">
+      <section className="card pad profile-card" aria-label="My profile">
+        <Avatar name={name} url={admin.avatarUrl} big />
+        <div className="profile-details">
+          <div className="row"><h2>{name}</h2><Pill tone="lime">Administrator</Pill></div>
+          {admin.displayName && <span className="muted">{admin.email}</span>}
+        </div>
+        <label className="field">
+          Sidebar name
+          <input className="input" placeholder={name} maxLength={40} value={values.nickname}
+            onChange={(e) => update({ nickname: e.target.value })} />
+        </label>
+      </section>
+      <div className="preferences-grid">
+        <section className="card pad preferences-card">
+          <h2><Type aria-hidden="true" size={20} /> Appearance</h2>
+          <label className="setting-row">
+            Font
+            <select className="input compact" value={values.font} onChange={(e) => update({ font: e.target.value })}>
+              <option value="inter">Inter</option>
+              <option value="system">System default</option>
+            </select>
+          </label>
+          <div className="setting-row">
+            Text size
+            <Tabs label="Text size" value={values.size} onChange={(size) => update({ size })}
+              options={[
+                { value: 'small', label: 'Small' },
+                { value: 'standard', label: 'Default' },
+                { value: 'large', label: 'Large' },
+              ]} />
+          </div>
+        </section>
+        <section className="card pad preferences-card">
+          <h2><Bell aria-hidden="true" size={20} /> Notifications</h2>
+          {['reports', 'appeals'].map((key) => (
+            <label key={key} className="setting-row">
+              {key === 'reports' ? 'Open reports' : 'Pending appeals'}
+              <input type="checkbox" role="switch" checked={values[key]}
+                onChange={(e) => update({ [key]: e.target.checked })} />
+            </label>
+          ))}
+          <span className="small muted">Show counts in the sidebar. They refresh every minute while the panel is visible.</span>
+        </section>
+      </div>
+      <div className="row settings-footer">
+        {temporary
+          ? <span role="alert" className="tone-bad">Browser storage is unavailable. Changes last until you reload.</span>
+          : <span className="small muted">Personal preferences save automatically for your account in this browser.</span>}
+        <button className="link" type="button" onClick={reset}>
+          <RotateCcw size={14} aria-hidden="true" /> Reset preferences
+        </button>
+      </div>
+      <PlatformSettings api={api} />
+    </div>
+  );
+}
+
+function PlatformSettings({ api }) {
   const matching = useAnswer(api, 'matching');
   const [toast, say] = useToast();
   const outdated = matching.error?.code === 'database_outdated';
 
   return (
-    <>
-      <p className="muted" style={{ margin: 0 }}>
-        These settings change the app for every member, straight away.
-      </p>
+    <details className="card platform-settings">
+      <summary>
+        <CirclePause size={20} aria-hidden="true" />
+        <div>
+          <h2>Partner matching</h2>
+          <span className="small muted">Changes here affect all members immediately.</span>
+        </div>
+        {matching.data && <Pill tone={matching.data.paused ? 'danger' : 'lime'}>
+          {matching.data.paused ? 'Paused' : 'On'}
+        </Pill>}
+        <ChevronDown size={18} aria-hidden="true" />
+      </summary>
       {outdated ? (
         <div className="notice error" role="alert">
           <span>
@@ -49,7 +118,7 @@ export function Settings({ api }) {
         <Loading />
       ) : null}
       {toast}
-    </>
+    </details>
   );
 }
 
@@ -66,21 +135,16 @@ function Matching({ api, now, onRefresh, onDone }) {
   }
 
   return (
-    <section className="card pad section" aria-label="Matching" style={{ gap: 18, maxWidth: 720 }}>
-      <div className="row">
-        <h2 style={{ margin: 0 }}>Matching</h2>
-        <Pill tone={now.paused ? 'danger' : 'lime'}>{now.paused ? 'Paused' : 'On'}</Pill>
-        <div className="spacer" />
-        {now.changedAt ? (
-          <span className="small muted">
-            {now.paused ? 'Changed' : 'Resumed'} by {now.changedBy ?? 'a former admin'} · {when(now.changedAt)}
-          </span>
-        ) : null}
-      </div>
+    <section className="section matching-form" aria-label="Matching">
+      {now.changedAt ? (
+        <span className="small muted">
+          {now.paused ? 'Changed' : 'Resumed'} by {now.changedBy ?? 'a former admin'} · {when(now.changedAt)}
+        </span>
+      ) : null}
       <p className="muted" style={{ margin: 0 }}>
         {now.paused
           ? 'Nobody can start a new match. Calls that were going on continue.'
-          : 'Members can find partners. While matching is paused nobody can start a new match, but calls continue.'}
+          : 'Pausing stops new matches. Calls already in progress continue.'}
       </p>
       <dl className="facts">
         <dt>Calls going on</dt>

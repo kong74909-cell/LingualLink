@@ -20,12 +20,6 @@ const LABELS = {
   questions: 'Suggested questions',
 };
 
-/** 'new', 'ok' or 'change'. A check of an older text does not count. */
-export const stateOf = (text) => (text.review && !text.outdated ? text.review.status : 'new');
-
-/** Something to look at that nobody has called fine yet. */
-export const isFlagged = (text) => text.flags.length > 0 && stateOf(text) !== 'ok';
-
 /** "注文 / chūmon / order"; an English word is its own meaning. */
 export const wordLine = (w) =>
   [w.term, w.reading, w.meaning === w.term ? '' : w.meaning].filter(Boolean).join(' / ');

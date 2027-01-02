@@ -1,107 +1,46 @@
-import { Check, ChevronDown, ChevronRight, Flag, Info, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, Info, Pencil, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { Dialog, ErrorNotice, Loading, Pill, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { Dialog, ErrorNotice, Loading, Pill, useLoad, useToast } from '../components/ui.jsx';
 import { useAnswer } from '../lib/answers.js';
 import { KINDS, LEVELS, MISSION_STATUS, when } from '../lib/format.js';
-import { COURSE_FIELDS, beforeLines, isFlagged, linesOf, matches, stateOf, toForm } from '../lib/content.js';
+import { COURSE_FIELDS, beforeLines, linesOf, matches, toForm } from '../lib/content.js';
+import { MissionDialog } from './Missions.jsx';
 
-const STATES = { new: ['Not checked', 'grey'], ok: ['Fine', 'lime'], change: ['Needs a change', 'danger'] };
 const LANGUAGE = 'lingualink.content.language';
-const NOTE = 500;
 
 const keyOf = (item) => `${item.kind}:${item.id}`;
 const nameOf = (item) => item.title ?? item.texts.en.text;
 
-/**
- * The "Course Content" workspace page: every text learners can read, checked
- * one language at a time, because nobody reads all of them.
- */
 export function Content({ api, route, go }) {
   const itemKey = route.id;
   const content = useAnswer(api, 'content');
   const [chosen, setChosen] = useState(() => window.localStorage.getItem(LANGUAGE) ?? 'en');
   const [level, setLevel] = useState('all');
-  const [show, setShow] = useState('all');
   const [query, setQuery] = useState('');
-  const [opened, setOpened] = useState([]);
-  const [asking, setAsking] = useState(null);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  // Checks made on this page, by the version of the text they are about.
-  const [marks, setMarks] = useState({});
+  const [opened, setOpened] = useState(null);
   const [toast, say] = useToast();
 
-  const { languages = [], units = [] } = content.data ?? {};
+  const { languages = [], units = [], items = [] } = content.data ?? {};
   const language = languages.some((l) => l.code === chosen) ? chosen : 'en';
   const languageName = (code) => languages.find((l) => l.code === code)?.name ?? code.toUpperCase();
 
-  const items = useMemo(
-    () =>
-      (content.data?.items ?? []).map((item) => ({
-        ...item,
-        texts: Object.fromEntries(
-          Object.entries(item.texts).map(([code, text]) => {
-            const review = marks[`${keyOf(item)}:${code}:${text.version}`];
-            return [code, review === undefined ? text : { ...text, review, outdated: false }];
-          }),
-        ),
-      })),
-    [content.data, marks],
+  const found = items.filter((item) =>
+    item.texts[language] && (level === 'all' || item.level === level) && matches(item, query),
   );
-
-  const inLanguage = items.filter((i) => i.texts[language] && (level === 'all' || i.level === level));
-  const found = inLanguage.filter((i) => matches(i, query));
-  const FILTERS = {
-    all: () => true,
-    new: (t) => stateOf(t) === 'new',
-    flagged: isFlagged,
-    change: (t) => stateOf(t) === 'change',
-    ok: (t) => stateOf(t) === 'ok',
-  };
-  const count = (filter) => found.filter((i) => FILTERS[filter](i.texts[language])).length;
   const groups = [
     ...units.map((u) => ({ id: u.id, title: u.title, emoji: u.emoji, level: u.level, of: (i) => i.unit === u.id })),
     { id: ':missions', title: KINDS.mission, of: (i) => i.kind === 'mission' && !i.deck },
     { id: ':decks', title: KINDS.deck, of: (i) => i.kind === 'mission' && i.deck },
   ]
-    .map((g) => ({
-      ...g,
-      items: inLanguage.filter(g.of),
-      shown: found.filter((i) => g.of(i) && FILTERS[show](i.texts[language])),
-    }))
-    .filter((g) => g.shown.length);
-  const searching = show !== 'all' || query.trim() !== '';
+    .map((g) => ({ ...g, items: found.filter(g.of) }))
+    .filter((g) => g.items.length);
+  const expanded = opened ?? (query.trim() ? groups.map((g) => g.id) : [groups[0]?.id]);
 
   function choose(code) {
     window.localStorage.setItem(LANGUAGE, code);
     setChosen(code);
-  }
-
-  async function mark(status, list, note) {
-    setBusy(true);
-    setError(null);
-    try {
-      const { review } = await api.reviewContent({
-        language,
-        status,
-        ...(note ? { note } : {}),
-        items: list.map((i) => ({ kind: i.kind, id: i.id, version: i.texts[language].version })),
-      });
-      setMarks((m) => ({
-        ...m,
-        ...Object.fromEntries(list.map((i) => [`${keyOf(i)}:${language}:${i.texts[language].version}`, review])),
-      }));
-      if (list.length > 1) say(`${list.length} texts are marked as fine.`);
-      return true;
-    } catch (err) {
-      // Show the text as it is now, so it can be judged again.
-      if (err.code === 'content_changed') content.reload();
-      setError(err);
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    setOpened(null);
   }
 
   const outdated = content.error?.code === 'database_outdated';
@@ -109,7 +48,7 @@ export function Content({ api, route, go }) {
     return (
       <div className="notice error" role="alert">
         <span>
-          Checking the content needs a database update. Run <code>supabase/migrations/0018_course_review.sql</code> in
+          Editing course content needs a database update. Run <code>supabase/migrations/0018_course_review.sql</code> in
           the Supabase SQL Editor (New query → paste → Run), then try again.
         </span>
         <button className="link danger" type="button" onClick={content.reload}>
@@ -120,70 +59,52 @@ export function Content({ api, route, go }) {
   }
 
   const selected = itemKey ? items.find((i) => keyOf(i) === itemKey) : null;
-  const wordList = languages.find((l) => l.code === language)?.wordList;
 
   return (
     <>
       {content.data ? (
-        <>
-          <div className="row">
-            <select
-              className="input compact"
-              aria-label="Language to check"
-              value={language}
-              onChange={(e) => choose(e.target.value)}
-            >
-              {languages.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-            <select className="input compact" aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value)}>
-              <option value="all">All levels</option>
-              {Object.entries(LEVELS).map(([code, label]) => (
-                <option key={code} value={code}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <div className="search in-page">
-              <Search size={16} aria-hidden="true" />
-              <input
-                type="search"
-                aria-label="Search the content"
-                placeholder="Search in every language"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
+        <div className="row course-tools">
+          <select
+            className="input compact"
+            aria-label="Display language"
+            value={language}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {languages.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <select className="input compact" aria-label="Level" value={level} onChange={(e) => { setLevel(e.target.value); setOpened(null); }}>
+            <option value="all">All levels</option>
+            {Object.entries(LEVELS).map(([code, label]) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <div className="search in-page">
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search the content"
+              placeholder="Search in every language"
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); setOpened(null); }}
+            />
           </div>
-          <Tabs
-            label="Checks"
-            value={show}
-            options={[
-              { value: 'all', label: 'All', count: count('all') },
-              { value: 'new', label: 'Not checked', count: count('new') },
-              { value: 'flagged', label: 'Flagged', count: count('flagged') },
-              { value: 'change', label: 'Needs a change', count: count('change') },
-              { value: 'ok', label: 'Fine', count: count('ok') },
-            ]}
-            onChange={setShow}
-          />
-          <p className="small muted" style={{ margin: 0 }}>
-            {wordList
-              ? 'Flagged texts have a word from a short list, or a link or number. The list can miss things and be wrong, so read every text.'
-              : `There is no word list for ${languageName(language)}: only links and numbers are flagged, so read every text.`}
-          </p>
-        </>
+        </div>
       ) : null}
       <ErrorNotice error={content.error} onRetry={content.reload} />
-      <ErrorNotice error={error} />
       {!content.data && content.loading ? <Loading /> : null}
       {content.data && groups.length === 0 ? (
         <section className="card">
           <p className="empty">
-            {show === 'flagged' ? 'Nothing is flagged.' : 'No texts here. Choose another filter or search for something else.'}
+            No items match these filters.{' '}
+            <button className="link" type="button" onClick={() => { setQuery(''); setLevel('all'); setOpened(null); }}>
+              Show all items
+            </button>
           </p>
         </section>
       ) : null}
@@ -193,31 +114,11 @@ export function Content({ api, route, go }) {
           group={g}
           language={language}
           languageName={languageName(language)}
-          open={searching || opened.includes(g.id)}
-          fixed={searching}
-          busy={busy}
-          onToggle={() => setOpened((o) => (o.includes(g.id) ? o.filter((id) => id !== g.id) : [...o, g.id]))}
-          onMark={mark}
-          onAsk={setAsking}
+          open={expanded.includes(g.id)}
+          onToggle={() => setOpened(expanded.includes(g.id) ? expanded.filter((id) => id !== g.id) : [...expanded, g.id])}
           onOpen={(item) => go(`/content/${keyOf(item)}`)}
         />
       ))}
-      {asking ? (
-        <AskForChange
-          item={asking}
-          text={asking.texts[language]}
-          language={language}
-          busy={busy}
-          error={error}
-          onClose={() => {
-            setAsking(null);
-            setError(null);
-          }}
-          onSave={async (note) => {
-            if (await mark('change', [asking], note)) setAsking(null);
-          }}
-        />
-      ) : null}
       {itemKey && content.data ? (
         <ItemDialog
           key={`${itemKey}:${selected?.version ?? ''}`}
@@ -225,10 +126,10 @@ export function Content({ api, route, go }) {
           item={selected}
           unit={units.find((u) => u.id === selected?.unit)}
           language={language}
+          languages={languages}
           languageName={languageName}
           onReload={content.reload}
           onClose={() => go('/content')}
-          onMissions={() => go(`/missions/${selected.id}`)}
           onDone={(message) => {
             go('/content');
             say(message);
@@ -241,15 +142,11 @@ export function Content({ api, route, go }) {
   );
 }
 
-function Group({ group, language, languageName, open, fixed, busy, onToggle, onMark, onAsk, onOpen }) {
-  const checked = group.items.filter((i) => stateOf(i.texts[language]) !== 'new').length;
-  // Flagged texts are judged one by one.
-  const rest = group.shown.filter((i) => stateOf(i.texts[language]) === 'new' && !isFlagged(i.texts[language]));
-  const flagged = group.items.filter((i) => isFlagged(i.texts[language])).length;
+function Group({ group, language, languageName, open, onToggle, onOpen }) {
   const Icon = open ? ChevronDown : ChevronRight;
   return (
     <section className="card" aria-label={group.title}>
-      <button className="group-head" type="button" aria-expanded={open} disabled={fixed} onClick={onToggle}>
+      <button className="group-head" type="button" aria-expanded={open} onClick={onToggle}>
         <Icon size={18} aria-hidden="true" />
         <b>
           {group.emoji ? <span aria-hidden="true">{group.emoji} </span> : null}
@@ -257,56 +154,32 @@ function Group({ group, language, languageName, open, fixed, busy, onToggle, onM
         </b>
         {group.level ? <span className="small muted">{LEVELS[group.level]}</span> : null}
         <span className="spacer" />
-        {flagged ? <Pill tone="danger">{flagged} flagged</Pill> : null}
-        <span className={checked === group.items.length ? 'small tone-up' : 'small muted'}>
-          {checked} of {group.items.length} checked
-        </span>
+        <span className="small muted">{group.items.length} {group.items.length === 1 ? 'item' : 'items'}</span>
       </button>
-      {open ? (
-        <>
-          <div className="table-wrap">
-            <table className="texts">
-              <thead>
-                <tr>
-                  <th>{languageName}</th>
-                  {language === 'en' ? null : <th>English</th>}
-                  <th>Check</th>
-                  <th className="acts">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {group.shown.map((item) => (
-                  <Row
-                    key={keyOf(item)}
-                    item={item}
-                    language={language}
-                    busy={busy}
-                    onMark={onMark}
-                    onAsk={onAsk}
-                    onOpen={onOpen}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {rest.length > 1 ? (
-            <div className="group-foot">
-              <span className="small muted">Read all of them?</span>
-              <button className="btn small" type="button" disabled={busy} onClick={() => onMark('ok', rest)}>
-                <Check size={14} aria-hidden="true" />
-                Mark the other {rest.length} as fine
-              </button>
-            </div>
-          ) : null}
-        </>
-      ) : null}
+      {open && (
+        <div className="table-wrap">
+          <table className="texts">
+            <thead>
+              <tr>
+                <th>{languageName}</th>
+                {language !== 'en' && <th>English</th>}
+                <th className="acts">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {group.items.map((item) => (
+                <Row key={keyOf(item)} item={item} language={language} onOpen={onOpen} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
 
-function Row({ item, language, busy, onMark, onAsk, onOpen }) {
+function Row({ item, language, onOpen }) {
   const text = item.texts[language];
-  const state = stateOf(text);
   const [first, ...more] = linesOf(text);
   const name = `“${nameOf(item)}”`;
   return (
@@ -323,99 +196,18 @@ function Row({ item, language, busy, onMark, onAsk, onOpen }) {
           </div>
         ))}
         {item.status === 'draft' ? <Pill>{MISSION_STATUS.draft[0]}</Pill> : null}
-        <Flags flags={text.flags} />
       </td>
       {language === 'en' ? null : <td>{nameOf(item)}</td>}
-      <td className="check-cell">
-        <Pill tone={STATES[state][1]}>{STATES[state][0]}</Pill>
-        {state !== 'new' ? (
-          <div className="small muted">
-            {text.review.by ?? 'Former admin'} · {when(text.review.at)}
-          </div>
-        ) : text.outdated ? (
-          <div className="small muted">
-            {text.review.status === 'change' ? `Changed after: ${text.review.note}` : 'Changed after the last check'}
-          </div>
-        ) : null}
-        {state === 'change' ? <div className="small note">{text.review.note}</div> : null}
-      </td>
       <td className="acts">
-        {state !== 'ok' ? (
-          <button className="link" type="button" disabled={busy} aria-label={`Mark ${name} as fine`} onClick={() => onMark('ok', [item])}>
-            Fine
-          </button>
-        ) : null}
-        {state === 'new' ? (
-          <button className="link" type="button" disabled={busy} aria-label={`${name} needs a change`} onClick={() => onAsk(item)}>
-            Needs a change
-          </button>
-        ) : (
-          <button className="link" type="button" disabled={busy} aria-label={`Undo the check of ${name}`} onClick={() => onMark('none', [item])}>
-            Undo
-          </button>
-        )}
-        <button className="link" type="button" aria-label={`Open ${name}`} onClick={() => onOpen(item)}>
-          {item.kind === 'mission' ? 'Open' : 'Edit'}
+        <button className="link" type="button" aria-label={`Edit ${name}`} onClick={() => onOpen(item)}>
+          <Pencil size={14} aria-hidden="true" /> Edit
         </button>
       </td>
     </tr>
   );
 }
 
-function Flags({ flags }) {
-  if (!flags.length) return null;
-  return (
-    <div className="flags">
-      {flags.map((f) => (
-        <span className="small" key={f.word}>
-          <Flag size={12} aria-hidden="true" /> {f.why}: “{f.word}”
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function AskForChange({ item, text, language, busy, error, onClose, onSave }) {
-  const [note, setNote] = useState('');
-  return (
-    <Dialog title="What needs to change?" onClose={onClose}>
-      <form
-        className="section"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSave(note.trim());
-        }}
-      >
-        <div className="notice" style={{ display: 'block' }}>
-          <b lang={language}>{linesOf(text)[0]}</b>
-          <div>{nameOf(item)}</div>
-        </div>
-        <label className="field">
-          Note
-          <textarea
-            className="input"
-            maxLength={NOTE}
-            placeholder="For example: this is the formal word, use “makan”."
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <span className="hint">Only admins see it. It helps whoever corrects the text.</span>
-        </label>
-        <ErrorNotice error={error} />
-        <div className="actions">
-          <button className="btn" type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="btn primary" type="submit" disabled={busy || !note.trim()}>
-            {busy ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
-function ItemDialog({ api, item, unit, language, languageName, onReload, onClose, onMissions, onDone }) {
+function ItemDialog({ api, item, unit, language, languages, languageName, onReload, onClose, onDone }) {
   if (!item) {
     return (
       <Dialog title="Course content" onClose={onClose}>
@@ -424,30 +216,10 @@ function ItemDialog({ api, item, unit, language, languageName, onReload, onClose
     );
   }
   if (item.kind === 'mission') {
-    const code = item.texts[language] ? language : 'en';
     return (
-      <Dialog title={item.title} onClose={onClose} wide>
-        <div className="section">
-          <span className="small muted">
-            {item.deck ? 'Vocabulary deck' : 'Mission'} · {LEVELS[item.level]} · {languageName(code)}
-          </span>
-          <ul className="plain" lang={code}>
-            {linesOf(item.texts[code]).map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-          <Flags flags={item.texts[code].flags} />
-          <Earlier api={api} item={item} languageName={languageName} />
-          <div className="actions">
-            <button className="btn" type="button" onClick={onClose}>
-              Close
-            </button>
-            <button className="btn primary" type="button" onClick={onMissions}>
-              Edit in Missions
-            </button>
-          </div>
-        </div>
-      </Dialog>
+      <MissionDialog api={api} id={item.id} languages={languages} courseLanguage={language} onClose={onClose} onDone={onDone}>
+        <Earlier api={api} item={item} languageName={languageName} />
+      </MissionDialog>
     );
   }
   return (
@@ -466,8 +238,6 @@ function TextForm({ api, item, languageName, onReload, onClose, onDone }) {
   const changed = Object.keys(saved).some((key) => form[key] !== saved[key]);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const Input = isWord ? 'input' : 'textarea';
-  // What someone asked for, in whichever language.
-  const notes = Object.entries(item.texts).filter(([, t]) => stateOf(t) === 'change');
 
   async function save(e) {
     e.preventDefault();
@@ -484,13 +254,6 @@ function TextForm({ api, item, languageName, onReload, onClose, onDone }) {
 
   return (
     <form className="section" onSubmit={save}>
-      {notes.map(([code, t]) => (
-        <div className="notice error" key={code}>
-          <span>
-            {languageName(code)}: {t.review.note} — {t.review.by ?? 'Former admin'}
-          </span>
-        </div>
-      ))}
       <div className="fields-2 texts-form">
         {COURSE_FIELDS.map(({ key, label, of }) => (
           <label className="field" key={key}>
@@ -529,8 +292,7 @@ function TextForm({ api, item, languageName, onReload, onClose, onDone }) {
       <div className="notice">
         <Info size={18} aria-hidden="true" />
         <span>
-          Learners see a change when the app loads Learn again; their progress is kept. A language you change has to be
-          checked again.
+          Learners see your edits the next time Learn loads. Their progress stays the same.
         </span>
       </div>
       <Earlier api={api} item={item} languageName={languageName} onUse={(before) => setForm((f) => ({ ...f, ...before }))} />

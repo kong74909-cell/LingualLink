@@ -11,11 +11,21 @@ export function parseRoute(hash, pages) {
   };
 }
 
+function currentRoute() {
+  const { hash } = window.location;
+  return /^#\/suspensions(?:[/?]|$)/.test(hash) ? '#/users?filter=suspended' : hash;
+}
+
 /** Where the admin is, and `go(path)` to another place. */
 export function useRoute(pages) {
-  const [hash, setHash] = useState(window.location.hash);
+  const [hash, setHash] = useState(() => currentRoute());
   useEffect(() => {
-    const onChange = () => setHash(window.location.hash);
+    const onChange = () => {
+      const next = currentRoute();
+      if (next !== window.location.hash) window.history.replaceState(null, '', next);
+      setHash(next);
+    };
+    onChange();
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);

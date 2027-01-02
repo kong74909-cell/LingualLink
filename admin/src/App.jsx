@@ -1,11 +1,12 @@
 import {
-  Ban, BookOpen, ChartColumn, Flag, LogOut, Megaphone, Search, Settings as Gear, Shield, SpellCheck, TrendingUp, User,
+  BookOpen, ChartColumn, Flag, LogOut, Megaphone, Search, Settings as Gear, Shield, SpellCheck, TrendingUp, User,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Avatar, ErrorNotice, Loading, Logo, PageGuard, useLoad } from './components/ui.jsx';
 import { Answers, createAnswers, forgetful, useAnswer } from './lib/answers.js';
 import { createApi } from './lib/api.js';
+import { usePreferences } from './lib/preferences.js';
 import { useRoute } from './lib/route.js';
 import { Announcements } from './pages/Announcements.jsx';
 import { Appeals } from './pages/Appeals.jsx';
@@ -15,7 +16,6 @@ import { Overview } from './pages/Overview.jsx';
 import { Reports } from './pages/Reports.jsx';
 import { Settings } from './pages/Settings.jsx';
 import { Statistics } from './pages/Statistics.jsx';
-import { Suspensions } from './pages/Suspensions.jsx';
 import { Users } from './pages/Users.jsx';
 
 const PAGES = {
@@ -23,7 +23,6 @@ const PAGES = {
   statistics: { title: 'Statistics', icon: TrendingUp, group: 'Admin portal', Page: Statistics },
   users: { title: 'Manage Users', icon: User, group: 'Admin portal', Page: Users },
   reports: { title: 'Feedback & Reports', icon: Flag, group: 'Admin portal', Page: Reports },
-  suspensions: { title: 'Suspensions', icon: Ban, group: 'Admin portal', Page: Suspensions },
   appeals: { title: 'Appeals', icon: Shield, group: 'Admin portal', Page: Appeals },
   missions: { title: 'Missions', icon: BookOpen, group: 'Workspace', Page: Missions },
   content: { title: 'Course Content', icon: SpellCheck, group: 'Workspace', Page: Content },
@@ -203,15 +202,28 @@ function Signed({ api, auth, admin }) {
 
 function Shell({ api, auth, admin }) {
   const [route, go] = useRoute(PAGES);
+  const preferences = usePreferences(admin.id);
+  const { values } = preferences;
+  const name = values.nickname.trim() || admin.displayName || admin.email;
   // What the Reports and Appeals pages show first, so there they share one request.
   const reports = useAnswer(api, 'reports', { status: 'open', page: 1 }, { live: true });
   const appeals = useAnswer(api, 'appeals', { filter: 'pending', page: 1 }, { live: true });
   const [search, setSearch] = useState('');
   const { title, Page } = PAGES[route.page];
   const waiting = {
-    reports: [reports.data?.counts.open ?? 0, 'open'],
-    appeals: [appeals.data?.counts.pending ?? 0, 'pending'],
+    reports: [values.reports && reports.data?.counts.open, 'open'],
+    appeals: [values.appeals && appeals.data?.counts.pending, 'pending'],
   };
+
+  useEffect(() => {
+    if (!values.reports && !values.appeals) return;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      if (values.reports) reports.reload();
+      if (values.appeals) appeals.reload();
+    }, AWAY);
+    return () => clearInterval(timer);
+  }, [values.reports, values.appeals, reports.reload, appeals.reload]);
 
   useEffect(() => {
     document.title = `${title} · LinguaLink Admin`;
@@ -229,7 +241,7 @@ function Shell({ api, auth, admin }) {
   }
 
   return (
-    <div className="shell">
+    <div className="shell" data-size={values.size} data-font={values.font}>
       <aside className="sidebar">
         <div className="brand">
           <Logo />
@@ -244,6 +256,7 @@ function Shell({ api, auth, admin }) {
                 <a
                   key={key}
                   href={`#/${key}`}
+                  aria-label={waiting[key]?.[0] ? `${p.title}, ${waiting[key].join(' ')}` : p.title}
                   title={p.title}
                   aria-current={route.page === key ? 'page' : undefined}
                 >
@@ -258,13 +271,13 @@ function Shell({ api, auth, admin }) {
               ))}
           </nav>
         ))}
-        <div className="whoami">
-          <Avatar name={admin.displayName} url={admin.avatarUrl} />
+        <a className="whoami" href="#/settings" aria-label="My profile" title="My profile">
+          <Avatar name={name} url={admin.avatarUrl} />
           <div className="label">
-            <b>{admin.displayName || admin.email}</b>
+            <b>{name}</b>
             <small>Administrator</small>
           </div>
-        </div>
+        </a>
         <button className="btn" type="button" title="Log out" onClick={() => auth.signOut()}>
           <LogOut size={16} aria-hidden="true" />
           <span className="label">Log out</span>
@@ -289,7 +302,7 @@ function Shell({ api, auth, admin }) {
         </header>
         <main className="page">
           <PageGuard key={route.page}>
-            <Page api={api} route={route} go={go} />
+            <Page api={api} route={route} go={go} admin={admin} preferences={preferences} />
           </PageGuard>
         </main>
       </div>
