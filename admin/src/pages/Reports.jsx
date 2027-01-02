@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
 
+import { AppealList } from '../components/AppealList.jsx';
 import { SuspendDialog, WarnDialog } from '../components/moderation.jsx';
 import {
   Dialog, ErrorNotice, ListCard, Loading, Person, Pill, SortedListError, Tabs, useLoad, useToast,
@@ -27,7 +28,25 @@ const COLUMNS = [
 // The usual choice first.
 const FILTERS = { status: ['open', 'resolved', 'dismissed', 'all'], priority: ['', 'high', 'medium', 'low'] };
 
-export function Reports({ api, route, go }) {
+export function Reports({ api, route, go, openReports, pendingAppeals }) {
+  const isAppeal = route.params.type === 'appeals';
+  const List = isAppeal ? AppealList : ReportList;
+  return (
+    <List api={api} route={route} go={go}>
+      <Tabs
+        label="Feedback type"
+        value={isAppeal ? 'appeals' : 'reports'}
+        options={[
+          { value: 'reports', label: 'Reports', count: openReports === undefined ? undefined : `${openReports} open` },
+          { value: 'appeals', label: 'Appeals', count: pendingAppeals === undefined ? undefined : `${pendingAppeals} pending` },
+        ]}
+        onChange={(type) => go(type === 'appeals' ? '/reports?type=appeals' : '/reports')}
+      />
+    </List>
+  );
+}
+
+function ReportList({ api, route, go, children }) {
   const view = useView(route, go, { filters: FILTERS, columns: COLUMNS });
   const [toast, say] = useToast();
   const list = useAnswer(
@@ -57,21 +76,21 @@ export function Reports({ api, route, go }) {
   return (
     <>
       <div className="row">
-        <Tabs
-          label="Report status"
-          value={view.status}
-          options={[
-            { value: 'open', label: 'Open reports', count: counts?.open },
-            { value: 'resolved', label: 'Resolved', count: counts?.resolved },
-            { value: 'dismissed', label: 'Dismissed', count: counts?.dismissed },
-            { value: 'all', label: 'All' },
-          ]}
-          onChange={(status) => view.choose({ status })}
-        />
+        {children}
         <div className="spacer" />
         <select
-          className="input"
-          style={{ width: 180 }}
+          className="input compact"
+          aria-label="Report status"
+          value={view.status}
+          onChange={(e) => view.choose({ status: e.target.value })}
+        >
+          <option value="open">Open reports{counts ? ` (${counts.open})` : ''}</option>
+          <option value="resolved">Resolved{counts ? ` (${counts.resolved})` : ''}</option>
+          <option value="dismissed">Dismissed{counts ? ` (${counts.dismissed})` : ''}</option>
+          <option value="all">All reports</option>
+        </select>
+        <select
+          className="input compact"
           aria-label="Priority"
           value={view.priority}
           onChange={(e) => view.choose({ priority: e.target.value })}

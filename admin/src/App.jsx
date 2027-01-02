@@ -1,5 +1,5 @@
 import {
-  BookOpen, ChartColumn, Flag, LogOut, Megaphone, Search, Settings as Gear, Shield, SpellCheck, TrendingUp, User,
+  BookOpen, ChartColumn, Flag, LogOut, Megaphone, Search, Settings as Gear, SpellCheck, TrendingUp, User,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -9,7 +9,6 @@ import { createApi } from './lib/api.js';
 import { usePreferences } from './lib/preferences.js';
 import { useRoute } from './lib/route.js';
 import { Announcements } from './pages/Announcements.jsx';
-import { Appeals } from './pages/Appeals.jsx';
 import { Content } from './pages/Content.jsx';
 import { Missions } from './pages/Missions.jsx';
 import { Overview } from './pages/Overview.jsx';
@@ -23,7 +22,6 @@ const PAGES = {
   statistics: { title: 'Statistics', icon: TrendingUp, group: 'Admin portal', Page: Statistics },
   users: { title: 'Manage Users', icon: User, group: 'Admin portal', Page: Users },
   reports: { title: 'Feedback & Reports', icon: Flag, group: 'Admin portal', Page: Reports },
-  appeals: { title: 'Appeals', icon: Shield, group: 'Admin portal', Page: Appeals },
   missions: { title: 'Missions', icon: BookOpen, group: 'Workspace', Page: Missions },
   content: { title: 'Course Content', icon: SpellCheck, group: 'Workspace', Page: Content },
   announcements: { title: 'Announcements', icon: Megaphone, group: 'Workspace', Page: Announcements },
@@ -205,15 +203,18 @@ function Shell({ api, auth, admin }) {
   const preferences = usePreferences(admin.id);
   const { values } = preferences;
   const name = values.nickname.trim() || admin.displayName || admin.email;
-  // What the Reports and Appeals pages show first, so there they share one request.
+  // Share the default queries with both lists in Feedback & Reports.
   const reports = useAnswer(api, 'reports', { status: 'open', page: 1 }, { live: true });
   const appeals = useAnswer(api, 'appeals', { filter: 'pending', page: 1 }, { live: true });
   const [search, setSearch] = useState('');
   const { title, Page } = PAGES[route.page];
-  const waiting = {
-    reports: [values.reports && reports.data?.counts.open, 'open'],
-    appeals: [values.appeals && appeals.data?.counts.pending, 'pending'],
-  };
+  const openReports = reports.data?.counts.open;
+  const pendingAppeals = appeals.data?.counts.pending;
+  const waiting = (values.reports ? openReports ?? 0 : 0) + (values.appeals ? pendingAppeals ?? 0 : 0);
+  const breakdown = [
+    values.reports && openReports && `${openReports} open report${openReports === 1 ? '' : 's'}`,
+    values.appeals && pendingAppeals && `${pendingAppeals} pending appeal${pendingAppeals === 1 ? '' : 's'}`,
+  ].filter(Boolean).join(', ');
 
   useEffect(() => {
     if (!values.reports && !values.appeals) return;
@@ -256,16 +257,14 @@ function Shell({ api, auth, admin }) {
                 <a
                   key={key}
                   href={`#/${key}`}
-                  aria-label={waiting[key]?.[0] ? `${p.title}, ${waiting[key].join(' ')}` : p.title}
-                  title={p.title}
+                  aria-label={key === 'reports' && waiting ? `${p.title}, ${breakdown}` : p.title}
+                  title={key === 'reports' && waiting ? `${p.title}, ${breakdown}` : p.title}
                   aria-current={route.page === key ? 'page' : undefined}
                 >
                   <p.icon size={20} aria-hidden="true" />
                   <span className="label">{p.title}</span>
-                  {waiting[key]?.[0] ? (
-                    <span className="count" aria-label={waiting[key].join(' ')}>
-                      {waiting[key][0]}
-                    </span>
+                  {key === 'reports' && waiting ? (
+                    <span className="count" aria-hidden="true">{waiting}</span>
                   ) : null}
                 </a>
               ))}
@@ -302,7 +301,8 @@ function Shell({ api, auth, admin }) {
         </header>
         <main className="page">
           <PageGuard key={route.page}>
-            <Page api={api} route={route} go={go} admin={admin} preferences={preferences} />
+            <Page api={api} route={route} go={go} admin={admin} preferences={preferences}
+              openReports={openReports} pendingAppeals={pendingAppeals} />
           </PageGuard>
         </main>
       </div>

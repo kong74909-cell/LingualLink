@@ -55,7 +55,7 @@ export function Settings({ api, admin, preferences }) {
                 onChange={(e) => update({ [key]: e.target.checked })} />
             </label>
           ))}
-          <span className="small muted">Show counts in the sidebar. They refresh every minute while the panel is visible.</span>
+          <span className="small muted">Selected counts add up in the Feedback &amp; Reports badge. It refreshes every minute while the panel is visible.</span>
         </section>
       </div>
       <div className="row settings-footer">

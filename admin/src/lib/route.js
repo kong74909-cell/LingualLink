@@ -13,6 +13,12 @@ export function parseRoute(hash, pages) {
 
 function currentRoute() {
   const { hash } = window.location;
+  if (/^#\/appeals(?:[/?]|$)/.test(hash)) {
+    const [path, search] = hash.split('?');
+    const params = new URLSearchParams(search);
+    params.set('type', 'appeals');
+    return `${path.replace('#/appeals', '#/reports')}?${params}`;
+  }
   return /^#\/suspensions(?:[/?]|$)/.test(hash) ? '#/users?filter=suspended' : hash;
 }
 

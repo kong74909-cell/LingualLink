@@ -2,8 +2,8 @@ import { Info } from 'lucide-react';
 import { useState } from 'react';
 
 import {
-  Dialog, ErrorNotice, ListCard, Loading, Person, Pill, SortedListError, Tabs, useLoad, useToast,
-} from '../components/ui.jsx';
+  Dialog, ErrorNotice, ListCard, Loading, Person, Pill, SortedListError, useLoad, useToast,
+} from './ui.jsx';
 import { useAnswer } from '../lib/answers.js';
 import { APPEAL_STATE, SANCTION_STATE, date, durationLabel, reasonLabel, when } from '../lib/format.js';
 import { useView } from '../lib/route.js';
@@ -25,9 +25,10 @@ const COLUMNS = [
   { key: 'status', label: 'Status' },
 ];
 
-const FILTERS = { filter: ['pending', 'approved', 'rejected', 'all'] };
+// Keep the type in the URL when filtering, sorting or opening an appeal.
+const FILTERS = { type: ['reports', 'appeals'], filter: ['pending', 'approved', 'rejected', 'all'] };
 
-export function Appeals({ api, route, go }) {
+export function AppealList({ api, route, go, children }) {
   const view = useView(route, go, { filters: FILTERS, columns: COLUMNS });
   const [toast, say] = useToast();
   const list = useAnswer(
@@ -42,17 +43,19 @@ export function Appeals({ api, route, go }) {
   return (
     <>
       <div className="row">
-        <Tabs
-          label="Appeal status"
+        {children}
+        <div className="spacer" />
+        <select
+          className="input compact"
+          aria-label="Appeal status"
           value={view.filter}
-          options={[
-            { value: 'pending', label: 'Pending review', count: counts?.pending },
-            { value: 'approved', label: 'Approved', count: counts?.approved },
-            { value: 'rejected', label: 'Rejected', count: counts?.rejected },
-            { value: 'all', label: 'All' },
-          ]}
-          onChange={(filter) => view.choose({ filter })}
-        />
+          onChange={(e) => view.choose({ filter: e.target.value })}
+        >
+          <option value="pending">Pending review{counts ? ` (${counts.pending})` : ''}</option>
+          <option value="approved">Approved{counts ? ` (${counts.approved})` : ''}</option>
+          <option value="rejected">Rejected{counts ? ` (${counts.rejected})` : ''}</option>
+          <option value="all">All appeals</option>
+        </select>
       </div>
       {list.error?.code === 'database_outdated' && !view.sort.key ? (
         <div className="notice error" role="alert">
