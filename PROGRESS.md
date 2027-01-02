@@ -209,15 +209,15 @@ Done last, so that the new pages could be tidied up at the same time.
 - [x] Try the pronunciation practice in all four languages on a real phone
 - [x] Connect an email service in Supabase, then turn on **Confirm email** and sign up on a real phone: the link opens the app and logs in, logging in before that is refused, and the link can be sent again (30 December)
 - [x] Set up Google login in Google Cloud and Supabase, then try it on a real phone with a new and an existing account (30 December)
-- [ ] Open the mission during a call between two real phones: both videos stay in view, and Back closes the mission first (1.6.0)
+- [x] Open the mission during a call between two real phones: both videos stay in view, and Back closes the mission first (1.6.0; tested by hand, confirmed on 2 January)
 - [x] Run `supabase/migrations/0020_notifications.sql` in Supabase, then update the API on Render (31 December)
 - [x] Notifications under the bell on a real phone with the online API: the number goes after reading, read ones can be dismissed one by one or all at once, and they stay away after the app is opened again (31 December)
 - [x] Update the API on Render **before** releasing the app with "Skip for now" on the interests step; the API of 1.7.0 refuses a profile without interests (2 January)
-- [ ] Skip the interests when signing up on a real phone with the online API, then add them from Preference Match (1.7.1)
-- [ ] Reject an appeal, and check the notification and the reply the member receives
-- [ ] Check "Calls right now" on the statistics page while somebody is in a call
-- [ ] Go through the whole path once, from a report in the app to handling it in the panel
-- [ ] Publish a new mission, and check whether members get a notification
+- [x] Skip the interests when signing up on a real phone with the online API, then add them from Preference Match (1.7.1; tested by hand, confirmed on 2 January)
+- [x] Reject an appeal, and check the notification and the reply the member receives (tested by hand, confirmed on 2 January)
+- [x] Check "Calls right now" on the statistics page while somebody is in a call (tested by hand, confirmed on 2 January)
+- [x] Go through the whole path once, from a report in the app to handling it in the panel (tested by hand, confirmed on 2 January)
+- [x] Publish a new mission, and check whether members get a notification (tested by hand, confirmed on 2 January)
 - [x] Run `supabase/migrations/0015_account_deletion.sql` in Supabase, and delete a newly registered test account once; no data was left behind
 - [x] Update the API on Render to 1.1.1 and match with "Open to all" from the release APK; the online API accepted it
 - [ ] Delete a test account from the release APK
