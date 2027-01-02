@@ -15,7 +15,7 @@ import '../guide/app_guide.dart';
 import '../notifications/push_notifications.dart';
 
 /// As in pubspec.yaml; settings_test.dart checks that they are the same.
-const appVersion = '1.7.1';
+const appVersion = '1.7.0';
 
 /// "Account settings" from the Profile tab: appearance, app language,
 /// notifications, account, log out and deleting the account.
