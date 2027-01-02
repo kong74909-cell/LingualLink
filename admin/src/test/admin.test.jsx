@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
@@ -27,6 +27,60 @@ test('old suspension bookmarks open Manage Users with the right filter', async (
   expect(window.location.hash).toBe('#/users?filter=suspended');
   expect(screen.getByRole('button', { name: 'Suspended' }).getAttribute('aria-pressed')).toBe('true');
   expect(api.users).toHaveBeenCalledWith(expect.objectContaining({ filter: 'suspended' }));
+});
+
+function openMembers() {
+  const member = {
+    id: 'sam', displayName: 'Sam', email: 'sam@example.org', role: 'learner', status: 'active',
+    learning: ['Malay'], joinedAt: '2026-01-01', warnings: 0, openReports: 0,
+  };
+  const users = [
+    member,
+    { ...member, id: 'lee', displayName: 'Lee', status: 'suspended' },
+    { ...member, id: 'pat', displayName: 'Pat', role: 'admin' },
+  ];
+  return openPanel('#/users', 'admin1', {
+    users: async () => ({ users, page: 1, pageSize: 20, total: users.length }),
+    warn: vi.fn().mockResolvedValue({}),
+    suspend: vi.fn().mockResolvedValue({ endsAt: '2027-01-09' }),
+  });
+}
+
+test('only active learners have the moderation triangle and warnings require a message', async () => {
+  const { user, api } = openMembers();
+  const trigger = await screen.findByRole('button', { name: 'Moderation actions for Sam' });
+  expect(screen.getAllByRole('button', { name: /Moderation actions for/ })).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Lift' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
+  await user.click(trigger);
+  const choices = within(screen.getByRole('dialog', { name: 'Moderation actions' }));
+  expect(choices.getByText('Sam')).toBeTruthy();
+  await user.click(choices.getByRole('button', { name: 'Issue warning' }));
+  expect(window.location.hash).toBe('#/users');
+  await user.click(screen.getByRole('button', { name: 'Send warning' }));
+  expect(api.warn).not.toHaveBeenCalled();
+  await user.type(screen.getByRole('textbox', { name: /Message to the member/ }), 'Please follow the rules.');
+  await user.click(screen.getByRole('button', { name: 'Send warning' }));
+  await screen.findByText('Sam has been warned.');
+  expect(api.warn).toHaveBeenCalledExactlyOnceWith('sam', expect.objectContaining({ message: 'Please follow the rules.' }));
+  expect(api.suspend).not.toHaveBeenCalled();
+});
+
+test('the triangle opens the existing suspension form and respects cancel and confirmation', async () => {
+  const { user, api } = openMembers();
+  const trigger = await screen.findByRole('button', { name: 'Moderation actions for Sam' });
+  await user.click(trigger);
+  await user.keyboard('{Escape}');
+  expect(document.activeElement).toBe(trigger);
+  await user.keyboard('{Enter}');
+  await user.click(screen.getByRole('button', { name: 'Suspend account' }));
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(api.suspend).not.toHaveBeenCalled();
+  await user.click(trigger);
+  await user.click(screen.getByRole('button', { name: 'Suspend account' }));
+  await user.click(screen.getByRole('button', { name: 'Confirm suspension' }));
+  expect(api.suspend).toHaveBeenCalledExactlyOnceWith('sam', expect.objectContaining({ duration: '7d' }));
+  expect(api.warn).not.toHaveBeenCalled();
 });
 
 test('personal preferences apply immediately, survive reload and stay separate per admin', async () => {

@@ -1,3 +1,4 @@
+import { Ban, ChevronRight, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { LiftDialog, SuspendDialog, WarnDialog } from '../components/moderation.jsx';
@@ -117,8 +118,15 @@ export function Users({ api, route, go }) {
                   Lift
                 </button>
               ) : (
-                <button className="link danger" type="button" onClick={() => setAction({ kind: 'suspend', user: u })}>
-                  Suspend
+                <button
+                  className="icon-btn moderation-trigger"
+                  type="button"
+                  title="Issue warning or suspend account"
+                  aria-label={`Moderation actions for ${u.displayName || u.email || 'this member'}`}
+                  aria-haspopup="dialog"
+                  onClick={() => setAction({ kind: 'choose', user: u })}
+                >
+                  <TriangleAlert size={19} aria-hidden="true" />
                 </button>
               )}
             </td>
@@ -135,6 +143,16 @@ export function Users({ api, route, go }) {
           onChanged={say}
         />
       ) : null}
+      {action?.kind === 'choose' ? (
+        <ModerationActions
+          user={action.user}
+          onChoose={(kind) => setAction({ kind, user: action.user })}
+          onClose={() => setAction(null)}
+        />
+      ) : null}
+      {action?.kind === 'warn' ? (
+        <WarnDialog api={api} user={action.user} onClose={() => setAction(null)} onDone={done} />
+      ) : null}
       {action?.kind === 'suspend' ? (
         <SuspendDialog api={api} user={action.user} onClose={() => setAction(null)} onDone={done} />
       ) : null}
@@ -143,6 +161,34 @@ export function Users({ api, route, go }) {
       ) : null}
       {toast}
     </>
+  );
+}
+
+function ModerationActions({ user, onChoose, onClose }) {
+  return (
+    <Dialog title="Moderation actions" onClose={onClose}>
+      <Person name={user.displayName} sub={user.email} url={user.avatarUrl} />
+      <div className="section">
+        <button className="moderation-choice" type="button" disabled={user.warnings === null}
+          onClick={() => onChoose('warn')} aria-label="Issue warning">
+          <TriangleAlert size={20} aria-hidden="true" />
+          <span>
+            <b>Issue warning</b>
+            <small>{user.warnings === null ? 'Warnings require a database update.' : 'Send a message without restricting account access.'}</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+        <button className="moderation-choice suspend" type="button"
+          onClick={() => onChoose('suspend')} aria-label="Suspend account">
+          <Ban size={20} aria-hidden="true" />
+          <span>
+            <b>Suspend account</b>
+            <small>Choose a reason and a temporary or permanent suspension.</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      </div>
+    </Dialog>
   );
 }
 
@@ -319,7 +365,7 @@ function UserDialog({ api, id, go, onClose, onChanged }) {
             )}
           </div>
           <p className="small muted" style={{ margin: 0 }}>
-            LinguaLink never stores chat messages, audio or video, so there is no conversation to review.
+            The admin panel does not provide access to private chats or calls.
           </p>
           {user.role === 'admin' ? null : (
             <div className="actions">
@@ -331,7 +377,7 @@ function UserDialog({ api, id, go, onClose, onChanged }) {
                 <>
                   {user.warnings ? (
                     <button className="btn" type="button" onClick={() => setAction('warn')}>
-                      Warn member
+                      Issue warning
                     </button>
                   ) : null}
                   <button className="btn danger" type="button" onClick={() => setAction('suspend')}>
