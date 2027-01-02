@@ -143,7 +143,7 @@ export function Missions({ api, route, go }) {
   );
 }
 
-function MissionDialog({ api, id, languages, onClose, onDone }) {
+export function MissionDialog({ api, id, languages, courseLanguage, onClose, onDone, children }) {
   const saved = useLoad(() => (id ? api.mission(id) : Promise.resolve(null)), [id]);
   const title = id ? 'Edit mission' : 'Create New Mission';
   if ((id && !saved.data) || !languages) {
@@ -155,16 +155,19 @@ function MissionDialog({ api, id, languages, onClose, onDone }) {
   }
   return (
     <Dialog title={saved.data?.kind === 'deck' ? 'Edit vocabulary deck' : title} onClose={onClose} wide>
-      <MissionForm api={api} saved={saved.data} languages={languages} onClose={onClose} onDone={onDone} />
+      <MissionForm api={api} saved={saved.data} languages={languages} courseLanguage={courseLanguage} onClose={onClose} onDone={onDone} />
+      {children}
     </Dialog>
   );
 }
 
-function MissionForm({ api, saved, languages, onClose, onDone }) {
+function MissionForm({ api, saved, languages, courseLanguage, onClose, onDone }) {
   const [form, setForm] = useState(() => toForm(saved));
-  // The first language in the panel's order that has words, else the first.
+  // Course Content edits the selected language. Publishing and deletion stay in Missions.
+  const editOnly = Boolean(courseLanguage);
   const [language, setLanguage] = useState(
     () =>
+      courseLanguage ??
       languages.find((l) => saved?.vocabulary?.[l.code])?.code ??
       Object.keys(saved?.vocabulary ?? {})[0] ??
       languages[0]?.code ??
@@ -355,7 +358,7 @@ function MissionForm({ api, saved, languages, onClose, onDone }) {
         </div>
       ) : null}
       <div className="actions">
-        {saved?.canDelete && !confirmDelete ? (
+        {!editOnly && saved?.canDelete && !confirmDelete ? (
           <button className="link danger" type="button" onClick={() => setConfirmDelete(true)}>
             Delete draft
           </button>
@@ -364,15 +367,15 @@ function MissionForm({ api, saved, languages, onClose, onDone }) {
         <button className="btn" type="button" onClick={onClose}>
           Cancel
         </button>
-        {published ? (
+        {!editOnly && published ? (
           <button className="btn" type="button" disabled={Boolean(busy)} onClick={unpublish}>
             {busy === 'unpublish' ? 'Unpublishing…' : 'Unpublish'}
           </button>
         ) : null}
-        <button className={saved && !published ? 'btn' : 'btn primary'} type="submit" disabled={Boolean(busy)}>
+        <button className={!editOnly && saved && !published ? 'btn' : 'btn primary'} type="submit" disabled={Boolean(busy)}>
           {busy === 'save' ? 'Saving…' : !saved ? 'Create draft' : published ? 'Save changes' : 'Save draft'}
         </button>
-        {saved && !published ? (
+        {!editOnly && saved && !published ? (
           <button className="btn primary" type="button" disabled={Boolean(busy)} onClick={() => save(true)}>
             {busy === 'publish' ? 'Publishing…' : 'Publish'}
           </button>

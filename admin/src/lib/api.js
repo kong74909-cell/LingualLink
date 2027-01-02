@@ -6,11 +6,7 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * The calls below that change something. `true`: the lists on screen load
- * again. Checking a text is `false`: the page keeps those itself, and reading
- * a language takes hundreds of them.
- */
+/** After a change, refresh the lists currently on screen. */
 export const CHANGES = {
   suspend: true,
   warn: true,
@@ -20,7 +16,6 @@ export const CHANGES = {
   sendAnnouncement: true,
   withdrawAnnouncement: true,
   setMatching: true,
-  reviewContent: false,
   saveContent: true,
   createMission: true,
   saveMission: true,
@@ -77,7 +72,6 @@ export function createApi({ baseUrl, token, fetchImpl = (...args) => fetch(...ar
     report: (id) => call('GET', `/reports/${encodeURIComponent(id)}`),
     setReportStatus: (id, status, note) =>
       call('PATCH', `/reports/${encodeURIComponent(id)}`, note ? { status, note } : { status }),
-    suspensions: (params) => call('GET', `/suspensions${query(params)}`),
     appeals: (params) => call('GET', `/appeals${query(params)}`),
     appeal: (id) => call('GET', `/appeals/${encodeURIComponent(id)}`),
     decideAppeal: (id, decision, reply) =>
@@ -88,7 +82,6 @@ export function createApi({ baseUrl, token, fetchImpl = (...args) => fetch(...ar
     matching: () => call('GET', '/settings/matching'),
     setMatching: (body) => call('PUT', '/settings/matching', body),
     content: () => call('GET', '/content'),
-    reviewContent: (body) => call('PUT', '/content/reviews', body),
     contentHistory: (kind, id) => call('GET', `/content/${kind}/${encodeURIComponent(id)}/history`),
     saveContent: (kind, id, body) => call('PUT', `/content/${kind}/${encodeURIComponent(id)}`, body),
     missions: () => call('GET', '/missions'),

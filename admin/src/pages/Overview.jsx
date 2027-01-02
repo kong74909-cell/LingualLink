@@ -47,7 +47,7 @@ export function Overview({ api, go }) {
         />
         <Kpi
           title="Suspended accounts"
-          href="#/suspensions"
+          href="#/users?filter=suspended"
           icon={Ban}
           value={number(suspended.now)}
           note={{ text: `${suspended.thisWeek} suspension${suspended.thisWeek === 1 ? '' : 's'} this week`, tone: suspended.thisWeek ? 'bad' : 'muted' }}
